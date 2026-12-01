@@ -19,6 +19,7 @@ The layout follows the [O6lvl4 portfolio](https://o6lvl4.github.io/O6lvl4-portfo
 | `style.css` | Shared styles (light and dark) |
 | `favicon.svg` | Logo, same file as the docs site |
 | `fonts/` | Self-hosted JetBrains Mono (SIL OFL 1.1; license included), with the existing Geist fonts retained |
+| `robots.txt`, `sitemap.xml` | For search engines. `sitemap.xml` lists every page in this repository; run `node scripts/build-sitemap.mjs` after adding or removing a page (a test fails when it is out of date). `robots.txt` also names the docs site's sitemap, because one robots file serves the whole host |
 
 ## Keeping it true
 
