@@ -19,6 +19,21 @@
 .post strong { font-weight: 600; }
 .post pre { margin: 22px 0 28px; }
 
+/* Almide syntax colours: the same token classes and colours as the playground editor, so code reads
+   the same on both. Comments use the site's own dim code colour, which has more contrast on this
+   background. Command output keeps the front page's .c / .e / .g classes from style.css. */
+.post pre .tok-keyword { color: #bb9af7; font-weight: 500; }
+.post pre .tok-string { color: #9ece6a; }
+.post pre .tok-comment { color: var(--code-dim); font-style: italic; }
+.post pre .tok-number { color: #ff9e64; }
+.post pre .tok-type { color: #2ac3de; }
+.post pre .tok-builtin { color: #7aa2f7; }
+.post pre .tok-module { color: #e0af68; }
+.post pre .tok-interp { color: #89ddff; font-weight: 600; }
+.post pre .tok-function { color: #7dcfff; }
+.post pre .tok-variable { color: #c0caf5; }
+.post pre .tok-operator { color: #89ddff; }
+
 .post figure { margin: 32px 0; }
 .post figure a { display: block; }
 .post figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; }

@@ -65,19 +65,19 @@
 <p>所以我把写法收敛成一种。没有值只用 <code>Option</code> 表示，失败只用 <code>Result</code> 表示。没有异常，也没有 <code>null</code>。对人来说是表达空间的那些选择，当写的一方是 AI 时，就成了犹豫的来源。这是它的基本想法。</p>
 <h2 id="sec-2">1. 写错了，会返回改法</h2>
 <p>即使收敛了写法，AI 模型还是会写错。训练数据里几乎没有 Almide 的代码，所以写出来的是它熟悉的语言的写法，比如 Rust 的 <code>let mut</code>，或者很多语言都有的 <code>return</code>。</p>
-<pre data-title="almide" tabindex="0"><code>fn total(xs: List[Int]) -&gt; Int = {
-  let mut acc = 0
-  for i in 0..=2 {
-    acc = acc + i
-  }
-  return acc
-}</code></pre>
-<pre data-title="output" tabindex="0"><code>error: 'let mut' is not valid in Almide
-  hint: Use 'var' for mutable variables. Example: var x = 0
-error[E031]: '..=' was retired: end-inclusive ranges are written '...'
-  hint: run `almide fix` on this file to migrate every range mechanically
-error: 'return' is not needed in Almide
-  hint: The last expression in a block is the return value. Use 'guard ... else' for early returns.</code></pre>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">total</span><span class="tok-operator">(</span><span class="tok-variable">xs</span><span class="tok-operator">:</span> <span class="tok-type">List</span><span class="tok-operator">[</span><span class="tok-type">Int</span><span class="tok-operator">])</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> <span class="tok-variable">acc</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+  <span class="tok-keyword">for</span> <span class="tok-variable">i</span> <span class="tok-keyword">in</span> <span class="tok-number">0</span><span class="tok-operator">..=</span><span class="tok-number">2</span> <span class="tok-operator">{</span>
+    <span class="tok-variable">acc</span> <span class="tok-operator">=</span> <span class="tok-variable">acc</span> <span class="tok-operator">+</span> <span class="tok-variable">i</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-variable">return</span> <span class="tok-variable">acc</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: 'let mut' is not valid in Almide
+  <span class="g">hint</span>: Use 'var' for mutable variables. Example: var x = 0
+<span class="e">error[E031]</span>: '..=' was retired: end-inclusive ranges are written '...'
+  <span class="g">hint</span>: run `almide fix` on this file to migrate every range mechanically
+<span class="e">error</span>: 'return' is not needed in Almide
+  <span class="g">hint</span>: The last expression in a block is the return value. Use 'guard ... else' for early returns.</code></pre>
 <p>（省略了标示位置的行。）</p>
 <p>它不会只说一句“意外的 token”就结束。编译器内部有一张表，列出了容易从其他语言带进来的写法，并对每一种返回 Almide 里的写法。如果读错误信息的是 AI 模型，它在下一次编辑时就能直接改好。能机械修改的部分，<code>almide fix</code> 会替你改写。</p>
 <p>第 2 个错误里的 <code>..=</code>，是 Almide 自己以前有过的写法。语言变了，AI 模型还是会用旧写法来写。所以对已经废弃的写法，也同样返回改法。</p>
@@ -86,34 +86,34 @@ error: 'return' is not needed in Almide
 <h2 id="sec-3">2. 不让它写所有权，也不让它写线程</h2>
 <p>所以 Almide 不让写的一方在代码里写内存管理和并行的指示。</p>
 <p>下面是一个建一棵二叉树、再数节点的程序。</p>
-<pre data-title="almide" tabindex="0"><code>type Tree = Leaf | Node(Tree, Tree)
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">type</span> <span class="tok-type">Tree</span> <span class="tok-operator">=</span> <span class="tok-type">Leaf</span> <span class="tok-operator">|</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Tree</span><span class="tok-operator">,</span> <span class="tok-type">Tree</span><span class="tok-operator">)</span>
 
-fn make(depth: Int) -&gt; Tree =
-  if depth == 0 then Leaf
-  else Node(make(depth - 1), make(depth - 1))
+<span class="tok-keyword">fn</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Tree</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">depth</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-type">Leaf</span>
+  <span class="tok-keyword">else</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">))</span>
 
-fn check(tree: Tree) -&gt; Int = match tree {
-  Leaf =&gt; 1,
-  Node(left, right) =&gt; check(left) + check(right) + 1,
-}</code></pre>
+<span class="tok-keyword">fn</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">tree</span><span class="tok-operator">:</span> <span class="tok-type">Tree</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-variable">tree</span> <span class="tok-operator">{</span>
+  <span class="tok-type">Leaf</span> <span class="tok-operator">=&gt;</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+  <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-variable">left</span><span class="tok-operator">,</span> <span class="tok-variable">right</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">left</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">right</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+<span class="tok-operator">}</span></code></pre>
 <p>没有 <code>Box</code>，没有生命周期，也没有 <code>free</code>。垃圾回收器也不运行。内存什么时候分配、什么时候归还，由编译器决定。它会分析每个值用到哪里、传到哪里，自己插入增加和减少持有者计数的指令，不会离开函数的值则一起分配、一起丢弃。这些决定是否正确要怎么确认，放在第 4 点里写。</p>
 <p>建一棵深度 19 的树再数一遍，重复 12 次，Almide 用了 94.7 毫秒。用同样的形式写的 Rust 1.100.1（每个节点一个 <code>Box</code>）是 318.3 毫秒，MoonBit（moonc v1.0.0-rc1）是 129.6 毫秒。编译器能判断出 <code>make</code> 和 <code>check</code> 是不会对外留下影响的函数，所以把整棵树一起分配，数完之后一起丢弃。人在 Rust 里用 arena 手写的那种优化，它在没有任何标注的情况下做了。</p>
 <p>不过，比较的对象是普通写法的 Rust。和手写 arena 的 Rust 在我自己的机器上比，Rust 大约 35 毫秒，Almide 大约 40 毫秒，Rust 赢（第 5 天会写）。别的处理里也有 Almide 输的。完整的测量结果在本文后半部分的表里。</p>
 <p>并行也是同样的思路。让它写并行处理，出来的就是开线程、加锁、等待结束的代码。要写的量变多了，而且写错时的故障不是每次都会出现，所以发现得晚。</p>
 <p>在 Almide 里，只要把想同时执行的调用用 <code>fan { }</code> 包起来。</p>
-<pre data-title="almide" tabindex="0"><code>let (sum, product) = fan {
-  slow_add(3, 4)
-  slow_mul(3, 4)
-}</code></pre>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">sum</span><span class="tok-operator">,</span> <span class="tok-variable">product</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-keyword">fan</span> <span class="tok-operator">{</span>
+  <span class="tok-function">slow_add</span><span class="tok-operator">(</span><span class="tok-number">3</span><span class="tok-operator">,</span> <span class="tok-number">4</span><span class="tok-operator">)</span>
+  <span class="tok-function">slow_mul</span><span class="tok-operator">(</span><span class="tok-number">3</span><span class="tok-operator">,</span> <span class="tok-number">4</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
 <p>在原生平台上，里面的调用会在不同的线程上同时运行。线程数、锁、<code>await</code>，都不用写。</p>
 <p>并且，结果按书写的顺序接收。其中某个调用失败时返回的错误，也不是先结束的那个，而是书写顺序上最靠前的那个。<code>fan</code> 的语义就规定为：结果与从上到下一个一个执行时相同。所以即使并行了，答案也不会每次运行都不一样。</p>
 <p>在一个统计 800 万以内素数个数的程序里，只是把一行用 <code>fan { }</code> 包起来，在我的 Mac 上原生运行的时间就从 0.82 秒变成了 0.10 秒。这件事第 9 天再写。</p>
 <p>到这里说的都是写的一方。接下来说的是产出的东西。</p>
 <h2 id="sec-4">3. Hello World 是 325 字节</h2>
-<pre data-title="almide" tabindex="0"><code>fn main() -&gt; Unit = {
-  println("Hello, world!")
-}</code></pre>
-<pre data-title="output" tabindex="0"><code>$ almide build hello.almd --target wasm -o hello.wasm
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"Hello, world!"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build hello.almd --target wasm -o hello.wasm</span>
 Built hello.wasm (325 bytes, ...)</code></pre>
 <p>没有经过后处理工具。这是编译器直接输出的大小。</p>
 <p>小的不只是 Hello World。我把 8 个程序分别用 3 种语言编译成 Wasm，比较了大小。单位是字节，每一行里最小的值用粗体表示。</p>
@@ -127,15 +127,15 @@ Built hello.wasm (325 bytes, ...)</code></pre>
 <ul><li>在源代码一侧把类型和证明做得更严格：如果负责转换的 70 万行编译器有 bug，还是会输出坏掉的结果</li><li>用定理证明把编译器本身固定下来：和 AI 每天一起改代码的速度会停下来</li><li>扩展 Wasm 的规范，让内部也受到保护：在 Node.js、浏览器这样的普通运行时上就跑不了了</li></ul>
 <p>但是，每次都从头证明输出的 Wasm 是正确的，也太重了。所以我把要证明的对象换成了一个小的检查器。编译器在每次构建时输出一份证书，写着“这个程序满足这个性质”，由独立于编译器的检查器来确认。数独解起来花时间，但解好的盘面一眼就能验证。这里利用的就是“做起来难、验证起来容易”的差别。这套机制在 Almide 里叫 Trust Spine。</p>
 <figure><a href="../images/almide-advent-2026-day01-trust-spine.zh-CN.png"><img src="../images/almide-advent-2026-day01-trust-spine.zh-CN.png" alt="Trust Spine 的结构。源代码进入编译器，编译器约 70 万行，不被信任。编译器输出 Wasm 和证书。正确性已被证明的检查器读取这两者，给出接受或拒绝。" loading="lazy"></a></figure>
-<pre data-title="output" tabindex="0"><code>$ almide verify hello.almd
-ARTIFACT  sha256 21f4fafa...  hello.wasm: MATCH
-ACCEPT  ownership        main
-ACCEPT  bounds           (program)
-ACCEPT  caps             main
-almide-verify 0.2.0: 15 witness(es), 15 accepted, 0 rejected, 0 uncertified -&gt; CERTIFIED</code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide verify hello.almd</span>
+ARTIFACT  sha256 21f4fafa...  hello.wasm: <span class="g">MATCH</span>
+<span class="g">ACCEPT</span>  ownership        main
+<span class="g">ACCEPT</span>  bounds           (program)
+<span class="g">ACCEPT</span>  caps             main
+almide-verify 0.2.0: 15 witness(es), 15 accepted, 0 rejected, 0 uncertified -&gt; <span class="g">CERTIFIED</span></code></pre>
 <p>（15 行里摘了 4 行。）</p>
 <p>只改动 Wasm 的 1 个字节，检查就会报错停下。</p>
-<pre data-title="output" tabindex="0"><code>error: hello.tampered.wasm (325 bytes) is not the module `almide build hello.almd --target wasm` produces now (325 bytes) — the certificate would describe other bytes</code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: hello.tampered.wasm (325 bytes) is not the module `almide build hello.almd --target wasm` produces now (325 bytes) — the certificate would describe other bytes</code></pre>
 <p>证书的核心是内存安全。正如第 2 点里看到的，在哪里释放是编译器决定的。这里一旦出错，就会产生读取已释放内存的程序。</p>
 <p>Almide 用 4 个条件来定义“内存安全”：不读写分配范围之外的内存；释放之后不再访问；写入之前不读取；不以与分配时不同的类型访问。这个定义，以及检查器的正确性，都用定理证明器 Rocq 让机器验证过。在检查器接受的证书里，引用计数的增减是平衡的，没有重复释放，数组下标都在范围之内。</p>
 <p>“实际发布的 Wasm 字节序列本身满足这 4 个条件”这个定理，现在还没有达到。证书里的记录与实际字节序列的对应关系，有一部分现在仍然依靠信任。哪些是证明、哪些是信任，仓库里有<a href="https://github.com/almide/almide/blob/e2fdfce40ee82793eb7100e5215775111f40fbe8/docs/design/MEMORY-SAFETY.zh-CN.md">一张表</a>。</p>
@@ -147,25 +147,25 @@ almide-verify 0.2.0: 15 witness(es), 15 accepted, 0 rejected, 0 uncertified -&gt
 <p>对于“不读的代码要怎么信任”，也有语言用别的方法来回答，比如 9 月发布的 Bend 2。在 Bend 2 里，人来写“这个程序应该遵守的规则”，AI 把遵守了这些规则的证明和代码一起写出来。证明通不过，构建就会停下。它的强项是连程序做什么都能保证。Almide 不要求写的一方给出证明，而是去检查生成的 Wasm 有没有做不该做的事。两者守的地方不同，所以我认为不是有了其中一个就够了。</p>
 <h2 id="sec-6">不读内容，接收 AI 写的组件</h2>
 <p>到这里说的都是我的编译器。同样的机制也可以用在你让 AI 写的代码上。用一个接收数字、返回单词的组件 <code>fizzbuzz</code>，和一个使用它的应用来看。</p>
-<pre data-title="almide" tabindex="0"><code>fn say(n: Int) -&gt; String = match (n % 3, n % 5) {
-  (0, 0) =&gt; "FizzBuzz",
-  (0, _) =&gt; "Fizz",
-  (_, 0) =&gt; "Buzz",
-  _ =&gt; "${n}",
-}</code></pre>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">say</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-operator">(</span><span class="tok-variable">n</span> <span class="tok-operator">%</span> <span class="tok-number">3</span><span class="tok-operator">,</span> <span class="tok-variable">n</span> <span class="tok-operator">%</span> <span class="tok-number">5</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+  <span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"FizzBuzz"</span><span class="tok-operator">,</span>
+  <span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-variable">_</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"Fizz"</span><span class="tok-operator">,</span>
+  <span class="tok-operator">(</span><span class="tok-variable">_</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"Buzz"</span><span class="tok-operator">,</span>
+  <span class="tok-variable">_</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">,</span>
+<span class="tok-operator">}</span></code></pre>
 <p>写成 <code>fn</code> 的函数既不碰文件，也不碰网络。要碰的函数必须写成 <code>effect fn</code>，违反了构建就会停下。只看第 1 行，不读内容，就知道这个组件不会对外做任何事。</p>
 <p>应用这一侧把允许做的事情的上限写在配置文件里。这里只允许了输出到屏幕。</p>
 <pre data-title="toml" tabindex="0"><code>[permissions]
 allow = ["IO.stdout"]</code></pre>
 <p>在这个状态下，假设组件更新了，开始读文件。</p>
-<pre data-title="output" tabindex="0"><code>error: capability violation in `main`
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: capability violation in `main`
   FS.read is not in [permissions].allow
   path: main → fizzbuzz.say → fs.read_text (line 5:16)</code></pre>
 <p>（2 条里的 1 条，省略了补充说明的行。）</p>
 <p>它会显示从哪个函数、经过哪条路径、到达了没有被允许的操作。这个权限也记录在证书里，就是第 4 点的输出里 <code>caps</code> 那一行。在输出的 Wasm 一侧会再检查一次。</p>
 <p>那么，如果组件的内容写错了会怎样？我把 <code>say</code> 里的 3 和 5 写反了。构建通过，37 份证书全部被接受，显示 <code>CERTIFIED</code>。但是传入 3，返回的是 <code>Buzz</code>。它既没有违反内存的用法，也没有违反权限，所以在检查看来没有问题。能发现它的，只有事先给组件写的测试。</p>
-<pre data-title="output" tabindex="0"><code>$ almide test
-FAILED: ./src/mod.almd
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide test</span>
+<span class="e">FAILED</span>: ./src/mod.almd
   test: 3 の倍数は Fizz
   expected: Fizz
   found:    Buzz</code></pre>
@@ -175,7 +175,7 @@ FAILED: ./src/mod.almd
 <p>刚开始做的时候，我想的要简单得多：既然是为了让 AI 容易写而设计的语言，AI 应该能写得又快又准。</p>
 <p>做出来之后我马上让 AI 写题目并计时。很慢。因为是 AI 模型不认识的语言，写起来很花时间。它没有成为一门能让 AI 写得快的语言。</p>
 <p>3 月的文章里我写过（原文是日文）：“与其说它是一门一开始就能写对的语言，不如说它在‘写错了也容易自我修正’这一面上起了作用。”9 个月之后留下来的是后者。上面的 4 点，回答的都是同一个问题：错误，人能不能发现。</p>
-<p>在这 9 个月里，生成的程序倒是变快了。下面是 11 月 30 日把 0.70.1 和 Rust、MoonBit 放在同一台机器上测的结果。是原生运行的时间，单位是毫秒，越小越快。每一行里最快的值用粗体表示。</p>
+<p>在这 9 个月里，生成的程序倒是变快了。下面是 11 月 30 日把最新的 0.70.1 和 Rust、MoonBit 放在同一台机器上测的结果。是原生运行的时间，单位是毫秒，越小越快。每一行里最快的值用粗体表示。</p>
 <div class="tbl" tabindex="0"><table><thead><tr><th>程序</th><th>Almide 0.70.1</th><th>Rust 1.100.1</th><th>MoonBit v1.0.0-rc1</th></tr></thead><tbody><tr><td>hello</td><td>0.97</td><td>0.97</td><td><strong>0.87</strong></td></tr><tr><td>fib</td><td><strong>2.30</strong></td><td>27.03</td><td>19.00</td></tr><tr><td>btrees</td><td><strong>94.68</strong></td><td>318.30</td><td>129.64</td></tr><tr><td>snorm</td><td>86.11</td><td>76.90</td><td><strong>74.90</strong></td></tr><tr><td>wordfreq</td><td><strong>47.06</strong></td><td>66.03</td><td>106.49</td></tr><tr><td>strchurn</td><td>67.59</td><td><strong>64.65</strong></td><td>183.50</td></tr><tr><td>jsonround</td><td><strong>30.16</strong></td><td>161.67</td><td>143.18</td></tr><tr><td>iter</td><td><strong>2.32</strong></td><td>2.56</td><td>181.93</td></tr></tbody></table></div>
 <p>比较的对象和条件如下。</p>
 <ul><li>Almide：0.70.1 的发布版二进制，<code>almide build --release</code></li><li>Rust：rustc 1.100.1，<code>rustc -O -C codegen-units=1</code>（只有 jsonround 用 <code>cargo --release</code>）</li><li>MoonBit：moon 0.1.20261126、moonc v1.0.0-rc1，<code>moon build --release</code></li><li>机器：GCE n2-standard-8（Intel Xeon 2.80GHz），Ubuntu 24.04</li><li>测法：2026 年 11 月 30 日。轮换顺序运行 22 次，取中位数。每一次运行都确认了输出与 Rust 一致</li></ul>
