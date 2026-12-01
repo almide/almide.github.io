@@ -1,0 +1,55 @@
+/* Article pages of the Advent Calendar. Shared by /advent/2026/dayNN/ and /zh/advent/2026/dayNN/.
+   Uses the tokens of the site's style.css; nothing here changes the other pages. */
+
+.advent-post .hero { display: block; padding: 52px 0 34px; }
+.advent-post .hero h1 { margin-bottom: 0; }
+.advent-post .eyebrow { flex-wrap: wrap; row-gap: 2px; }
+.advent-post .eyebrow a { color: var(--accent); text-decoration: none; }
+.advent-post .eyebrow a:hover { text-decoration: underline; }
+.advent-post .eyebrow span::before { content: "·"; margin-right: 10px; color: var(--faint); }
+
+.post { padding-top: 44px; padding-bottom: 20px; font-size: 15.5px; line-height: 1.9; }
+.post > p:first-child { color: var(--muted); font-size: 13.5px; }
+.post h2 { margin: 62px 0 20px; padding-top: 26px; border-top: 1px solid var(--line); }
+.post h3 { margin: 40px 0 12px; font-size: 17.5px; line-height: 1.5; }
+.post p { margin: 0 0 20px; }
+.post ul, .post ol { margin: 0 0 22px; padding-left: 1.4em; }
+.post li { margin: 0 0 10px; }
+.post li::marker { color: var(--accent); }
+.post strong { font-weight: 600; }
+.post pre { margin: 22px 0 28px; }
+
+.post figure { margin: 32px 0; }
+.post figure a { display: block; }
+.post figure img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: 4px; background: #fff; }
+.post figcaption { font: 400 12.5px/1.75 var(--mono); color: var(--muted); margin-top: 10px; }
+
+.post .tcap { font-size: 13.5px; line-height: 1.75; color: var(--muted); margin: 28px 0 10px; }
+.post .tcap strong { color: var(--ink); }
+.post .tbl { overflow-x: auto; margin: 0 0 26px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); }
+.post table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.6; }
+.post th, .post td { padding: 10px 14px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.post thead th { border-top: 0; font-weight: 500; font-size: 12px; color: var(--muted); background: var(--bg); white-space: nowrap; }
+.post td strong { color: var(--accent); }
+
+.post .note { border: 1px solid var(--line); border-left: 3px solid var(--accent); border-radius: 4px; background: var(--panel); padding: 16px 20px 0; margin: 26px 0; font-size: 14.5px; }
+.post .note p { margin-bottom: 14px; }
+
+.post details { border: 1px solid var(--line); border-radius: 4px; background: var(--panel); padding: 14px 20px; margin: 34px 0 0; font-size: 14.5px; }
+.post summary { cursor: pointer; font-weight: 500; color: var(--ink); }
+.post details[open] summary { margin-bottom: 16px; }
+.post details .tcap { margin-top: 6px; }
+
+.postnav { display: flex; gap: 12px; flex-wrap: wrap; margin: 46px 0 74px; }
+
+@media (min-width: 1120px) {
+  .post figure { margin-left: -150px; margin-right: -150px; }
+  .post figcaption { margin-left: 150px; margin-right: 150px; }
+}
+@media (max-width: 640px) {
+  .advent-post .hero { padding: 36px 0 26px; }
+  .post { font-size: 15px; }
+  .post h2 { margin-top: 48px; }
+  .post figure { overflow-x: auto; }
+  .post figure img { min-width: 640px; }
+}

@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>为了做一门可以放心交给 AI 的语言，我写了 Almide — Almide</title>
+<meta name="description" content="Almide 是一门为了让 AI 来写而设计的静态类型编程语言。面向原生平台时，它会生成 Rust 代码，再交给 rustc 编译，但你不用写所有权，也不用写生命周期。值在哪里借用、在哪里释放，由编译器决定，并生成与之完全一致的 Rust。没有垃圾回收器在运行。Hello World 编译出来是 325 字节的 Wasm。而且每次构建时，都有一个正确性已被证明的检查器，来确认生成的 Wasm 是否内存安全。">
+<meta property="og:title" content="为了做一门可以放心交给 AI 的语言，我写了 Almide">
+<meta property="og:description" content="Almide 是一门为了让 AI 来写而设计的静态类型编程语言。面向原生平台时，它会生成 Rust 代码，再交给 rustc 编译，但你不用写所有权，也不用写生命周期。值在哪里借用、在哪里释放，由编译器决定，并生成与之完全一致的 Rust。没有垃圾回收器在运行。Hello World 编译出来是 325 字节的 Wasm。而且每次构建时，都有一个正确性已被证明的检查器，来确认生成的 Wasm 是否内存安全。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day01/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day01/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day01">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day01/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day01/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day01/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261111d">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档</a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day01/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day01" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day01/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 1 天 · 2026 年 12 月 1 日</span></p>
+    <h1>为了做一门可以放心交给 AI 的语言，我写了 Almide</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 1 天。</p>
+<p>Almide 是一门为了让 AI 来写而设计的静态类型编程语言。面向原生平台时，它会生成 Rust 代码，再交给 rustc 编译，但你不用写所有权，也不用写生命周期。值在哪里借用、在哪里释放，由编译器决定，并生成与之完全一致的 Rust。没有垃圾回收器在运行。Hello World 编译出来是 325 字节的 Wasm。而且每次构建时，都有一个正确性已被证明的检查器，来确认生成的 Wasm 是否内存安全。</p>
+<p>我从 3 月开始写，到今天几乎每天都有提交。</p>
+<p>代码大部分是 AI 写的。编译器现在大约有 70 万行 Rust，大多数提交里都留着与 AI 共同署名的记录。这个量，人不可能一行一行读完再确认。所以我不去读，而是去做能够检查的机制，并且由我来承担“相信什么”的判断。</p>
+<p>举个例子：一条本来能正常工作的 Wasm 输出路径，为了统一到新的路径上，我决定把它整个删掉。“变快了”这样的结果，如果发现测量方法有误，我会撤回。显示为绿色的检查，我也会怀疑它是不是真的在检查什么；没在检查的，就重做。</p>
+<p>读不了的代码，要怎么信任？</p>
+<p>让 AI 写的代码越多，同样的事情也会发生在你手上。</p>
+<p>这 9 个月里，我每天都在想这个问题。写代码的是 AI，人不会把它全部读完。站在这个前提上，语言该做的事情就变了。由此做出的决定有很多，这篇文章展示其中最核心的 4 个。</p>
+<ul><li>错误的代码在构建时拦下，并返回该怎么改</li><li>所有权、生命周期、线程和锁，都不用写在代码里</li><li>Hello World 编译成 325 字节的 Wasm</li><li>用独立于编译器的检查器来检查生成的 Wasm</li></ul>
+<p>这篇文章会用实际运行的结果，依次来看这 4 点。后半部分还会展示一个例子：不读内容，就接收 AI 写的一个小组件。文中的输出都是用 <code>almide 0.70.1</code> 重新取的。在浏览器里的 <a href="https://almide.github.io/playground/">Playground</a> 可以不安装直接试用。</p>
+<p>之所以做成日历，是因为一篇文章只能展示机制的一部分。以 AI 写代码为前提而改变的语言设计、限制代码对外能做什么并加以检查的机制、速度、输出的体积，这些各自都是由不同的判断一层层叠起来的。我想把这 9 个月里做过的判断，包括成功的和撤回的，用 25 天留成一张地图。奇数日写整体的情况和故事，偶数日写做过的尝试的记录和深入的内容。</p>
+<h2 id="sec-1">这是一门什么样的语言</h2>
+<p>设计的出发点是一个观察：AI 模型会被“相似但不同的写法”带偏。表示“没有值”，不同语言有 <code>null</code>、<code>nil</code>、<code>None</code>、<code>undefined</code>。错误处理也各不相同，有 <code>throw</code>、<code>try-catch</code>、<code>Result</code>。人会根据上下文切换，AI 模型却会把别的语言的写法混进来。</p>
+<p>所以我把写法收敛成一种。没有值只用 <code>Option</code> 表示，失败只用 <code>Result</code> 表示。没有异常，也没有 <code>null</code>。对人来说是表达空间的那些选择，当写的一方是 AI 时，就成了犹豫的来源。这是它的基本想法。</p>
+<h2 id="sec-2">1. 写错了，会返回改法</h2>
+<p>即使收敛了写法，AI 模型还是会写错。训练数据里几乎没有 Almide 的代码，所以写出来的是它熟悉的语言的写法，比如 Rust 的 <code>let mut</code>，或者很多语言都有的 <code>return</code>。</p>
+<pre data-title="almide" tabindex="0"><code>fn total(xs: List[Int]) -&gt; Int = {
+  let mut acc = 0
+  for i in 0..=2 {
+    acc = acc + i
+  }
+  return acc
+}</code></pre>
+<pre data-title="output" tabindex="0"><code>error: 'let mut' is not valid in Almide
+  hint: Use 'var' for mutable variables. Example: var x = 0
+error[E031]: '..=' was retired: end-inclusive ranges are written '...'
+  hint: run `almide fix` on this file to migrate every range mechanically
+error: 'return' is not needed in Almide
+  hint: The last expression in a block is the return value. Use 'guard ... else' for early returns.</code></pre>
+<p>（省略了标示位置的行。）</p>
+<p>它不会只说一句“意外的 token”就结束。编译器内部有一张表，列出了容易从其他语言带进来的写法，并对每一种返回 Almide 里的写法。如果读错误信息的是 AI 模型，它在下一次编辑时就能直接改好。能机械修改的部分，<code>almide fix</code> 会替你改写。</p>
+<p>第 2 个错误里的 <code>..=</code>，是 Almide 自己以前有过的写法。语言变了，AI 模型还是会用旧写法来写。所以对已经废弃的写法，也同样返回改法。</p>
+<p>在错误里连改法一起返回，这个想法并不是 Almide 首创的。Elm 以像在对读者说话一样的错误信息著称。它用文字说明发生了什么、该看哪里、该怎么改，也影响了其他语言的编译器。Almide 继承了这个想法，只是把读者从人换成了 AI 模型。人来读的话，有细致的说明就能明白怎么改。读的一方是 AI 模型时，Almide 看重的是两点：提前把容易从其他语言带进来的写法整理成表，以及把改法以可以直接套用的形式返回。</p>
+<p>错误在构建时拦下，让它改。不过，要写的东西越多，出错的地方也越多。</p>
+<h2 id="sec-3">2. 不让它写所有权，也不让它写线程</h2>
+<p>所以 Almide 不让写的一方在代码里写内存管理和并行的指示。</p>
+<p>下面是一个建一棵二叉树、再数节点的程序。</p>
+<pre data-title="almide" tabindex="0"><code>type Tree = Leaf | Node(Tree, Tree)
+
+fn make(depth: Int) -&gt; Tree =
+  if depth == 0 then Leaf
+  else Node(make(depth - 1), make(depth - 1))
+
+fn check(tree: Tree) -&gt; Int = match tree {
+  Leaf =&gt; 1,
+  Node(left, right) =&gt; check(left) + check(right) + 1,
+}</code></pre>
+<p>没有 <code>Box</code>，没有生命周期，也没有 <code>free</code>。垃圾回收器也不运行。内存什么时候分配、什么时候归还，由编译器决定。它会分析每个值用到哪里、传到哪里，自己插入增加和减少持有者计数的指令，不会离开函数的值则一起分配、一起丢弃。这些决定是否正确要怎么确认，放在第 4 点里写。</p>
+<p>建一棵深度 19 的树再数一遍，重复 12 次，Almide 用了 94.7 毫秒。用同样的形式写的 Rust 1.100.1（每个节点一个 <code>Box</code>）是 318.3 毫秒，MoonBit（moonc v1.0.0-rc1）是 129.6 毫秒。编译器能判断出 <code>make</code> 和 <code>check</code> 是不会对外留下影响的函数，所以把整棵树一起分配，数完之后一起丢弃。人在 Rust 里用 arena 手写的那种优化，它在没有任何标注的情况下做了。</p>
+<p>不过，比较的对象是普通写法的 Rust。和手写 arena 的 Rust 在我自己的机器上比，Rust 大约 35 毫秒，Almide 大约 40 毫秒，Rust 赢（第 5 天会写）。别的处理里也有 Almide 输的。完整的测量结果在本文后半部分的表里。</p>
+<p>并行也是同样的思路。让它写并行处理，出来的就是开线程、加锁、等待结束的代码。要写的量变多了，而且写错时的故障不是每次都会出现，所以发现得晚。</p>
+<p>在 Almide 里，只要把想同时执行的调用用 <code>fan { }</code> 包起来。</p>
+<pre data-title="almide" tabindex="0"><code>let (sum, product) = fan {
+  slow_add(3, 4)
+  slow_mul(3, 4)
+}</code></pre>
+<p>在原生平台上，里面的调用会在不同的线程上同时运行。线程数、锁、<code>await</code>，都不用写。</p>
+<p>并且，结果按书写的顺序接收。其中某个调用失败时返回的错误，也不是先结束的那个，而是书写顺序上最靠前的那个。<code>fan</code> 的语义就规定为：结果与从上到下一个一个执行时相同。所以即使并行了，答案也不会每次运行都不一样。</p>
+<p>在一个统计 800 万以内素数个数的程序里，只是把一行用 <code>fan { }</code> 包起来，在我的 Mac 上原生运行的时间就从 0.82 秒变成了 0.10 秒。这件事第 9 天再写。</p>
+<p>到这里说的都是写的一方。接下来说的是产出的东西。</p>
+<h2 id="sec-4">3. Hello World 是 325 字节</h2>
+<pre data-title="almide" tabindex="0"><code>fn main() -&gt; Unit = {
+  println("Hello, world!")
+}</code></pre>
+<pre data-title="output" tabindex="0"><code>$ almide build hello.almd --target wasm -o hello.wasm
+Built hello.wasm (325 bytes, ...)</code></pre>
+<p>没有经过后处理工具。这是编译器直接输出的大小。</p>
+<p>小的不只是 Hello World。我把 8 个程序分别用 3 种语言编译成 Wasm，比较了大小。单位是字节，每一行里最小的值用粗体表示。</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>程序</th><th>Almide 0.70.1</th><th>MoonBit v1.0.0-rc1</th><th>Rust 1.100.1</th></tr></thead><tbody><tr><td>hello</td><td><strong>304</strong></td><td>2,139</td><td>43,185</td></tr><tr><td>fib</td><td><strong>440</strong></td><td>3,954</td><td>43,577</td></tr><tr><td>btrees</td><td><strong>1,517</strong></td><td>3,982</td><td>44,165</td></tr><tr><td>snorm</td><td><strong>5,727</strong></td><td>12,055</td><td>66,751</td></tr><tr><td>wordfreq</td><td><strong>7,488</strong></td><td>12,105</td><td>68,887</td></tr><tr><td>strchurn</td><td><strong>11,654</strong></td><td>16,181</td><td>53,850</td></tr><tr><td>jsonround</td><td><strong>31,874</strong></td><td>56,535</td><td>104,870</td></tr><tr><td>iter</td><td><strong>397</strong></td><td>5,267</td><td>43,553</td></tr></tbody></table></div>
+<p>这是 3 种语言都经过同样的后处理（wasm-opt 的 <code>-Oz</code>）之后的大小，测量日期是 11 月 30 日。所以这里的 hello 比上面编译器直接输出的 325 字节更小。Rust 是先去掉调试信息再处理的。8 个程序里 Almide 全部最小。Hello World 大约是 Rust 的 140 分之 1、MoonBit 的 7 分之 1。</p>
+<p>变小的原因很简单：不用的东西就不输出。刚采用现在这条输出路径时，Hello World 有 4,459 字节。把不用的辅助函数一个个改成不输出之后，减到了 325 字节。这 325 字节里装了什么，第 3 天逐字节来看；怎么减下来的，第 4 天写。</p>
+<h2 id="sec-5">4. 不信任编译器，直接检查输出</h2>
+<p>回到开头的问题。编译器是 AI 写的 70 万行，不是人能全部读完并确认的量。</p>
+<p>越是了解 Wasm 的人，越可能认为 Wasm 本来就在沙箱里，是安全的。但沙箱保护的是模块的外面。模块里面是一整块平坦的内存，沙箱并不保护它的内部。如果决定在哪里释放内存的编译器出了错，破坏相邻的值的代码、读取已释放区域的代码，都会照样运行。</p>
+<p>Almide 的做法是检查输出的原始 Wasm 来防止这种情况。它既不信任源代码，也不信任编译器，运行时也不做改动。另外还有 3 条广为人知的路，但都不适合这门语言。</p>
+<ul><li>在源代码一侧把类型和证明做得更严格：如果负责转换的 70 万行编译器有 bug，还是会输出坏掉的结果</li><li>用定理证明把编译器本身固定下来：和 AI 每天一起改代码的速度会停下来</li><li>扩展 Wasm 的规范，让内部也受到保护：在 Node.js、浏览器这样的普通运行时上就跑不了了</li></ul>
+<p>但是，每次都从头证明输出的 Wasm 是正确的，也太重了。所以我把要证明的对象换成了一个小的检查器。编译器在每次构建时输出一份证书，写着“这个程序满足这个性质”，由独立于编译器的检查器来确认。数独解起来花时间，但解好的盘面一眼就能验证。这里利用的就是“做起来难、验证起来容易”的差别。这套机制在 Almide 里叫 Trust Spine。</p>
+<figure><a href="../images/almide-advent-2026-day01-trust-spine.zh-CN.png"><img src="../images/almide-advent-2026-day01-trust-spine.zh-CN.png" alt="Trust Spine 的结构。源代码进入编译器，编译器约 70 万行，不被信任。编译器输出 Wasm 和证书。正确性已被证明的检查器读取这两者，给出接受或拒绝。" loading="lazy"></a></figure>
+<pre data-title="output" tabindex="0"><code>$ almide verify hello.almd
+ARTIFACT  sha256 21f4fafa...  hello.wasm: MATCH
+ACCEPT  ownership        main
+ACCEPT  bounds           (program)
+ACCEPT  caps             main
+almide-verify 0.2.0: 15 witness(es), 15 accepted, 0 rejected, 0 uncertified -&gt; CERTIFIED</code></pre>
+<p>（15 行里摘了 4 行。）</p>
+<p>只改动 Wasm 的 1 个字节，检查就会报错停下。</p>
+<pre data-title="output" tabindex="0"><code>error: hello.tampered.wasm (325 bytes) is not the module `almide build hello.almd --target wasm` produces now (325 bytes) — the certificate would describe other bytes</code></pre>
+<p>证书的核心是内存安全。正如第 2 点里看到的，在哪里释放是编译器决定的。这里一旦出错，就会产生读取已释放内存的程序。</p>
+<p>Almide 用 4 个条件来定义“内存安全”：不读写分配范围之外的内存；释放之后不再访问；写入之前不读取；不以与分配时不同的类型访问。这个定义，以及检查器的正确性，都用定理证明器 Rocq 让机器验证过。在检查器接受的证书里，引用计数的增减是平衡的，没有重复释放，数组下标都在范围之内。</p>
+<p>“实际发布的 Wasm 字节序列本身满足这 4 个条件”这个定理，现在还没有达到。证书里的记录与实际字节序列的对应关系，有一部分现在仍然依靠信任。哪些是证明、哪些是信任，仓库里有<a href="https://github.com/almide/almide/blob/e2fdfce40ee82793eb7100e5215775111f40fbe8/docs/design/MEMORY-SAFETY.zh-CN.md">一张表</a>。</p>
+<p>那么，这个检查能拦住真实的 bug 吗？我挑了几个过去实际发生过的内存 bug，把编译器分别退回到修复之前的状态来构建，再拿去检查。</p>
+<p>已证明的检查器一个也没拦住。只看证书是没有问题的，错误在实际的字节序列里。证书验证得再正确，如果证书和字节序列对不上，bug 就会漏过去。没有经过证明的那一侧的检查（把证书和字节序列逐一对照），拦住了其中的一部分。</p>
+<p>所以现在我正在增加规则，让证明的一侧直接读取字节序列来确认，已经做到能拦住其中的大部分。这部分还没有接入 CI 的检查。</p>
+<p>检查看的只是内存、名字和权限这些固定的性质，不看计算的答案对不对。实际上，有 5 次是检查通过了，生成的程序给出的答案却是错的。发生了什么、怎么堵上的，第 16 天写。</p>
+<p>剩下的部分，我打算将来也用证明补上。目标是这样一个定理：“检查器接受的 Wasm 满足这 4 个条件”。达到之后就可以说：AI 写的、编译器转换的、检查器接受的东西，即使没有人读，也不会破坏内存。通往那里的步骤，按顺序列在内存安全的那张表里。</p>
+<p>对于“不读的代码要怎么信任”，也有语言用别的方法来回答，比如 9 月发布的 Bend 2。在 Bend 2 里，人来写“这个程序应该遵守的规则”，AI 把遵守了这些规则的证明和代码一起写出来。证明通不过，构建就会停下。它的强项是连程序做什么都能保证。Almide 不要求写的一方给出证明，而是去检查生成的 Wasm 有没有做不该做的事。两者守的地方不同，所以我认为不是有了其中一个就够了。</p>
+<h2 id="sec-6">不读内容，接收 AI 写的组件</h2>
+<p>到这里说的都是我的编译器。同样的机制也可以用在你让 AI 写的代码上。用一个接收数字、返回单词的组件 <code>fizzbuzz</code>，和一个使用它的应用来看。</p>
+<pre data-title="almide" tabindex="0"><code>fn say(n: Int) -&gt; String = match (n % 3, n % 5) {
+  (0, 0) =&gt; "FizzBuzz",
+  (0, _) =&gt; "Fizz",
+  (_, 0) =&gt; "Buzz",
+  _ =&gt; "${n}",
+}</code></pre>
+<p>写成 <code>fn</code> 的函数既不碰文件，也不碰网络。要碰的函数必须写成 <code>effect fn</code>，违反了构建就会停下。只看第 1 行，不读内容，就知道这个组件不会对外做任何事。</p>
+<p>应用这一侧把允许做的事情的上限写在配置文件里。这里只允许了输出到屏幕。</p>
+<pre data-title="toml" tabindex="0"><code>[permissions]
+allow = ["IO.stdout"]</code></pre>
+<p>在这个状态下，假设组件更新了，开始读文件。</p>
+<pre data-title="output" tabindex="0"><code>error: capability violation in `main`
+  FS.read is not in [permissions].allow
+  path: main → fizzbuzz.say → fs.read_text (line 5:16)</code></pre>
+<p>（2 条里的 1 条，省略了补充说明的行。）</p>
+<p>它会显示从哪个函数、经过哪条路径、到达了没有被允许的操作。这个权限也记录在证书里，就是第 4 点的输出里 <code>caps</code> 那一行。在输出的 Wasm 一侧会再检查一次。</p>
+<p>那么，如果组件的内容写错了会怎样？我把 <code>say</code> 里的 3 和 5 写反了。构建通过，37 份证书全部被接受，显示 <code>CERTIFIED</code>。但是传入 3，返回的是 <code>Buzz</code>。它既没有违反内存的用法，也没有违反权限，所以在检查看来没有问题。能发现它的，只有事先给组件写的测试。</p>
+<pre data-title="output" tabindex="0"><code>$ almide test
+FAILED: ./src/mod.almd
+  test: 3 の倍数は Fizz
+  expected: Fizz
+  found:    Buzz</code></pre>
+<p>（失败的 2 条里的 1 条，省略了标示位置的行。测试名是日文，意思是“3 的倍数是 Fizz”。）</p>
+<p>不读就能知道的，只到组件“不做什么”为止。“做的事情”对不对，现在仍然只能靠测试来确认。</p>
+<h2 id="sec-7">3 月刚做出来的时候，只是慢</h2>
+<p>刚开始做的时候，我想的要简单得多：既然是为了让 AI 容易写而设计的语言，AI 应该能写得又快又准。</p>
+<p>做出来之后我马上让 AI 写题目并计时。很慢。因为是 AI 模型不认识的语言，写起来很花时间。它没有成为一门能让 AI 写得快的语言。</p>
+<p>3 月的文章里我写过（原文是日文）：“与其说它是一门一开始就能写对的语言，不如说它在‘写错了也容易自我修正’这一面上起了作用。”9 个月之后留下来的是后者。上面的 4 点，回答的都是同一个问题：错误，人能不能发现。</p>
+<p>在这 9 个月里，生成的程序倒是变快了。下面是 11 月 30 日把 0.70.1 和 Rust、MoonBit 放在同一台机器上测的结果。是原生运行的时间，单位是毫秒，越小越快。每一行里最快的值用粗体表示。</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>程序</th><th>Almide 0.70.1</th><th>Rust 1.100.1</th><th>MoonBit v1.0.0-rc1</th></tr></thead><tbody><tr><td>hello</td><td>0.97</td><td>0.97</td><td><strong>0.87</strong></td></tr><tr><td>fib</td><td><strong>2.30</strong></td><td>27.03</td><td>19.00</td></tr><tr><td>btrees</td><td><strong>94.68</strong></td><td>318.30</td><td>129.64</td></tr><tr><td>snorm</td><td>86.11</td><td>76.90</td><td><strong>74.90</strong></td></tr><tr><td>wordfreq</td><td><strong>47.06</strong></td><td>66.03</td><td>106.49</td></tr><tr><td>strchurn</td><td>67.59</td><td><strong>64.65</strong></td><td>183.50</td></tr><tr><td>jsonround</td><td><strong>30.16</strong></td><td>161.67</td><td>143.18</td></tr><tr><td>iter</td><td><strong>2.32</strong></td><td>2.56</td><td>181.93</td></tr></tbody></table></div>
+<p>比较的对象和条件如下。</p>
+<ul><li>Almide：0.70.1 的发布版二进制，<code>almide build --release</code></li><li>Rust：rustc 1.100.1，<code>rustc -O -C codegen-units=1</code>（只有 jsonround 用 <code>cargo --release</code>）</li><li>MoonBit：moon 0.1.20261126、moonc v1.0.0-rc1，<code>moon build --release</code></li><li>机器：GCE n2-standard-8（Intel Xeon 2.80GHz），Ubuntu 24.04</li><li>测法：2026 年 11 月 30 日。轮换顺序运行 22 次，取中位数。每一次运行都确认了输出与 Rust 一致</li></ul>
+<p>对 Rust，8 个里赢了 5 个，输了 2 个，hello 相同。对 MoonBit，赢了 6 个，输了 2 个。</p>
+<p>这张表请打个折扣来读。优化的设置各语言不一样。Almide 的 <code>--release</code> 开了链接时优化（fat LTO），Rust 没有开。fib 的差距，是展开递归的优化恰好对这个程序起了作用。hello 不到 1 毫秒，启动时间的波动比语言之间的差别还大。做字符串拆分和拼接的 strchurn，花的时间是 Rust 的 1.05 倍。</p>
+<p>把条件对齐之后的比较，以及输掉的那些处理的具体情况，放在连载的后半部分写。</p>
+<h2 id="sec-8">结语</h2>
+<p>70 万行不是人能全部读完并确认的量。你让 AI 写的代码，将来也总有读不完的一天。</p>
+<p>那时候要相信什么？现在的 AI 模型，哪种语言都能写得还不错。缺的是另一样东西：让人不读也能信任写出来的东西的机制。Almide 在做的就是这个机制。</p>
+<p>接下来的 25 天，我会把找到的答案和还没找到的答案都写出来。快的处理、慢的处理、坏掉过的检查，都会放上来。日程在<a href="https://almide.github.io/zh/advent/2026/">日历页面</a>上。</p>
+<p>明天写的是第一次失败：测了一下“AI 容易写的语言”，结果每种语言都接近满分。</p>
+<p>Almide 可以在 <a href="https://almide.github.io/playground/">Playground</a> 里试用。仓库在 <a href="https://github.com/almide/almide">https://github.com/almide/almide</a>。</p>
+<p class="postnav"><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day01">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

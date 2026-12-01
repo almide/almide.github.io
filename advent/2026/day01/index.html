@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I built Almide to be a language you can safely hand to AI — Almide</title>
+<meta name="description" content="The Almide compiler is about 700,000 lines of Rust, mostly written by AI, and I can&#x27;t read all of it. Four things the language does so that unread code can still be trusted.">
+<meta property="og:title" content="I built Almide to be a language you can safely hand to AI">
+<meta property="og:description" content="The Almide compiler is about 700,000 lines of Rust, mostly written by AI, and I can&#x27;t read all of it. Four things the language does so that unread code can still be trusted.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day01/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day01/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day01">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day01/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day01/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day01/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261111d">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs</a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day01/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day01" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day01/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 1 · December 1, 2026</span></p>
+    <h1>I built Almide to be a language you can safely hand to AI</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 1 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed programming language that I am building for AI to write. For native targets it emits Rust code and compiles it with rustc, but you never write ownership or lifetimes. The compiler decides where a value is borrowed and where it is released, and emits Rust that does exactly that. No garbage collector runs. Hello World becomes a 325-byte Wasm file. And on every build, a checker whose correctness has been proved confirms whether the resulting Wasm is memory safe.</p>
+<p>I started in March and have committed almost every day since.</p>
+<p>Most of the code is written by AI. The compiler is now about 700,000 lines of Rust, and most of its commits carry a record of co-authorship with AI. Nobody can read that much line by line and confirm it. So instead of reading, I build mechanisms that check, and I take on the decision of what to trust.</p>
+<p>For example, I decided to delete a working Wasm output path entirely so that everything goes through one new path. When a measurement turns out to have been taken the wrong way, I withdraw the "it got faster" result. I doubt the checks that are green, too: are they really checking anything? The ones that weren't, I rebuild.</p>
+<p>How do you trust code you can't read?</p>
+<p>The more code you have AI write, the more the same thing happens on your side.</p>
+<p>I have thought about this question every day for nine months. AI writes the code, and people don't read all of it. Once you accept that premise, what a language has to do changes. Many decisions came out of it. This post shows the four at the centre.</p>
+<ul><li>Stop wrong code at build time and return how to fix it</li><li>Never make the writer write ownership, lifetimes, threads or locks</li><li>Hello World becomes a 325-byte Wasm file</li><li>Check the finished Wasm with a checker that is separate from the compiler</li></ul>
+<p>I'll go through the four in order, using results from actually running them. In the second half I also show an example of accepting a small component written by AI without reading its body. The outputs shown were retaken with <code>almide 0.70.1</code>. You can try the language in the browser <a href="https://almide.github.io/playground/">Playground</a> without installing anything.</p>
+<p>I made this a calendar because one post can show only part of the mechanism. How the language changed once AI became the writer, how the code it writes is restricted in what it may do outside and how that is checked, the speed, the small output: each of these is a separate stack of decisions. I wanted to leave the decisions of nine months, the ones that worked and the ones I withdrew, as one map over 25 days. Odd days cover the big picture and the story. Even days cover records of what I tried and deeper dives.</p>
+<h2 id="sec-1">What kind of language</h2>
+<p>The design started from an observation: AI models get pulled toward ways of writing that are similar but different. To say that a value is absent, languages have <code>null</code>, <code>nil</code>, <code>None</code> and <code>undefined</code>. Error handling is just as scattered: <code>throw</code>, <code>try-catch</code>, <code>Result</code>. People switch by context. AI models mix in another language's style.</p>
+<p>So I narrowed it to one way. Absence is <code>Option</code> only, and failure is <code>Result</code> only. There are no exceptions and no <code>null</code>. The thinking is that choices which give a human expressive range become a source of hesitation when the writer is AI.</p>
+<h2 id="sec-2">1. When the code is wrong, the fix comes back</h2>
+<p>Even with one way to write things, AI models make mistakes. There is almost no Almide code in their training data, so what comes out is the style of languages they know: Rust's <code>let mut</code>, or the <code>return</code> that most languages have.</p>
+<pre data-title="almide" tabindex="0"><code>fn total(xs: List[Int]) -&gt; Int = {
+  let mut acc = 0
+  for i in 0..=2 {
+    acc = acc + i
+  }
+  return acc
+}</code></pre>
+<pre data-title="output" tabindex="0"><code>error: 'let mut' is not valid in Almide
+  hint: Use 'var' for mutable variables. Example: var x = 0
+error[E031]: '..=' was retired: end-inclusive ranges are written '...'
+  hint: run `almide fix` on this file to migrate every range mechanically
+error: 'return' is not needed in Almide
+  hint: The last expression in a block is the return value. Use 'guard ... else' for early returns.</code></pre>
+<p>(The lines that show the location are omitted.)</p>
+<p>It does not stop at "unexpected token". The compiler keeps a table of the styles most likely to be carried over from other languages, and for each one it returns the Almide way to write it. If the reader of the error is an AI model, it can apply the fix in its next edit. What can be fixed mechanically, <code>almide fix</code> rewrites.</p>
+<p>The second error, <code>..=</code>, is syntax that Almide itself used to have. When a language changes, AI models keep writing the old syntax. So retired syntax gets a fix returned in the same way.</p>
+<p>Returning the fix along with the error is not an idea Almide started. Elm is known for error messages that talk to the reader. They say in sentences what happened, where to look and how to fix it, and they have influenced the compilers of other languages. Almide inherits that idea and swaps the reader from a person to an AI model. A person who reads a careful explanation can work out the fix. For an AI model, what Almide weighs most is having the table of carried-over styles ready in advance, and returning the fix in a form that can be applied as it is.</p>
+<p>Mistakes are stopped at build time and fixed. Still, the more there is to write, the more places there are to get wrong.</p>
+<h2 id="sec-3">2. No ownership and no threads to write</h2>
+<p>So Almide does not make the writer write memory management or parallelism.</p>
+<p>Here is a program that builds a binary tree and counts its nodes.</p>
+<pre data-title="almide" tabindex="0"><code>type Tree = Leaf | Node(Tree, Tree)
+
+fn make(depth: Int) -&gt; Tree =
+  if depth == 0 then Leaf
+  else Node(make(depth - 1), make(depth - 1))
+
+fn check(tree: Tree) -&gt; Int = match tree {
+  Leaf =&gt; 1,
+  Node(left, right) =&gt; check(left) + check(right) + 1,
+}</code></pre>
+<p>There is no <code>Box</code>, no lifetime and no <code>free</code>. No garbage collector runs either. When memory is allocated and when it is returned is decided by the compiler. It works out, for each value, how far it is used and where it is passed. It inserts the instructions that raise and lower the owner count itself, and values that never leave a function are allocated together and thrown away together. How I check that those decisions are right is the subject of the fourth point.</p>
+<p>Building a tree of depth 19 and counting it, 12 times, took Almide 94.7 ms. Rust 1.100.1 written in the same shape (a <code>Box</code> per node) took 318.3 ms, and MoonBit (moonc v1.0.0-rc1) took 129.6 ms. The compiler can tell that <code>make</code> and <code>check</code> leave no effect outside, so it allocates the tree in one place and throws it away in one go once the count is done. It is doing, with no annotations, the optimization a person writes in Rust with an arena.</p>
+<p>The Rust I compared against, though, is Rust written the ordinary way. Against Rust with a hand-written arena, on my own machine, Rust takes around 35 ms and Almide around 40 ms, and Rust wins (that is day 5). There are other workloads where Almide loses. The full measurements are in a table in the second half of this post.</p>
+<p>Parallelism follows the same thinking. Ask for parallel code and you get code that starts threads, takes locks and waits for them to finish. There is more to write, and the bugs you get from a mistake do not happen every time, so you notice them late.</p>
+<p>In Almide you wrap the calls you want to run at the same time in <code>fan { }</code>. That is all.</p>
+<pre data-title="almide" tabindex="0"><code>let (sum, product) = fan {
+  slow_add(3, 4)
+  slow_mul(3, 4)
+}</code></pre>
+<p>On native targets the calls inside run at the same time on separate threads. You write no thread count, no lock and no <code>await</code>.</p>
+<p>The results still arrive in the order you wrote them. If one of the calls fails, the error you get back is the one that comes first in written order, not the one that happened to finish first. The meaning of <code>fan</code> is defined so that the result is the same as running the calls one by one from the top. So making something parallel never makes the answer change from run to run.</p>
+<p>In a program that counts the primes up to 8 million, wrapping one line in <code>fan { }</code> took the native run on my Mac from 0.82 seconds to 0.10 seconds. That story is day 9.</p>
+<p>So far this has been about the writing side. From here on it is about what comes out.</p>
+<h2 id="sec-4">3. Hello World is 325 bytes</h2>
+<pre data-title="almide" tabindex="0"><code>fn main() -&gt; Unit = {
+  println("Hello, world!")
+}</code></pre>
+<pre data-title="output" tabindex="0"><code>$ almide build hello.almd --target wasm -o hello.wasm
+Built hello.wasm (325 bytes, ...)</code></pre>
+<p>No post-processing tool was run on it. That is the size the compiler emits.</p>
+<p>It is not only Hello World that is small. I built eight programs to Wasm in three languages and compared the sizes. The unit is bytes, and the smallest value in each row is in bold.</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Program</th><th>Almide 0.70.1</th><th>MoonBit v1.0.0-rc1</th><th>Rust 1.100.1</th></tr></thead><tbody><tr><td>hello</td><td><strong>304</strong></td><td>2,139</td><td>43,185</td></tr><tr><td>fib</td><td><strong>440</strong></td><td>3,954</td><td>43,577</td></tr><tr><td>btrees</td><td><strong>1,517</strong></td><td>3,982</td><td>44,165</td></tr><tr><td>snorm</td><td><strong>5,727</strong></td><td>12,055</td><td>66,751</td></tr><tr><td>wordfreq</td><td><strong>7,488</strong></td><td>12,105</td><td>68,887</td></tr><tr><td>strchurn</td><td><strong>11,654</strong></td><td>16,181</td><td>53,850</td></tr><tr><td>jsonround</td><td><strong>31,874</strong></td><td>56,535</td><td>104,870</td></tr><tr><td>iter</td><td><strong>397</strong></td><td>5,267</td><td>43,553</td></tr></tbody></table></div>
+<p>These are the sizes after the same post-processing (wasm-opt <code>-Oz</code>) for all three, measured on November 30. That is why hello is smaller here than the 325 bytes the compiler emits on its own. For Rust, debug information was stripped before running wasm-opt. Almide was the smallest in all eight. Its Hello World is about 1/140 the size of Rust's and about 1/7 the size of MoonBit's.</p>
+<p>The reason it is small is simple: it does not emit what is not used. When I adopted the current output path, Hello World was 4,459 bytes. I kept removing helper functions that were not used until it came down to 325. Day 3 shows what is in those 325 bytes, byte by byte, and day 4 covers how they were cut down.</p>
+<h2 id="sec-5">4. Check the output without trusting the compiler</h2>
+<p>Back to the question at the top. The compiler is 700,000 lines written by AI, more than anyone can read through and confirm.</p>
+<p>People who know Wasm may think that Wasm is sandboxed and therefore already safe. But the sandbox protects what is outside the module. Inside, a module is one flat memory, and the sandbox does not protect that. If the compiler that decides where to free memory gets it wrong, code that corrupts a neighbouring value, or reads a region after it was freed, runs as it is.</p>
+<p>Almide guards against this by checking the plain Wasm that comes out. It trusts neither the source nor the compiler, and it does not change the runtime. There are three other well-known routes, and none of them fit this language.</p>
+<ul><li>Make the types and proofs on the source side stricter: if the 700,000-line compiler that translates the source has a bug, broken output still comes out</li><li>Harden the compiler itself with theorem proving: the pace of reworking the code with AI every day stops</li><li>Extend the Wasm specification so the inside is protected too: it stops running on ordinary runtimes such as Node.js and browsers</li></ul>
+<p>Proving from scratch, every time, that the emitted Wasm is correct would be too heavy as well. So I changed what gets proved to a small checker. On every build the compiler emits a certificate saying "this program satisfies this property", and a checker separate from the compiler confirms it. A sudoku takes time to solve, but a solved grid can be checked at a glance. This uses the same gap: producing is hard, checking is easy. In Almide this mechanism is called the Trust Spine.</p>
+<figure><a href="../images/almide-advent-2026-day01-trust-spine.en.png"><img src="../images/almide-advent-2026-day01-trust-spine.en.png" alt="The Trust Spine. The source goes into the compiler, which is about 700,000 lines and is not trusted. The compiler emits the Wasm and a certificate. A checker that has been proved correct reads both and accepts or rejects." loading="lazy"></a></figure>
+<pre data-title="output" tabindex="0"><code>$ almide verify hello.almd
+ARTIFACT  sha256 21f4fafa...  hello.wasm: MATCH
+ACCEPT  ownership        main
+ACCEPT  bounds           (program)
+ACCEPT  caps             main
+almide-verify 0.2.0: 15 witness(es), 15 accepted, 0 rejected, 0 uncertified -&gt; CERTIFIED</code></pre>
+<p>(4 of the 15 lines are shown.)</p>
+<p>Change a single byte of the Wasm and the check stops with an error.</p>
+<pre data-title="output" tabindex="0"><code>error: hello.tampered.wasm (325 bytes) is not the module `almide build hello.almd --target wasm` produces now (325 bytes) — the certificate would describe other bytes</code></pre>
+<p>The centre of the certificate is memory safety. As the second point showed, the compiler decides where memory is freed. If it gets that wrong, the result is a program that reads memory after it was freed.</p>
+<p>Almide defines "memory safe" as four conditions. Nothing reads or writes outside the range that was allocated. Nothing touches memory after it was freed. Nothing reads before it was written. Nothing touches memory as a different type from the one it was allocated with. Both this definition and the correctness of the checker are machine-checked in the Rocq theorem prover. In a certificate the checker accepts, reference counts balance, there is no double free, and array indices are within range.</p>
+<p>I have not yet reached the theorem that the bytes of the shipped Wasm themselves satisfy the four conditions. Part of the correspondence between what the certificate records and the actual bytes still rests on trust. The repository has <a href="https://github.com/almide/almide/blob/e2fdfce40ee82793eb7100e5215775111f40fbe8/docs/design/MEMORY-SAFETY.md">a table of what is proved and what is trusted</a>.</p>
+<p>So can this check stop real bugs? I picked several memory bugs that actually happened in the past, put the compiler back to the state before each fix, built with it, and ran the check.</p>
+<p>The proved checker stopped none of them. Looking only at the certificate there was nothing wrong, and the mistake was in the actual bytes. However correctly you check a certificate, if the certificate does not match the bytes, the bug slips through. The check that is not proved, the one that compares the certificate against the bytes, stopped some of them.</p>
+<p>So I am now adding rules where the proved side reads the bytes directly, and it has reached the point of stopping most of them. It is not part of the CI checks yet.</p>
+<p>The check looks only at fixed properties: memory, names and permissions. It does not look at whether the answer a computation gives is right. In fact there were five times when the check passed and the finished program gave the wrong answer. What happened and how I closed each gap is day 16.</p>
+<p>I intend to fill in the rest with proof eventually. The goal is the theorem "Wasm that the checker accepts satisfies the four conditions". Once that is reached, I can say that what AI wrote, the compiler translated and the checker accepted does not corrupt memory, even if nobody reads it. The steps to get there are listed in order in the memory safety table.</p>
+<p>Some languages answer "how do you trust code you don't read" in a different way. One is Bend 2, released in September. In Bend 2 a person writes the rules the program must keep, and AI writes the proof that it keeps them together with the code. If the proof does not go through, the build stops. Its strength is that it can guarantee what the program does. Almide does not ask the writer for proofs. Instead it checks that the finished Wasm is not doing what it must not do. The two guard different places, so I don't think having one makes the other unnecessary.</p>
+<h2 id="sec-6">Accepting a component AI wrote without reading it</h2>
+<p>Up to here this was about my compiler. The same mechanism works for code you have AI write. Take a component <code>fizzbuzz</code> that receives a number and returns a word, and an app that uses it.</p>
+<pre data-title="almide" tabindex="0"><code>fn say(n: Int) -&gt; String = match (n % 3, n % 5) {
+  (0, 0) =&gt; "FizzBuzz",
+  (0, _) =&gt; "Fizz",
+  (_, 0) =&gt; "Buzz",
+  _ =&gt; "${n}",
+}</code></pre>
+<p>A function written as <code>fn</code> touches neither files nor the network. Functions that do must be written as <code>effect fn</code>, and breaking that rule stops the build. Looking at the first line is enough to know, without reading the body, that this component does nothing to the outside.</p>
+<p>The app writes the upper limit of what it is allowed to do in a config file. Here I allowed only printing to the screen.</p>
+<pre data-title="toml" tabindex="0"><code>[permissions]
+allow = ["IO.stdout"]</code></pre>
+<p>Now suppose the component is updated and starts reading a file.</p>
+<pre data-title="output" tabindex="0"><code>error: capability violation in `main`
+  FS.read is not in [permissions].allow
+  path: main → fizzbuzz.say → fs.read_text (line 5:16)</code></pre>
+<p>(This is 1 of 2 errors, with the supplementary lines omitted.)</p>
+<p>It shows from which function, along which path, the code reaches an operation that was not allowed. This permission is recorded in the certificate too. It is the <code>caps</code> line in the output under the fourth point. The same thing is checked again on the Wasm that comes out.</p>
+<p>What if the body of the component is wrong? I swapped the 3 and the 5 in <code>say</code>. The build passes, all 37 certificates are accepted, and it prints <code>CERTIFIED</code>. Even so, passing 3 returns <code>Buzz</code>. It breaks no rule about memory or permissions, so as far as the check is concerned nothing is wrong. The only thing that caught it was the test attached to the component.</p>
+<pre data-title="output" tabindex="0"><code>$ almide test
+FAILED: ./src/mod.almd
+  test: 3 の倍数は Fizz
+  expected: Fizz
+  found:    Buzz</code></pre>
+<p>(This is 1 of the 2 failures, with the location lines omitted. The test name is Japanese for "multiples of 3 are Fizz".)</p>
+<p>What you can know without reading is what the component does not do. Whether what it does is right still has to be checked with tests.</p>
+<h2 id="sec-7">In March it was simply slow</h2>
+<p>When I started, I was thinking of something much simpler. If a language is designed to be easy for AI to write, AI should write it fast and accurately.</p>
+<p>Right after building it, I had AI write tasks and timed it. It was slow. The AI model did not know the language, so writing took time. It did not turn out to be a language that AI writes fast.</p>
+<p>In an article I wrote in March (in Japanese) I said that it "works less as a language you can write correctly from the start and more as a language that is easy to self-correct after a mistake". Nine months later that is the part that remained. The four points above are all answers to the same question: can a person notice the mistake?</p>
+<p>Over those nine months the programs it produces did get faster. Here are results from November 30, with 0.70.1 measured on the same machine as Rust and MoonBit. These are native run times in milliseconds, and smaller is faster. The fastest value in each row is in bold.</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Program</th><th>Almide 0.70.1</th><th>Rust 1.100.1</th><th>MoonBit v1.0.0-rc1</th></tr></thead><tbody><tr><td>hello</td><td>0.97</td><td>0.97</td><td><strong>0.87</strong></td></tr><tr><td>fib</td><td><strong>2.30</strong></td><td>27.03</td><td>19.00</td></tr><tr><td>btrees</td><td><strong>94.68</strong></td><td>318.30</td><td>129.64</td></tr><tr><td>snorm</td><td>86.11</td><td>76.90</td><td><strong>74.90</strong></td></tr><tr><td>wordfreq</td><td><strong>47.06</strong></td><td>66.03</td><td>106.49</td></tr><tr><td>strchurn</td><td>67.59</td><td><strong>64.65</strong></td><td>183.50</td></tr><tr><td>jsonround</td><td><strong>30.16</strong></td><td>161.67</td><td>143.18</td></tr><tr><td>iter</td><td><strong>2.32</strong></td><td>2.56</td><td>181.93</td></tr></tbody></table></div>
+<p>What was compared, and under what conditions:</p>
+<ul><li>Almide: the 0.70.1 release binary, <code>almide build --release</code></li><li>Rust: rustc 1.100.1, <code>rustc -O -C codegen-units=1</code> (<code>cargo --release</code> for jsonround only)</li><li>MoonBit: moon 0.1.20261126, moonc v1.0.0-rc1, <code>moon build --release</code></li><li>Machine: GCE n2-standard-8 (Intel Xeon 2.80GHz), Ubuntu 24.04</li><li>Method: November 30, 2026. Median of 22 runs with the order rotated. Every run's output was confirmed to match Rust's</li></ul>
+<p>Against Rust, Almide wins five of the eight, loses two, and ties on hello. Against MoonBit it wins six and loses two.</p>
+<p>Read this table with a discount. The optimization settings differ by language. Almide's <code>--release</code> applies link-time optimization (fat LTO), and Rust was not given it. The gap on fib comes from an optimization that unrolls recursion happening to fit that program. hello takes under a millisecond, so the jitter in startup time is larger than any difference between languages. On strchurn, which splits and joins strings, Almide takes 1.05 times as long as Rust.</p>
+<p>Comparisons with the conditions aligned, and what is going on in the workloads where Almide loses, come later in the series.</p>
+<h2 id="sec-8">Closing</h2>
+<p>700,000 lines is more than anyone can read through and confirm. The code you are having AI write will, sooner or later, also become more than you can read.</p>
+<p>What will you trust then? Today's AI models write reasonably well in any language. What is missing is a mechanism that lets people trust what was written without reading it. That mechanism is what Almide is building.</p>
+<p>Over 25 days I'll write up the answers I have found and the ones I haven't. The fast workloads, the slow ones and the checks that turned out to be broken are all in. The schedule is on <a href="https://almide.github.io/advent/2026/">the calendar page</a>.</p>
+<p>Tomorrow is the story of the first failure: I measured "a language that is easy for AI to write", and every language scored close to full marks.</p>
+<p>You can try Almide in the <a href="https://almide.github.io/playground/">Playground</a>. The repository is <a href="https://github.com/almide/almide">https://github.com/almide/almide</a>.</p>
+<p class="postnav"><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day01">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
