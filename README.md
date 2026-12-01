@@ -12,7 +12,9 @@ The layout follows the [O6lvl4 portfolio](https://o6lvl4.github.io/O6lvl4-portfo
 | `ja/index.html` | Japanese page |
 | `zh/index.html` | Simplified Chinese page (`zh-Hans`) |
 | `story/index.html`, `ja/story/index.html`, `zh/story/index.html` | Development history in all three languages |
-| `advent/2026/index.html`, `ja/advent/2026/index.html`, `zh/advent/2026/index.html` | Advent Calendar 2026 index in all three languages. The articles are in Japanese and English; a title becomes a link on the day it is published |
+| `advent/2026/index.html`, `ja/advent/2026/index.html`, `zh/advent/2026/index.html` | Advent Calendar 2026 index in all three languages. A title becomes a link on the day it is published |
+| `advent/2026/dayNN/index.html`, `zh/advent/2026/dayNN/index.html` | The English and Simplified Chinese editions of each day's article, with their figures in `advent/2026/images/` and `zh/advent/2026/images/`. The Japanese originals are on Zenn, and the Japanese index links there. These pages are generated from the article drafts, which are kept outside this repository, and committed as static HTML |
+| `advent/2026/post.css` | Styles for the article pages, built on the tokens in `style.css` |
 | `site.js` | Optional theme preference and section-aware language switching |
 | `style.css` | Shared styles (light and dark) |
 | `favicon.svg` | Logo, same file as the docs site |
