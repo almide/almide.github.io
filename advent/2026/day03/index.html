@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A Wasm compiler where Hello World is 325 bytes — Almide</title>
+<meta name="description" content="Almide builds Hello World into a 325-byte Wasm file with no post-processing. Every byte of it, a check by a program separate from the compiler, and a comparison with MoonBit and Rust.">
+<meta property="og:title" content="A Wasm compiler where Hello World is 325 bytes">
+<meta property="og:description" content="Almide builds Hello World into a 325-byte Wasm file with no post-processing. Every byte of it, a check by a program separate from the compiler, and a comparison with MoonBit and Rust.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day03/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day03/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day03">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day03/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day03/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day03/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261111d">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs</a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day03/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day03" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day03/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 3 · December 3, 2026</span></p>
+    <h1>A Wasm compiler where Hello World is 325 bytes</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 3 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed language built on the premise that AI writes the code. It produces WebAssembly (Wasm from here on) and native executables from the same source.</p>
+<p>Build Hello World to Wasm with Almide and you get a 325-byte file. It is small enough that every byte fits in this post.</p>
+<p>The same Hello World built with MoonBit came to 2,585 bytes, and with Rust, after removing debug information, 48,506 bytes. MoonBit also has another output mode that relies on the runtime's garbage collector (wasm-gc), and that one is 362 bytes. The 325 bytes is not a number trimmed afterwards with an optimizer. It is the size the compiler emitted.</p>
+<p>I care about small output because I have not been able to read the whole compiler. The Almide compiler is about 700,000 lines of Rust, and AI wrote most of it. The 325 bytes that come out, I can read in full.</p>
+<p>Today I build the 325 bytes and run them, look at everything inside, and have a program separate from the compiler check them. After that I compare size and build time with other languages, and finally try whether the same can be done with a 208-line program. So that there is something to take away even if you don't use Almide, I gathered it at the end.</p>
+<aside class="note"><p><strong>What is WebAssembly (Wasm)?</strong> A program format that runs the same way in many places, such as browsers and servers. Compilers for many languages, including C, Rust and Go, can emit Wasm. The smaller the file, the faster it is to ship and to start, so how small a compiler can make its output is something people compare. The specification is at <a href="https://webassembly.org/">webassembly.org</a>.</p></aside>
+<h2 id="sec-1">Three lines become 325 bytes and run on Node.js as they are</h2>
+<p>The source is these three lines.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"Hello, world!"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>I build it on my Mac with <code>almide 0.70.1</code>.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build hello.almd --target wasm -o hello.wasm</span>
+Built hello.wasm (325 bytes, ...)
+
+<span class="c">$ wc -c hello.wasm</span>
+     325 hello.wasm</code></pre>
+<p>The resulting file is a WASI program. WASI is the standard convention that defines how a Wasm program makes its calls when it touches the screen or files. A file that follows it needs no Almide-specific runtime. It runs as it is on the WASI built into Node.js 26.</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-operator">{</span> <span class="tok-variable">readFile</span> <span class="tok-operator">}</span> <span class="tok-keyword">from</span> <span class="tok-string">'node:fs/promises'</span><span class="tok-operator">;</span>
+<span class="tok-keyword">import</span> <span class="tok-operator">{</span> <span class="tok-type">WASI</span> <span class="tok-operator">}</span> <span class="tok-keyword">from</span> <span class="tok-string">'node:wasi'</span><span class="tok-operator">;</span>
+<span class="tok-keyword">const</span> <span class="tok-variable">wasi</span> <span class="tok-operator">=</span> <span class="tok-keyword">new</span> <span class="tok-type">WASI</span><span class="tok-operator">({</span> <span class="tok-variable">version</span><span class="tok-operator">:</span> <span class="tok-string">'preview1'</span> <span class="tok-operator">});</span>
+<span class="tok-keyword">const</span> <span class="tok-operator">{</span> <span class="tok-variable">instance</span> <span class="tok-operator">}</span> <span class="tok-operator">=</span> <span class="tok-keyword">await</span> <span class="tok-type">WebAssembly</span><span class="tok-operator">.</span><span class="tok-function">instantiate</span><span class="tok-operator">(</span>
+  <span class="tok-keyword">await</span> <span class="tok-function">readFile</span><span class="tok-operator">(</span><span class="tok-variable">process</span><span class="tok-operator">.</span><span class="tok-variable">argv</span><span class="tok-operator">[</span><span class="tok-number">2</span><span class="tok-operator">]),</span> <span class="tok-variable">wasi</span><span class="tok-operator">.</span><span class="tok-function">getImportObject</span><span class="tok-operator">());</span>
+<span class="tok-variable">wasi</span><span class="tok-operator">.</span><span class="tok-function">start</span><span class="tok-operator">(</span><span class="tok-variable">instance</span><span class="tok-operator">);</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ node run.mjs hello.wasm</span>
+Hello, world!</code></pre>
+<p>(I have left out the two lines of warning that Node.js prints first, saying WASI is an experimental feature.)</p>
+<aside class="note"><p><strong>What is WASI?</strong> It stands for WebAssembly System Interface. Wasm has no instruction that prints to the screen and none that opens a file. A program uses such features by borrowing functions the runtime provides. WASI is the standard that fixes the names and arguments of those functions, and runtimes such as Wasmtime and Node.js implement it.</p>
+<p>WASI has three versions: 0.1, 0.2 and 0.3. The <code>preview1</code>, <code>wasip1</code> and <code>wasi_snapshot_preview1</code> that appear in this post all mean the first one, 0.1. Many runtimes support 0.1, and the WASI built into Node.js also supports nothing later than 0.1. Versions 0.2 and 0.3 are used with a different file format called a component. The specification and the status of each version are at <a href="https://wasi.dev/">wasi.dev</a>.</p></aside>
+<p>Drop <code>--target wasm</code> and the same source becomes a native executable that prints the same one line.</p>
+<h2 id="sec-2">All 325 bytes fit in this post</h2>
+<p>Written in hexadecimal, it is 650 digits.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ xxd -p -c 30 hello.wasm</span>
+0061736d0100000001150460027f7f0060017f0060000060047f7f7f7f01
+7f02230116776173695f736e617073686f745f7072657669657731086664
+5f7772697465000303040301020005030100070608017f01419081180b07
+2304066d656d6f72790200046d61696e0002065f5f686561700300065f73
+7461727400020aa201030e002000410c6a200028020410030b1507037f01
+7e017c187f107e087c087f41f00010010b7b01027f419081042103024003
+402001450d01200320003602002003200141808004200141808004491b36
+020441012003410141a0810410000d0120032802102202450d0120002002
+6a2100200120026b21010c000b0b2003410a3a0018200341a88104360200
+2003410136020441012003410141a0810410001a0b0b20010041f0000b19
+010000000d0000000d00000048656c6c6f2c20776f726c6421</code></pre>
+<p>Two hexadecimal digits are one byte, and a letter or symbol is one character per byte. Turning the last 26 digits of the final line, and 44 digits found in the second line, back into characters gives this.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ echo 48656c6c6f2c20776f726c6421 | xxd -r -p</span>
+Hello, world!
+<span class="c">$ echo 776173695f736e617073686f745f7072657669657731 | xxd -r -p</span>
+wasi_snapshot_preview1</code></pre>
+<p>Out came the string written in the source and part of the name of a function borrowed from outside. In the 650 digits, the only parts readable as text are the names of the borrowed function, <code>wasi_snapshot_preview1</code> and <code>fd_write</code>, the names shown to the outside, <code>memory</code>, <code>main</code>, <code>__heap</code> and <code>_start</code>, and <code>Hello, world!</code> at the end.</p>
+<p>A Wasm file is a sequence of sections, one per kind, in a fixed order. I printed the size of each section with <code>wasm-objdump -h hello.wasm</code> from the WABT toolkit and drew them in that order in Figure 1.</p>
+<figure><a href="../images/almide-advent-2026-day03-layout.en.png"><img src="../images/almide-advent-2026-day03-layout.en.png" alt="The layout of the 325 bytes of hello.wasm. From the start: header 8 bytes, type 23 bytes, import 37 bytes, function, memory and global 21 bytes, export 37 bytes, code 165 bytes and data 34 bytes, in that order. It connects to the runtime through fd_write and _start." loading="lazy"></a><figcaption>Figure 1: The layout of the 325 bytes of hello.wasm. The width of each band is proportional to its byte count. The frames inside the code are one function each; the frames inside the data are bookkeeping and the characters.</figcaption></figure>
+<p>About half of the 325 bytes is the code section, and it holds three functions.</p>
+<p>The only thing borrowed from outside is <code>fd_write</code>. It is the function WASI defines for writing to a file or the screen, and the runtime provides it. The steps for writing out the string are in the file's own 165 bytes of code. To start the program, the runtime calls the export <code>_start</code>.</p>
+<p>What the 165 bytes of code do, I will read tomorrow, one function at a time.</p>
+<h2 id="sec-3">What is not in the file does not have to be checked</h2>
+<p>325 bytes was a size a person can look at in full. I have a machine check the same thing too. To trust the output of a compiler you cannot read, the only way is to check the output.</p>
+<p>For that, the compiler emits certificates on every build. A certificate is a record in which the compiler writes down what it did, property by property, such as "this function returned the memory it allocated here." A small program separate from the compiler (the checker) reads it and checks whether the property holds if things are as recorded. <code>almide verify</code> is the command that runs this check.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide verify hello.almd</span>
+ARTIFACT  sha256 21f4fafa...  hello.wasm: <span class="g">MATCH</span>
+<span class="g">ACCEPT</span>  ownership        main
+<span class="g">ACCEPT</span>  bounds           (program)
+<span class="g">ACCEPT</span>  init             (program)
+<span class="g">ACCEPT</span>  names            (module:funcs)
+<span class="g">ACCEPT</span>  caps             main
+almide-verify 0.2.0: 15 witness(es), 15 accepted, 0 rejected, 0 uncertified -&gt; <span class="g">CERTIFIED</span></code></pre>
+<p>(These are 7 of the 19 lines. A witness is one certificate.)</p>
+<p>The first line confirms that the <code>hello.wasm</code> at hand is the same byte sequence the certificates are about. Each <code>ACCEPT</code> after it is the verdict on one certificate, and Hello World has 15 of them. The word to the right of <code>ACCEPT</code> is the name of the property checked, and the five in the excerpt mean the following.</p>
+<ul><li><code>ownership</code>: memory is not used after it is freed, and is not freed twice</li><li><code>bounds</code>: every read and write of a list comes after a range check</li><li><code>init</code>: every slot that was allocated is written to</li><li><code>names</code>: every function and variable index in use is defined</li><li><code>caps</code>: only the capabilities it is allowed to use are used</li></ul>
+<p>The check looks only at these fixed properties. It does not go as far as checking that the computed answer is correct.</p>
+<p>With 325 bytes, everything in the file can be accounted for, as Figure 1 shows. If 4,000 bytes of unused functions were mixed in, certificates would have to be emitted and checked for those 4,000 bytes as well. What is not in the file does not have to be checked.</p>
+<h2 id="sec-4">The same Hello World ranges from 325 bytes to 48,506 bytes</h2>
+<p>So how small is this 325 bytes next to other languages? I built the same Hello World to Wasm with MoonBit and Rust too. Table 1 has the results, together with other programs. The smallest value for each program is in bold.</p>
+<p class="tcap"><strong>Table 1: Size of the same programs built to Wasm</strong> (in bytes. All three languages built on the same type of machine)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Program</th><th>Almide 0.70.1</th><th>MoonBit v1.0.0-rc1 (wasm)</th><th>MoonBit v1.0.0-rc1 (wasm-gc)</th><th>Rust 1.100.1</th></tr></thead><tbody><tr><td>hello</td><td><strong>325</strong></td><td>2,585</td><td>362</td><td>48,506</td></tr><tr><td>fib</td><td><strong>549</strong></td><td>5,556</td><td>1,954</td><td>48,934</td></tr><tr><td>btrees</td><td><strong>1,763</strong></td><td>5,440</td><td>1,867</td><td>49,646</td></tr><tr><td>jsonround</td><td><strong>45,379</strong></td><td>83,413</td><td>76,424</td><td>114,457</td></tr></tbody></table></div>
+<p>fib is recursive Fibonacci, btrees builds and walks binary trees, and jsonround reads and writes JSON. The Almide and MoonBit sizes are as the compilers emitted them, and the Rust sizes are with only the debug information removed. Before removal, the Rust hello was 68,871 bytes with <code>cargo build --release</code>.</p>
+<p>MoonBit has two columns because it has two ways of emitting Wasm. <code>--target wasm</code> emits a WASI program, the same as Almide and Rust. <code>--target wasm-gc</code> is a format that leaves memory management to the runtime's garbage collector; it does not use WASI and borrows <code>print_char</code>, a function that prints a character, from the runtime. It is smaller by that much, and for hello the gap to Almide narrows to 37 bytes.</p>
+<p>The comparison with the same post-processing (wasm-opt <code>-Oz</code>) applied to all three languages was in day 1. That was against MoonBit's <code>--target wasm</code>, and Almide was the smallest for all eight programs. Applying the same post-processing to the wasm-gc output changes the result: for three of the eight, hello, btrees and strchurn, MoonBit came out smaller. For hello, MoonBit is 283 bytes and Almide 304 bytes.</p>
+<p>I take the Rust Wasm to be large because the standard library's string formatting and panic handling come in. Almide emits only what the program uses. It is a difference in design, and it does not mean Rust is worse.</p>
+<h2 id="sec-5">A small program becomes Wasm in about 10 milliseconds</h2>
+<p>Almide's native build works by having the compiler write out Rust code and hand it to the Rust compiler (rustc). The build to Wasm does not take that route: the Almide compiler writes the Wasm directly. That is why it finishes quickly.</p>
+<p>Table 2 compares the build time to Wasm with MoonBit and Rust. The fastest value for each program is in bold.</p>
+<p class="tcap"><strong>Table 2: Build time to Wasm</strong> (in milliseconds, median of 7 runs. The same type of machine as Table 1)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Program</th><th>Almide 0.70.1</th><th>MoonBit v1.0.0-rc1 (wasm)</th><th>MoonBit v1.0.0-rc1 (wasm-gc)</th><th>Rust 1.100.1</th></tr></thead><tbody><tr><td>hello</td><td><strong>9</strong></td><td>82</td><td>67</td><td>63</td></tr><tr><td>fib</td><td><strong>11</strong></td><td>84</td><td>69</td><td>66</td></tr><tr><td>btrees</td><td><strong>12</strong></td><td>85</td><td>69</td><td>74</td></tr><tr><td>jsonround</td><td>154</td><td>123</td><td><strong>105</strong></td><td>786</td></tr></tbody></table></div>
+<p>The three small programs become Wasm in about 10 milliseconds, roughly one sixth to one ninth of the time in the other columns. For jsonround, which handles JSON, MoonBit is faster, and Almide takes 154 milliseconds.</p>
+<p>In the loop of returning an error to an AI model and having it rewrite, this build runs on every rewrite.</p>
+<h2 id="sec-6">A 208-line ray tracer is 8,276 bytes, and all 121 certificates pass</h2>
+<p>What I have looked inside and checked so far is a three-line program. I can hear the objection that of course Hello World is small and can be checked in full. So I try a larger program.</p>
+<p><code>examples/raytracer.almd</code> in the repository is a 208-line ray tracer. It places three spheres, computes reflections and shadows, and draws to the terminal in coloured characters.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build raytracer.almd --target wasm -o raytracer.wasm</span>
+Built raytracer.wasm (8276 bytes, ...)</code></pre>
+<p>It is 8,276 bytes. It defines 50 functions inside, and borrows only two from outside: <code>fd_write</code>, and <code>proc_exit</code>, which ends the program. The floating-point arithmetic, the vector operations and the building of the colour strings are all in these 8 kilobytes.</p>
+<p>Figure 2 shows the output.</p>
+<figure><a href="https://static.zenn.studio/user-upload/d04624ee80ee-20261130.png"><img src="https://static.zenn.studio/user-upload/d04624ee80ee-20261130.png" alt="The ray-traced image drawn by the 8,276-byte Wasm" loading="lazy"></a><figcaption>Figure 2: The output drawn by the 8,276-byte Wasm. The terminal's characters captured as an image.</figcaption></figure>
+<p>I compared this output across three ways of running it. Run the Wasm on Node.js's WASI. Run the Wasm on the runtime built into Almide (<code>almide run --target wasm</code>). Build natively and run. The SHA-256 of the output was <code>6e4cb58c…</code> for all three.</p>
+<p>I ran it through the checker too.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide verify raytracer.almd</span>
+almide-verify 0.2.0: 121 witness(es), 121 accepted, 0 rejected, 0 uncertified -&gt; <span class="g">CERTIFIED</span></code></pre>
+<p>(This is the last of 125 lines.)</p>
+<p>The certificates grew from Hello World's 15 to 121, and all were accepted. Going from 3 functions to 50 only increases the number of things to check; the method does not change.</p>
+<h3>The 121 are 36 recorded while writing and 85 made after the writing is done</h3>
+<p>Figure 3 shows where the 121 come from.</p>
+<figure><a href="../images/almide-advent-2026-day03-certs.en.png"><img src="../images/almide-advent-2026-day03-certs.en.png" alt="How the ray tracer&#x27;s 121 certificates come about. The compiler leaves 36 records while writing out Wasm instructions from raytracer.almd: 31 ownership records, one per function, and 1 each of call-modes, rc-sig, bounds, init and fields. It reads the finished Wasm back and makes 85: 56 names, 28 caps and 1 caps-transitive. The 121 are gathered into one bundle, and a checker separate from the compiler judges them one at a time." loading="lazy"></a><figcaption>Figure 3: How the 121 certificates come about. Each square is one certificate.</figcaption></figure>
+<p>The compiler leaves records while it writes out the Wasm instructions. Each time it writes an instruction that adds an owner of some memory or lets one go, it appends one letter to that function's record, and when it finishes writing a function, one record is complete. This is ownership, and the ray tracer has 31 of them: one for each of the 27 functions written in the source and the 4 used from the standard library. There are also 5 kinds of record that come out once each, such as list reads and writes (bounds) and allocation (init), which brings the count so far to 36.</p>
+<p>The remaining 85 are made after the Wasm has been written. They are records written about the whole file by reading the finished bytes back. The records of whether every index in use is defined (names) number 56: 6 for the file-wide index tables and 50 for the variables of each of the 50 functions. There are 28 records of the capabilities a function uses (caps), and 1 record of capabilities including those of the functions it calls.</p>
+<p>There are 50 Wasm functions but 31 ownership records because the other 19 are runtime helper routines the compiler added. Those 19 get no ownership record.</p>
+<p>Finally the 121 are gathered into one text, the Wasm's SHA-256 and the list of the 50 functions are attached, and it is handed to the checker. The checker is a program separate from the compiler; it reads the records one at a time and returns accept or reject. Nowhere in this flow is there a place where the compiler writes "this is safe." All it writes is what it did. What the records contain, and how a rewritten one gets rejected, I will show on day 15.</p>
+<h2 id="sec-7">What you can take away even if you never use Almide</h2>
+<p>Today's numbers come from four small programs built with three compilers. The ratios will not necessarily be the same for the Wasm of a large product. Even so, there is something you can try if you have a Wasm file at hand. Read <code>app.wasm</code> as your own file.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ node run.mjs app.wasm</span></code></pre>
+<p><code>run.mjs</code> is the same six lines that ran Hello World, and it is not specific to Almide. Hello World built with Rust, C, Zig, Go, TinyGo and MoonBit (<code>--target wasm</code>) also ran with these six lines. A program that only prints a line to the screen can be run with Node.js alone, without installing a runtime per language.</p>
+<p>What did not run with these six lines was the output of MoonBit's <code>--target wasm-gc</code>.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ node run.mjs moonbit-gc.wasm</span>
+[TypeError: WebAssembly.instantiate(): Import #0 "spectest": module is not an object or function]</code></pre>
+<p>(Only the error line is shown.)</p>
+<p>This file does not use WASI; it is built to borrow a function that prints a character from the runtime. Pass it that one function and it runs on Node.js. The 362 bytes and 2,585 bytes in Table 1 were the sizes of files that ask different things of the runtime.</p>
+<p>When you read a table of sizes across languages, look first at which output mode the numbers are for and whether they are from after debug information was removed. How to remove it, and what happened when I tried it with other languages, I will write tomorrow.</p>
+<h2 id="sec-8">This Hello World was originally 4,459 bytes</h2>
+<p>At the point I switched to the current way of emitting output, this Hello World was 4,459 bytes. From there I brought it down to 325 bytes without using a post-processing tool.</p>
+<p>Tomorrow I write about how those 4,134 bytes were removed.</p>
+<details><summary>Measurement conditions (for anyone who wants to check the numbers or measure again)</summary>
+<p>The local outputs (the 325-byte build, the hexadecimal dump, the ray tracer, <code>almide verify</code>) were taken on November 30, 2026 with <code>almide 0.70.1</code>. The machine is an M4 Pro Mac (macOS 26.3). The ray tracer's <code>almide verify</code> was added on December 1 with the same version. The runs on Node.js were retaken on December 2 with Node.js 26.13.1. 22.23.1 and 24.21.0 give the same output. The output of turning hexadecimal back into characters was taken on December 3 on the same Mac. The output of <code>xxd -r -p</code> does not end with a newline. I checked the WASI versions on December 3 at <a href="https://wasi.dev/releases">wasi.dev</a>. The WASI in Node.js 26.13.1 accepts only <code>preview1</code> and the earlier <code>unstable</code> for <code>version</code>.</p>
+<p>Table 1 was measured on November 30 on a GCE n2-standard-8 (Ubuntu 24.04). All three languages were built on the same machine. hello came to 325 bytes, the same as the one built on the Mac. Almide is the 0.70.1 release binary, and the sizes are as <code>almide build --release --target wasm</code> emitted them. MoonBit is moonc v1.0.0-rc1, and the sizes are as <code>moon build --target wasm --release</code> emitted them. Rust is rustc 1.100.1, built with <code>rustc -O -C codegen-units=1 --target wasm32-wasip1</code> (<code>cargo build --release</code> for jsonround only), after which only the debug information was removed with <code>wasm-opt --strip-debug</code>. Before removal, hello is 2,187,999 bytes. The 68,871 bytes in the body is the size of hello built on December 2 on an n2-standard-4 with <code>cargo build --release --target wasm32-wasip1</code>; removing with the same option gives the same 48,506 bytes.</p>
+<p>The MoonBit (wasm-gc) column of Table 1 was measured on December 1 on the same type of machine with <code>moon build --target wasm-gc --release</code>. moon is 0.1.20261126 and moonc is v1.0.0-rc1, the same as on November 30. At the same time I rebuilt <code>--target wasm</code> as well and confirmed the sizes matched those of November 30. The wasm-gc hello borrows one function from outside, <code>spectest.print_char</code>. The post-processed sizes were produced with wasm-opt 133 <code>-Oz --all-features</code>. Compared with Almide across the eight programs, hello is 304 bytes against 283 bytes, btrees 1,517 bytes against 1,056 bytes, and strchurn 11,654 bytes against 9,291 bytes; for these three MoonBit is smaller. For the other five, Almide stayed smaller.</p>
+<p>The build times in Table 2 are the median of 7 runs measured on December 1 on the same type of machine. Versions and commands are the same as for Table 1. So that no cache would help, I changed a constant in the source before every build. For hello, part of the printed string was changed while keeping its length. The Rust time is up to the point rustc writes out the Wasm and does not include removing debug information. Rust's jsonround alone used <code>cargo build --release</code>, measured after the dependency serde_json had been built. Those 7 runs varied from 311 milliseconds to 807 milliseconds, and the first build including the dependency took 2,892 milliseconds. When only Almide and MoonBit (wasm) were measured on three programs on November 30, Almide took 10, 12 and 153 milliseconds and MoonBit 84, 85 and 123 milliseconds.</p>
+<p>The counts in Figure 3 come from counting, by kind, the records in the bundle (471 lines) written out on December 2 with <code>almide verify raytracer.almd --emit</code>. The division by when a record is made follows the 0.70.1 source. Ownership and the like are recorded as instructions are written out (<code>crates/almide-wasm/src/witness.rs</code>), and names and caps are made by reading the finished bytes (<code>cert_project.rs</code> in the same place). The 27 functions are the number of <code>fn</code> in the source. The 4 used from the standard library appear in the output as <code>float.__int_sat</code>, <code>__selfhost_2.float_floor</code>, <code>__selfhost_2.float_to_int</code> and <code>__selfhost_3.float_is_nan</code>. Of these, the one that gets a caps record is <code>float.__int_sat</code>. The 19 helper routines were counted as the lines without a name in the bundle's list of functions.</p>
+<p>The runs in the takeaway section were done on December 2 on the Mac with Node.js 26.13.1. The Hello Worlds were built with Rust 1.100.1 <code>cargo build --release --target wasm32-wasip1</code>, C with wasi-sdk 34.0 <code>clang -Os</code>, Zig 0.17.1 <code>zig build-exe -target wasm32-wasi -O ReleaseSmall</code>, Go 1.27.4 <code>GOOS=wasip1 GOARCH=wasm go build</code>, and TinyGo 0.45.0 <code>tinygo build -target=wasip1</code>. These five were made on December 2 on a GCE n2-standard-4 (Ubuntu 24.04). The two MoonBit files were built on December 1, and their output is <code>Hello, World!</code>. The wasm-gc file printed the same line when I passed a function that takes one character as <code>spectest.print_char</code> and called <code>_start</code>.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day02/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day03">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
