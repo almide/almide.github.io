@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>I measured “easy for AI to write” and every language scored near 100% — Almide</title>
+<meta name="description" content="One AI model, the same 21 tasks, seven languages. TypeScript, Go and Rust scored close to full marks, and the language I designed for AI came fourth. What the losing records showed instead.">
+<meta property="og:title" content="I measured “easy for AI to write” and every language scored near 100%">
+<meta property="og:description" content="One AI model, the same 21 tasks, seven languages. TypeScript, Go and Rust scored close to full marks, and the language I designed for AI came fourth. What the losing records showed instead.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day02/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day02/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day02">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day02/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day02/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day02/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261111d">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs</a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day02/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day02" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day02/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 2 · December 2, 2026</span></p>
+    <h1>I measured “easy for AI to write” and every language scored near 100%</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 2 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed language built on the premise that AI writes the code. It produces WebAssembly and native executables from the same source. In this calendar, odd days cover the big picture and the story, and even days cover records of what I tried and deeper dives. Today is the first even day.</p>
+<p>"I'm building a language that is easy for AI to write."</p>
+<p>I kept saying that for nine months. If you are going to say it, you have to measure it first.</p>
+<p>So I built a measuring rig for Almide. It is called <a href="https://github.com/almide/almide-dojo">almide-dojo</a>.</p>
+<p>Here is the result up front. When the same tasks were solved in seven languages, a more capable AI model passed every task for which an answer came back, in all seven languages. Even with a less capable AI model, TypeScript, Go and Rust scored close to full marks. Almide, the one designed for AI, sat below them.</p>
+<p>But when I opened the losing records one task at a time, I found something other than a ranking. The errors an AI model can fix in one try and the errors it cannot fix however many times you return them were clearly separated.</p>
+<p>The order is: the results for the seven languages, why Almide lost, then the errors that get fixed and the ones that don't. After that come the rig itself and the jitter in the measurement. At the end, for people building systems that have AI write code, there is a summary of what you can take away even without using Almide.</p>
+<h2 id="sec-1">Seven languages, the same 21 tasks</h2>
+<p>What the dojo does is simple. It hands an AI model a task, has it write code, builds the code and runs the tests. If that fails, it returns the error as it is and has the model rewrite. Up to three rewrites are allowed.</p>
+<p>With this dojo I had the same AI model solve the same 21 tasks in seven languages. FizzBuzz, palindrome checking, conversion to Roman numerals. They are all tasks that anyone who has done a little programming can write.</p>
+<p>Table 1 has the results. "Passed first try" counts tasks where the first answer passed as it was. "Passed in the end" counts tasks that passed including rewrites.</p>
+<p class="tcap"><strong>Table 1: The same 21 tasks in seven languages</strong> (November 6, 2026, Llama 3.3 70B on Cloudflare Workers AI. Only the Almide row was measured with a 12 KB description supplied)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Language</th><th>Passed in the end</th><th>Passed first try</th></tr></thead><tbody><tr><td>TypeScript 7.0.2</td><td><strong>21 / 21</strong></td><td><strong>21 / 21</strong></td></tr><tr><td>Go 1.27.3</td><td><strong>21 / 21</strong></td><td>13 / 21</td></tr><tr><td>Rust 1.99.1</td><td>20 / 21</td><td>20 / 21</td></tr><tr><td>Almide 0.69.0</td><td>17 / 21</td><td>11 / 21</td></tr><tr><td>Zig 0.16.0</td><td>12 / 21</td><td>5 / 21</td></tr><tr><td>MoonBit 0.1.20261102</td><td>11 / 21</td><td>8 / 21</td></tr><tr><td>Gleam 1.18.1</td><td>4 / 21</td><td>0 / 21</td></tr></tbody></table></div>
+<p>TypeScript passed every task without a single rewrite. Go also passed all of them in the end, and Rust dropped just one. Languages built with no thought of AI writing them scored close to full marks. Almide, where I spent nine months narrowing the ways to write things for AI, was fourth with 17.</p>
+<p>I had expected it to be a little higher.</p>
+<p>The rest of this post is the record of that loss.</p>
+<h2 id="sec-2">The reasons for losing sat before language design</h2>
+<p>There were three reasons.</p>
+<p><strong>The first is how much of the language the AI model has read.</strong> The top three in Table 1 are languages with code all over the world. The bottom four are new, or still have little code. This measurement did not directly check how much code the AI model read in training. But the order in Table 1 lines up closely with the order of how much code exists. My reading is that the ranking is settled there, before the quality of the language design comes into it.</p>
+<p><strong>The second is that Almide's 17 was scored under favourable conditions.</strong> Only Almide was given a 12 KB description (a cheatsheet) of its syntax and standard library. The other languages got a note of one or two lines. When I gave Almide the same single line and measured again, it passed 9. That drops it to about where Zig's 12 and MoonBit's 11 are.</p>
+<p><strong>The third is that with a more capable AI model the gap itself disappears.</strong> In this post, an AI model that solves more of these 21 tasks is called "more capable". In September I ran the same 21 tasks with GLM 5.3 Flash, which is more capable than Llama 3.3 70B. Table 2 has the results.</p>
+<p class="tcap"><strong>Table 2: The same 21 tasks with a more capable AI model</strong> (September 22, 2026, GLM 5.3 Flash on Cloudflare Workers AI)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Language</th><th>Answers received</th><th>Passed in the end</th><th>Passed first try</th></tr></thead><tbody><tr><td>TypeScript 7.0.2</td><td>21 / 21</td><td>21</td><td>21</td></tr><tr><td>Go 1.27.1</td><td>20 / 21</td><td>20</td><td>20</td></tr><tr><td>Rust 1.98.1</td><td>21 / 21</td><td>21</td><td>21</td></tr><tr><td>Almide 0.62.0</td><td>15 / 21</td><td>15</td><td>15</td></tr><tr><td>Zig 0.16.0</td><td>19 / 21</td><td>19</td><td>18</td></tr><tr><td>MoonBit 0.1.20260920</td><td>17 / 21</td><td>17</td><td>16</td></tr><tr><td>Gleam 1.18.1</td><td>20 / 21</td><td>20</td><td>18</td></tr></tbody></table></div>
+<p>All seven languages passed every task for which an answer came back. Even Gleam, which passed only 4 tasks in Table 1, passed 18 of its 20 on the first try. Some languages have fewer than 21 under "Answers received" because, for some tasks, the measurement hit an error partway and the AI model's answer was never received. Even so, not a single task was failed. In an exam where everyone gets full marks, you cannot tell who is better. Table 1 was measured with the less capable model so that a gap would be visible.</p>
+<p>The dojo also has a rule built in so that results like this are not misused. When every language being compared reaches 98% or higher, it automatically flags the result as unusable for ranking because nothing separates the languages. Writing "Almide scored 100%" would not be a lie. But if the other languages are also at 100%, that is no evidence that Almide is easy to write.</p>
+<p>Raising your rank by working on the language design: there was no place to play that game, either with a more capable AI model or with a less capable one.</p>
+<h2 id="sec-3">What happens when you return an error</h2>
+<p>The right-hand column of Table 1 says something that is not about ranking. Almide passed only 11 tasks on the first try. The other 6 passed while the compiler's errors were being returned and the code rewritten.</p>
+<p>What did the AI model read in those errors, what could it fix, and what couldn't it? Here are four exchanges between the AI model and the compiler.</p>
+<h3>AI calls functions from other languages with full confidence</h3>
+<p>One task was to decide whether a number is prime. This is the task (excerpt).</p>
+<pre data-title="output" tabindex="0"><code>Write a function with this exact signature:
+
+    fn is_prime(n: Int) -&gt; Bool
+
+- Return `true` if `n` is a prime number, `false` otherwise
+- `is_prime(0)` and `is_prime(1)` must return `false`
+- Negative inputs must return `false`</code></pre>
+<p>The AI model's first answer:</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">is_prime</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">&lt;=</span> <span class="tok-number">1</span> <span class="tok-keyword">then</span> <span class="tok-number">false</span>
+  <span class="tok-keyword">else</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">all</span><span class="tok-operator">(</span><span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">2</span><span class="tok-operator">,</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">sqrt</span><span class="tok-operator">(</span><span class="tok-module">float</span><span class="tok-operator">.</span><span class="tok-function">from</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)).</span><span class="tok-function">to_int</span><span class="tok-operator">()</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">n</span> <span class="tok-operator">%</span> <span class="tok-variable">x</span> <span class="tok-operator">!=</span> <span class="tok-number">0</span><span class="tok-operator">)</span></code></pre>
+<p>Check that no number from 2 up to √n divides it. The approach is right. There is one mistake: Almide has no function called <code>int.sqrt</code>. The model brought in a name that looks like it should exist in some other language, as if that were a matter of course.</p>
+<p>The compiler returned this.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E002]</span>: undefined function 'int.sqrt'
+  <span class="g">hint</span>: Did you mean `math.sqrt(float.from(n))`?
+  <span class="g">try</span>:
+      // Almide has math.sqrt; int.sqrt doesn't exist.
+      // Convert → sqrt → (optionally) convert back:
+      let root_f = math.sqrt(float.from(n))          // Float
+      let root_i = int.from_saturating(root_f)       // Int (truncates)
+      // — or inline: int.from_saturating(math.sqrt(float.from(n)))</code></pre>
+<p>(The lines that show the location are omitted.)</p>
+<p>It says there is no <code>int.sqrt</code>, the square root is <code>math.sqrt</code>, and this is how to get back to an integer. The correct expression is attached. The second answer was this.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">is_prime</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">&lt;=</span> <span class="tok-number">1</span> <span class="tok-keyword">then</span> <span class="tok-number">false</span>
+  <span class="tok-keyword">else</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">all</span><span class="tok-operator">(</span><span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">2</span><span class="tok-operator">,</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">from_saturating</span><span class="tok-operator">(</span><span class="tok-module">math</span><span class="tok-operator">.</span><span class="tok-function">sqrt</span><span class="tok-operator">(</span><span class="tok-module">float</span><span class="tok-operator">.</span><span class="tok-function">from</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)))</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">n</span> <span class="tok-operator">%</span> <span class="tok-variable">x</span> <span class="tok-operator">!=</span> <span class="tok-number">0</span><span class="tok-operator">)</span></code></pre>
+<p>The expression from the last line of the error is in there, character for character. All 11 tests passed.</p>
+<p>The AI model does not know Almide. But when the answer is written in front of it, it is very good at copying.</p>
+<p>is_prime is not the only one that went well. Counting through the records from the daily Almide-only runs, an error that was only a wrong name was almost always fixed on the next try once it was returned.</p>
+<h3>The AI's OCaml habit doesn't go away, however many times you tell it</h3>
+<p>The same records also had numbers that go the opposite way. Table 3 shows how often, after an error was returned, the task passed on the next rewrite.</p>
+<p class="tcap"><strong>Table 3: How often the next rewrite passed, by the error returned</strong> (Almide 0.69.0, Llama 3.3 70B. 20 runs from November 7 to 29)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Error returned</th><th>Times returned</th><th>Passed on the next rewrite</th></tr></thead><tbody><tr><td>Uses a function that was renamed</td><td>30</td><td><strong>29 (97%)</strong></td></tr><tr><td>Calls a function that doesn't exist</td><td>103</td><td>87 (84%)</td></tr><tr><td>Defines <code>fn</code> inside a function</td><td>38</td><td>23 (61%)</td></tr><tr><td>Writes <code>let rec</code></td><td>52</td><td>1 (2%)</td></tr><tr><td>Writes <code>let x = … in …</code></td><td>87</td><td>0 (0%)</td></tr></tbody></table></div>
+<p>The bottom two rows of Table 3 are the style of functional languages such as OCaml and Haskell. In Almide, to bind a variable in the middle of an expression you use a block, <code>{ let x = …; body }</code>.</p>
+<p>I returned the error 87 times to an AI model writing <code>let … in</code>. The next rewrite passed 0 times. In 32 of those, it produced exactly the same error again.</p>
+<p>The difference from the top two rows of Table 3 is the size of the work needed to fix it. A wrong name is fixed by swapping one place. Fixing <code>let … in</code> means changing how the whole expression is put together. Copying is not enough.</p>
+<p>The <a href="https://github.com/almide/almide-dojo/blob/main/tasks/advanced/red-black-tree/prompt.md">red-black tree task</a> shows this well. Since it was added it has been measured 62 times and has never passed.</p>
+<aside class="note"><p><strong>What is a <a href="https://en.wikipedia.org/wiki/Red%E2%80%93black_tree">red-black tree</a>?</strong> A kind of tree, a branching structure that keeps numbers so they can be taken out in order. If you keep adding numbers on the same side, a tree grows deep on one side only and searching gets slow. A red-black tree colours its nodes red and black, and when the colour rules are broken it rearranges branches so that no branch gets extremely deep.</p>
+<p>The task is to write <code>insert</code>, which adds an integer. Even after inserting 1 through 31 in order, the height of the tree must stay at 10 or less. The case analysis for the rearrangement is fine-grained, so it is easy to get wrong even for a person.</p></aside>
+<p>Let me follow the record from November 29. On its first try the AI model wrote the kind of red-black tree you would find in a functional programming textbook.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">balance</span><span class="tok-operator">(</span><span class="tok-variable">color</span><span class="tok-operator">,</span> <span class="tok-variable">left</span><span class="tok-operator">,</span> <span class="tok-variable">value</span><span class="tok-operator">,</span> <span class="tok-variable">right</span><span class="tok-operator">)</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">match</span> <span class="tok-operator">(</span><span class="tok-variable">color</span><span class="tok-operator">,</span> <span class="tok-variable">left</span><span class="tok-operator">,</span> <span class="tok-variable">value</span><span class="tok-operator">,</span> <span class="tok-variable">right</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+    <span class="tok-operator">(</span><span class="tok-type">Black</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Red</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Red</span><span class="tok-operator">,</span> <span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">x</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">),</span> <span class="tok-variable">y</span><span class="tok-operator">,</span> <span class="tok-variable">c</span><span class="tok-operator">),</span> <span class="tok-variable">z</span><span class="tok-operator">,</span> <span class="tok-variable">d</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span>
+      <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Red</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Black</span><span class="tok-operator">,</span> <span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">x</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">),</span> <span class="tok-variable">y</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Black</span><span class="tok-operator">,</span> <span class="tok-variable">c</span><span class="tok-operator">,</span> <span class="tok-variable">z</span><span class="tok-operator">,</span> <span class="tok-variable">d</span><span class="tok-operator">))</span>
+    <span class="tok-operator">…</span></code></pre>
+<p>It is clean code that writes the rearrangement as four patterns. But the parameters have no types, and the helper functions are written with OCaml's <code>let … in</code>.</p>
+<p>The next three tries went like this.</p>
+<ol><li>Told that the parameters had no types, it added types</li><li>Told that <code>let ins = (t: Tree, v: Int) -&gt; Tree =</code>, which puts a function in a value, could not be parsed, it rewrote it as <code>let rec</code></li><li>Told that <code>let rec</code> is OCaml/SML syntax, it moved the function outside</li></ol>
+<p>And when it moved the function outside, the line that paints the root black collapsed into <code>Node(Black, t)</code>, a form with arguments missing. That is where the rewrites ran out.</p>
+<p>The compiler's diagnosis is right every time, and every time the AI model fixes what it was told about. It still does not pass. What it writes after the fix is OCaml style again, and while that is being fixed the three rewrites are used up.</p>
+<p>While counting, I also found a fault on my side. This is the hint that was attached to the <code>let … in</code> error.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: 'let' is not an expression in Almide
+  <span class="g">hint</span>: Lists are immutable — use `+` to build a new list: `some(stack + [item])`. If you need a temporary binding, use a block: `{ let x = expr; body }`</code></pre>
+<p>The first sentence is about lists and has nothing to do with this error. The correct fix is in the second sentence. I don't yet know how much of the 0 is due to that first sentence. But on one of the most frequent errors, the one giving the AI model beside-the-point advice was me.</p>
+<h3>Return a test failure to AI and the same code comes back</h3>
+<p>Sometimes the build passes and the tests fail. A test failure turned out to be a much tougher opponent than a build error.</p>
+<p>The task is to build <a href="https://github.com/almide/almide-dojo/blob/main/tasks/advanced/custom-linked-list/prompt.md">your own linked list</a>, a list whose elements are chained one after another. Like the red-black tree, it has been measured 62 times and has never passed. There is one mistake.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">from_list</span><span class="tok-operator">(</span><span class="tok-variable">xs</span><span class="tok-operator">:</span> <span class="tok-type">List</span><span class="tok-operator">[</span><span class="tok-type">Int</span><span class="tok-operator">])</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">MyList</span> <span class="tok-operator">=</span>
+  <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">fold</span><span class="tok-operator">(</span><span class="tok-variable">xs</span><span class="tok-operator">,</span> <span class="tok-type">Nil</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">acc</span><span class="tok-operator">,</span> <span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-type">Cons</span><span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">,</span> <span class="tok-variable">acc</span><span class="tok-operator">))</span></code></pre>
+<p>It pushes elements onto the front in order from the left, so the resulting list is reversed. The test failure shows exactly that (excerpt).</p>
+<pre data-title="output" tabindex="0"><code>  test: from_list to_list roundtrip
+  diff: -expected +found
+    - 1
+    - 2
+      3
+    + 2
+    + 1</code></pre>
+<p>A person can see at a glance that it is reversed. Even so, in the record from November 29 the AI model produced the same code all four times. The failure was returned three times, and three times the same code came back.</p>
+<p>This is not just this task. In 64 of the 123 times a test failure was returned, more than half, the AI model resubmitted the same code without changing a character. When a build error was returned, the same code came back 13 times out of 738.</p>
+<p>A build error can point: change this, here, to that. All a test failure can say is that the result is different. To the AI model these were two completely different things.</p>
+<h3>You don't have to teach AI a rule if the error teaches it</h3>
+<p>I tried one more thing.</p>
+<p>Almide has a rule that functions with side effects, such as reading and writing files, are marked <code>effect fn</code>, and the build stops if the rule is broken. I deleted every explanation of this rule from the cheatsheet and ran the same 21 tasks.</p>
+<p>Tasks passed in the end went from 17 to 18, and tasks passed first try stayed at 11. Only one more task passed, and deleting the explanation did not lower the score. Without being taught the rule, the AI model reads the error that comes back and fixes the code.</p>
+<p>This does not mean the cheatsheet is unnecessary. As I wrote above, taking the whole cheatsheet away turned 17 into 9. The score did not drop when what I removed was the explanation of a rule that the compiler can stop and return a fix for. A rule like that gets taught by the error even if the cheatsheet says nothing.</p>
+<h2 id="sec-4">The rig: almide-dojo</h2>
+<p>Here is what is inside the dojo that produced the numbers so far. Figure 1 shows the whole thing.</p>
+<figure><a href="../images/almide-advent-2026-day02-dojo.en.png"><img src="../images/almide-advent-2026-day02-dojo.en.png" alt="The structure of almide-dojo. On GitHub Actions, the harness hands tasks to an AI model on Cloudflare Workers AI, builds and tests the returned code with each language&#x27;s compiler, and leaves the results in the repository and on a dashboard." loading="lazy"></a><figcaption>Figure 1: The structure of almide-dojo. The red dotted line is the loop that returns an error and asks for a rewrite.</figcaption></figure>
+<p>GitHub Actions starts the harness every day at 03:00 UTC. It calls an AI model on Cloudflare Workers AI and builds the returned code with that language's compiler. The daily run is 38 tasks in Almide only. The seven-language comparison makes many more calls to the AI model, so it runs only when I start it by hand.</p>
+<p>The Almide compiler used for measuring is pinned to a version in <code>almide-pin.toml</code>. That is so that when a number moves, I can tell whether the cause was a compiler change or jitter in the AI model. The version goes up only when I decide to switch the baseline.</p>
+<p>The harness itself is written in Almide. One program handles everything from calling the AI model to starting each language's compiler and writing out the results.</p>
+<p>Results are committed to the repository on every run and published on a GitHub Pages <a href="https://almide.github.io/almide-dojo/">dashboard</a>. The daily record for Llama 3.3 70B goes back to April 15 and covers 163 days.</p>
+<h2 id="sec-5">Scores jitter even with temperature at 0</h2>
+<p>Measuring every day with the dojo also showed me the habits of the measurement itself. Figure 2 lines up 60 runs of the number of tasks passed out of the 38 Almide-only tasks.</p>
+<figure><a href="../images/almide-advent-2026-day02-noise.en.png"><img src="../images/almide-advent-2026-day02-noise.en.png" alt="A line chart of tasks passed out of 38. The 40 runs on the left jitter between 24 and 28. After the compiler was raised to 0.69.0 on November 7, the scores rise to between 28 and 33." loading="lazy"></a><figcaption>Figure 2: Tasks passed out of 38 (Llama 3.3 70B, 60 runs). The grey band is the range the first 40 runs moved in.</figcaption></figure>
+<aside class="note"><p><strong>What is temperature?</strong> An AI model writes text by repeatedly giving a probability to each candidate for the next word and picking one. Temperature is the setting that decides how it picks. Raise it and low-probability candidates get picked more often, so the same question gets a different answer each time. Set it to 0 and the model always picks the most probable candidate, so the same question should get the same answer.</p>
+<p>The seed is a setting that makes the random numbers used in picking the same every time. Both are fixed so that the answer does not change from one measurement to the next.</p></aside>
+<p>From the end of September to the beginning of November, the compiler used for measuring was pinned at 0.65.0. The tasks and the AI model were the same. Temperature was 0 and the seed was fixed. Even so, the score moved back and forth between 24 and 28 every day.</p>
+<p>If you measure once and say "it went up by two", that may be inside the jitter. So in this measurement a difference smaller than 4 tasks is not treated as a difference.</p>
+<p>On November 7 I raised the compiler to 0.69.0. I also rewrote the standard library list in the cheatsheet to match the new version. From the second run, on November 9, the score went above the band and has not come back into it once. But I changed the compiler and the cheatsheet on the same day, so I can't tell which of the two did it.</p>
+<p>The 21-task measurement I showed first seems to jitter less than this. Measured under the same conditions on November 6 and December 1, the tasks that passed were the same for all 21, and the only difference was the number of rewrites on two tasks. But those two runs are all I compared.</p>
+<h2 id="sec-6">What you can take away even if you never use Almide</h2>
+<p>Today's numbers come from one pairing: Almide and Llama 3.3 70B. They may not hold for other languages or AI models. Even so, I think there are a few things worth trying for anyone building a system that has AI write code.</p>
+<ul><li><strong>Attach a fix that can be copied to the error.</strong> Errors that are fixed by swapping one name were fixed on the next try 84% to 97% of the time. If the fix is attached in a form that can be copied, the AI model copies it</li><li><strong>A mistake that needs restructuring is not fixed just by returning the error.</strong> <code>let … in</code> was returned 87 times and fixed 0 times. Even when the diagnosis is right, if the work of fixing is large the AI model can't do it</li><li><strong>Return only a test failure and half the time the same code comes back.</strong> Mistakes that can be stopped are fixed more often if they are stopped at build time, before the tests</li><li><strong>A rule the compiler can stop with a fix attached does not need to be in the description.</strong> Deleting the explanation of that rule did not lower the score. That does not make descriptions unnecessary: removing the whole cheatsheet turned 17 into 9</li><li><strong>Scores jitter even with temperature at 0.</strong> It is safer not to treat a small difference from a single measurement as a difference</li><li><strong>A more capable AI model quickly gets full marks on easy tasks.</strong> A table of full marks compares nothing</li></ul>
+<h2 id="sec-7">I dropped the goal of "the language AI writes most accurately"</h2>
+<p>Almide was aiming to be the language AI writes most accurately. With today's numbers side by side, it does not reach that goal.</p>
+<p>With a more capable AI model, no language fails a task any more and nothing can be compared. Lower the capability and a gap appears, but that gap looks like it is decided by how much of the language the AI model has read. Language design cannot catch up with the amount of code TypeScript has accumulated.</p>
+<p>So I stopped saying "most accurately" and dropped that goal.</p>
+<p>What I made the goal instead is what happens after a mistake.</p>
+<p>The AI model does not know Almide. For a while yet it will keep bringing in the style of other languages. In that case: stop the imported style at build time and, as with <code>int.sqrt</code>, return the fix in a form that is fixed by copying. In terms of Table 3, that means reducing the 0% rows and moving them toward the 97% row.</p>
+<p>When I measured without the cheatsheet, the number of tasks passed on the first try was 0. It knows nothing about Almide, so of course. Even so, with errors returned and rewrites allowed, it got to 9. Nine tasks in a language it doesn't know, with only the error messages to go on. I want to raise that number.</p>
+<p>How errors are turned into a form that is fixed by copying is day 22.</p>
+<p>Tomorrow is about a compiler where Hello World is 325 bytes.</p>
+<details><summary>Measurement conditions (for anyone who wants to check the numbers or measure again)</summary>
+<p>The tasks and the procedure are all in <a href="https://github.com/almide/almide-dojo">almide-dojo</a>. In the Llama 3.3 70B measurements, to keep the AI model's answers from varying, temperature was set to 0 and the seed was fixed. Anyone who follows the same procedure can measure again.</p>
+<p>The seven-language comparison was measured on November 6. Table 4 has the number of rewrites.</p>
+<p class="tcap"><strong>Table 4: Number of rewrites in the seven-language comparison</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Language</th><th>Rewrites</th></tr></thead><tbody><tr><td>TypeScript</td><td>0</td></tr><tr><td>Go</td><td>10</td></tr><tr><td>Rust</td><td>3</td></tr><tr><td>Almide</td><td>19</td></tr><tr><td>Zig</td><td>38</td></tr><tr><td>MoonBit</td><td>34</td></tr><tr><td>Gleam</td><td>59</td></tr></tbody></table></div>
+<p>The comparison with a more capable AI model is from September. It was measured with three models: GLM 5.3 Flash, Llama 3.3 70B and Llama 3.1 8B. GLM 5.3 Flash is the kind of AI model that writes out its reasoning before answering, and it solved the most tasks of the three. The 70B and 8B in the Llama names mean the model has 70 billion and 8 billion parameters.</p>
+<p>In the GLM 5.3 Flash run in Table 2, there are tasks where the measurement hit an error partway and no answer was received. The dojo records these as "could not be measured", not as failures. The 6 tasks with no answer for Almide were prime checking, bracket matching, the Caesar cipher, conversion to Roman numerals, run-length encoding and matrix operations. According to the records, this run and the Llama 3.1 8B run sent neither a temperature nor a seed to the AI model.</p>
+<p>The measurement without the cheatsheet was added on December 1. The AI model and the Almide version (0.69.0) were the same as on November 6, and for each task "with cheatsheet" and "without" were measured one after the other. With the cheatsheet the result was 17, the same as on November 6. Without it the result was 9, with 0 passed on the first try and 55 rewrites. The notes given to the other languages were between 119 and 386 bytes.</p>
+<p>How often each error gets fixed was counted from a different record than the seven-language comparison: the daily Almide-only runs on 38 tasks, for the 20 runs measured with 0.69.0 (November 7 to 29). The 60 runs in Figure 2 are the records from September 22 to November 29. The 40 runs where the compiler was 0.62.0 to 0.65.0 scored 24 to 28 (median 26), and the 20 runs with 0.69.0 scored 28 to 33 (median 31). For 0.69.0, only runs where answers came back for all 38 tasks are counted. After the move to 0.69.0, the smaller Llama 3.1 8B also went from 12 to 17 tasks up to 17 to 20.</p>
+<p>The code and errors shown in this post are taken as they are from the records of November 14 and 29. The two is_prime programs were tried once more on November 30 with the latest <code>almide 0.70.1</code>, confirming that the same error comes out and that the 11 tests pass.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day01/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day02">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
