@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>测了一下“AI 容易写的语言”，结果每种语言都接近满分 — Almide</title>
+<meta name="description" content="Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly 和原生可执行文件。在这个日历里，奇数日写整体的情况和故事，偶数日写做过的尝试的记录和深入的内容。今天是第一个偶数日。">
+<meta property="og:title" content="测了一下“AI 容易写的语言”，结果每种语言都接近满分">
+<meta property="og:description" content="Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly 和原生可执行文件。在这个日历里，奇数日写整体的情况和故事，偶数日写做过的尝试的记录和深入的内容。今天是第一个偶数日。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day02/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day02/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day02">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day02/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day02/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day02/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261111d">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档</a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day02/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day02" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day02/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 2 天 · 2026 年 12 月 2 日</span></p>
+    <h1>测了一下“AI 容易写的语言”，结果每种语言都接近满分</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 2 天。</p>
+<p>Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly 和原生可执行文件。在这个日历里，奇数日写整体的情况和故事，偶数日写做过的尝试的记录和深入的内容。今天是第一个偶数日。</p>
+<p>“我在做一门 AI 容易写的语言。”</p>
+<p>这句话我说了 9 个月。既然这么说，就得先测一测。</p>
+<p>于是我为 Almide 做了一套测量的机制，名字叫 <a href="https://github.com/almide/almide-dojo">almide-dojo</a>。</p>
+<p>先把结果写在前面。让 7 种语言解同样的题目，用能力强的 AI 模型时，7 种语言里凡是返回了答案的题目全部通过。换成能力弱一些的 AI 模型，TypeScript、Go、Rust 也接近满分。为 AI 设计的 Almide 排在它们下面。</p>
+<p>不过，把输掉的记录一题一题打开来看，找到了排名之外的东西：AI 模型一次就能改好的错误，和退回多少次都改不好的错误，分得很清楚。</p>
+<p>下面按 7 种语言的结果、输掉的原因、能改好的错误和改不好的错误的顺序来写，之后再写测量的机制和测量本身的波动。最后面向正在搭建“让 AI 写代码”的机制的人，整理了即使不用 Almide 也许能带走的东西。</p>
+<h2 id="sec-1">让 7 种语言解同样的 21 道题</h2>
+<p>dojo 做的事情很简单。把题目交给 AI 模型，让它写代码，然后构建并跑测试。没通过，就把错误原样退回去，让它重写。最多重写 3 次。</p>
+<p>用这个 dojo，我让同一个 AI 模型用 7 种语言解同样的 21 道题。FizzBuzz、回文判断、转换成罗马数字，都是稍微学过编程的人就能写出来的题目。</p>
+<p>结果见表 1。“第 1 次就通过”是指第一次的答案直接通过的题数，“最终通过”是指包括重写在内通过的题数。</p>
+<p class="tcap"><strong>表 1：7 种语言解同样 21 道题的结果</strong>（2026 年 11 月 6 日，Cloudflare Workers AI 上的 Llama 3.3 70B。只有 Almide 这一行是在提供了 12 KB 说明的条件下测的）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>语言</th><th>最终通过</th><th>第 1 次就通过</th></tr></thead><tbody><tr><td>TypeScript 7.0.2</td><td><strong>21 / 21</strong></td><td><strong>21 / 21</strong></td></tr><tr><td>Go 1.27.3</td><td><strong>21 / 21</strong></td><td>13 / 21</td></tr><tr><td>Rust 1.99.1</td><td>20 / 21</td><td>20 / 21</td></tr><tr><td>Almide 0.69.0</td><td>17 / 21</td><td>11 / 21</td></tr><tr><td>Zig 0.16.0</td><td>12 / 21</td><td>5 / 21</td></tr><tr><td>MoonBit 0.1.20261102</td><td>11 / 21</td><td>8 / 21</td></tr><tr><td>Gleam 1.18.1</td><td>4 / 21</td><td>0 / 21</td></tr></tbody></table></div>
+<p>TypeScript 一次也没有重写就全部通过了。Go 最终也是全部通过，Rust 只丢了 1 题。设计时完全没有考虑过让 AI 来写的语言，拿到了接近满分。为了 AI 花了 9 个月收敛写法的 Almide，通过 17 题，排第 4。</p>
+<p>我原本以为能再高一点。</p>
+<p>接下来写的就是这次输掉的记录。</p>
+<h2 id="sec-2">输的原因，在语言设计之前</h2>
+<p>原因有 3 个。</p>
+<p><strong>第 1 个是 AI 模型读过多少这门语言的代码。</strong> 表 1 里前 3 名是世界上代码到处都是的语言。后 4 名要么很新，要么代码还很少。AI 模型在训练中读过多少代码，这次测量并没有直接去确认。但是表 1 的排列，和代码量的多少基本重合。我的理解是，排名在语言设计的好坏之前，就已经在这里决定了。</p>
+<p><strong>第 2 个是 Almide 的 17 题是在有利条件下得到的数字。</strong> 只有 Almide 拿到了一份 12 KB 的说明（cheatsheet），里面整理了写法和标准库的清单。给其他语言的只有 1、2 行的注意事项。给 Almide 也只提供同样的 1 行再测，通过的是 9 题，降到了和 Zig 的 12 题、MoonBit 的 11 题差不多的位置。</p>
+<p><strong>第 3 个是用能力强的 AI 模型，差距本身就消失了。</strong> 这篇文章里，把这 21 道题解出得更多的 AI 模型称为“能力强”。9 月时，我用比 Llama 3.3 70B 能力更强的 GLM 5.3 Flash 解了同样的 21 道题。结果见表 2。</p>
+<p class="tcap"><strong>表 2：让能力强的 AI 模型解同样 21 道题的结果</strong>（2026 年 9 月 22 日，Cloudflare Workers AI 上的 GLM 5.3 Flash）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>语言</th><th>收到答案的题数</th><th>最终通过</th><th>第 1 次就通过</th></tr></thead><tbody><tr><td>TypeScript 7.0.2</td><td>21 / 21</td><td>21</td><td>21</td></tr><tr><td>Go 1.27.1</td><td>20 / 21</td><td>20</td><td>20</td></tr><tr><td>Rust 1.98.1</td><td>21 / 21</td><td>21</td><td>21</td></tr><tr><td>Almide 0.62.0</td><td>15 / 21</td><td>15</td><td>15</td></tr><tr><td>Zig 0.16.0</td><td>19 / 21</td><td>19</td><td>18</td></tr><tr><td>MoonBit 0.1.20260920</td><td>17 / 21</td><td>17</td><td>16</td></tr><tr><td>Gleam 1.18.1</td><td>20 / 21</td><td>20</td><td>18</td></tr></tbody></table></div>
+<p>7 种语言里，凡是返回了答案的题目全部通过。在表 1 里只通过 4 题的 Gleam，20 题里也有 18 题是第 1 次就通过的。有的语言“收到答案的题数”不到 21，是因为有些题目在测量途中出了错，没能收到 AI 模型的答案。即便如此，没通过的题目一道也没有。在一场所有人都满分的考试里，看不出谁更优秀。表 1 是为了能看出差距，用能力较弱的那个模型测的。</p>
+<p>dojo 里还加了一条规则，防止这样的结果被误用：当参与比较的所有语言的正确率都达到 98% 以上时，会自动给这个结果打上标记，表示拉不开差距、不能用来排名。写“Almide 是 100%”并不算说谎。但如果别的语言也是 100%，那就不能成为 Almide 容易写的证据。</p>
+<p>靠琢磨语言的设计来提升排名，这样的比赛，无论在能力强的 AI 模型上，还是在能力弱的 AI 模型上，都没有可以进行的地方。</p>
+<h2 id="sec-3">把错误退回去，会发生什么</h2>
+<p>表 1 右边那一列写着排名之外的事情。Almide 第 1 次只通过了 11 题。其余 6 题，是在把编译器的错误退回去、让它重写的过程中通过的。</p>
+<p>AI 模型读了错误之后，能改好什么，改不好什么？下面来看 AI 模型和编译器之间的 4 次交互。</p>
+<h3>AI 会理直气壮地调用别的语言里的函数</h3>
+<p>有一道判断素数的题。题目是这样的（节选，原文是英文）。</p>
+<pre data-title="output" tabindex="0"><code>Write a function with this exact signature:
+
+    fn is_prime(n: Int) -&gt; Bool
+
+- Return `true` if `n` is a prime number, `false` otherwise
+- `is_prime(0)` and `is_prime(1)` must return `false`
+- Negative inputs must return `false`</code></pre>
+<p>AI 模型第 1 次的答案是这样的。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">is_prime</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">&lt;=</span> <span class="tok-number">1</span> <span class="tok-keyword">then</span> <span class="tok-number">false</span>
+  <span class="tok-keyword">else</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">all</span><span class="tok-operator">(</span><span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">2</span><span class="tok-operator">,</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">sqrt</span><span class="tok-operator">(</span><span class="tok-module">float</span><span class="tok-operator">.</span><span class="tok-function">from</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)).</span><span class="tok-function">to_int</span><span class="tok-operator">()</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">n</span> <span class="tok-operator">%</span> <span class="tok-variable">x</span> <span class="tok-operator">!=</span> <span class="tok-number">0</span><span class="tok-operator">)</span></code></pre>
+<p>确认从 2 到 √n 的数都不能整除它。思路是对的。错误只有一处：Almide 里没有 <code>int.sqrt</code> 这个函数。它把一个看起来别的语言里会有的名字，理所当然地拿了过来。</p>
+<p>编译器返回了这样的信息。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E002]</span>: undefined function 'int.sqrt'
+  <span class="g">hint</span>: Did you mean `math.sqrt(float.from(n))`?
+  <span class="g">try</span>:
+      // Almide has math.sqrt; int.sqrt doesn't exist.
+      // Convert → sqrt → (optionally) convert back:
+      let root_f = math.sqrt(float.from(n))          // Float
+      let root_i = int.from_saturating(root_f)       // Int (truncates)
+      // — or inline: int.from_saturating(math.sqrt(float.from(n)))</code></pre>
+<p>（省略了标示位置的行。）</p>
+<p>内容是：没有 <code>int.sqrt</code> 这个函数，平方根用 <code>math.sqrt</code>，要转回整数的话这样写。连正确的表达式都附上了。第 2 次的答案是这样的。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">is_prime</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">&lt;=</span> <span class="tok-number">1</span> <span class="tok-keyword">then</span> <span class="tok-number">false</span>
+  <span class="tok-keyword">else</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">all</span><span class="tok-operator">(</span><span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">2</span><span class="tok-operator">,</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">from_saturating</span><span class="tok-operator">(</span><span class="tok-module">math</span><span class="tok-operator">.</span><span class="tok-function">sqrt</span><span class="tok-operator">(</span><span class="tok-module">float</span><span class="tok-operator">.</span><span class="tok-function">from</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)))</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">n</span> <span class="tok-operator">%</span> <span class="tok-variable">x</span> <span class="tok-operator">!=</span> <span class="tok-number">0</span><span class="tok-operator">)</span></code></pre>
+<p>错误信息最后一行里的表达式，一字不差地出现在里面。11 个测试全部通过。</p>
+<p>AI 模型不认识 Almide。但是答案就写在眼前的话，它抄得非常好。</p>
+<p>顺利的不只是 is_prime。数了一下每天只测 Almide 的那份记录，只是名字写错的错误，退回去之后几乎都在下一次就改好了。</p>
+<h3>AI 的 OCaml 习惯，说多少次都改不掉</h3>
+<p>同一份记录里，也有完全相反的数字。表 3 是把错误退回去之后，下一次重写时这道题通过的次数。</p>
+<p class="tcap"><strong>表 3：按退回的错误统计，下一次重写通过的次数</strong>（Almide 0.69.0，Llama 3.3 70B。11 月 7 日到 29 日的 20 次）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>退回的错误</th><th>退回次数</th><th>下一次重写通过</th></tr></thead><tbody><tr><td>用了改过名字的函数</td><td>30</td><td><strong>29（97%）</strong></td></tr><tr><td>调用了不存在的函数</td><td>103</td><td>87（84%）</td></tr><tr><td>在函数里面定义 <code>fn</code></td><td>38</td><td>23（61%）</td></tr><tr><td>写了 <code>let rec</code></td><td>52</td><td>1（2%）</td></tr><tr><td>写了 <code>let x = … in …</code></td><td>87</td><td>0（0%）</td></tr></tbody></table></div>
+<p>表 3 下面的两行，是 OCaml、Haskell 这类函数式语言的写法。在 Almide 里，要在表达式中间放一个变量，用的是 <code>{ let x = …; body }</code> 这样的代码块。</p>
+<p>对写出 <code>let … in</code> 的 AI 模型，我退回了 87 次错误。下一次重写通过的是 0 次。其中有 32 次，它又原样犯了一遍完全相同的错误。</p>
+<p>和表 3 上面两行的区别，在于改好它需要做的工作有多大。名字写错，替换一处就能改好。要改掉 <code>let … in</code>，就得把表达式的组织方式整个换掉。这不是照抄就能解决的。</p>
+<p>最能说明这一点的是<a href="https://github.com/almide/almide-dojo/blob/main/tasks/advanced/red-black-tree/prompt.md">红黑树这道题</a>。它加入题库之后测了 62 次，一次也没有通过。</p>
+<aside class="note"><p><strong>什么是<a href="https://zh.wikipedia.org/wiki/%E7%BA%A2%E9%BB%91%E6%A0%91">红黑树</a></strong> 它是“树”的一种，用分叉的形状保存数字，以便按大小顺序取出。如果一直往同一侧添加数字，树就会只有一边越长越深，查找会变慢。红黑树把节点涂成红色和黑色，当颜色的规则被破坏时就重新调整分支，这样就不会出现特别深的分支。</p>
+<p>题目要求写一个放入整数的 <code>insert</code>。即使把 1 到 31 按顺序放进去，树的高度也必须不超过 10。调整分支时的分情况讨论很细，就算是人来写也容易出错。</p></aside>
+<p>来看 11 月 29 日的记录。AI 模型第 1 次写出来的，是像函数式语言教科书里会有的那种红黑树。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">balance</span><span class="tok-operator">(</span><span class="tok-variable">color</span><span class="tok-operator">,</span> <span class="tok-variable">left</span><span class="tok-operator">,</span> <span class="tok-variable">value</span><span class="tok-operator">,</span> <span class="tok-variable">right</span><span class="tok-operator">)</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">match</span> <span class="tok-operator">(</span><span class="tok-variable">color</span><span class="tok-operator">,</span> <span class="tok-variable">left</span><span class="tok-operator">,</span> <span class="tok-variable">value</span><span class="tok-operator">,</span> <span class="tok-variable">right</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+    <span class="tok-operator">(</span><span class="tok-type">Black</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Red</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Red</span><span class="tok-operator">,</span> <span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">x</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">),</span> <span class="tok-variable">y</span><span class="tok-operator">,</span> <span class="tok-variable">c</span><span class="tok-operator">),</span> <span class="tok-variable">z</span><span class="tok-operator">,</span> <span class="tok-variable">d</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span>
+      <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Red</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Black</span><span class="tok-operator">,</span> <span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">x</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">),</span> <span class="tok-variable">y</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Black</span><span class="tok-operator">,</span> <span class="tok-variable">c</span><span class="tok-operator">,</span> <span class="tok-variable">z</span><span class="tok-operator">,</span> <span class="tok-variable">d</span><span class="tok-operator">))</span>
+    <span class="tok-operator">…</span></code></pre>
+<p>用 4 个模式写出树的调整，代码很漂亮。但是参数没有类型，辅助函数是用 OCaml 的 <code>let … in</code> 写的。</p>
+<p>之后的 3 次是这样的。</p>
+<ol><li>被告知参数没有类型，于是加上了类型</li><li>被告知把函数当作值来放的 <code>let ins = (t: Tree, v: Int) -&gt; Tree =</code> 无法解析，于是改写成了 <code>let rec</code></li><li>被告知 <code>let rec</code> 是 OCaml/SML 的写法，于是把函数挪到了外面</li></ol>
+<p>而在把函数挪到外面的时候，把根涂成黑色的那一行变成了 <code>Node(Black, t)</code>，少了参数。重写的次数就在这里用完了。</p>
+<p>编译器的指出每次都是对的，AI 模型每次也都把被指出的地方改了。但还是通不过。因为改完之后写出来的又是 OCaml 的写法，在改它的过程中，3 次机会就用完了。</p>
+<p>数着数着，也发现了我这边的失误。<code>let … in</code> 这个错误附带的提示是这样的。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: 'let' is not an expression in Almide
+  <span class="g">hint</span>: Lists are immutable — use `+` to build a new list: `some(stack + [item])`. If you need a temporary binding, use a block: `{ let x = expr; body }`</code></pre>
+<p>第 1 句说的是列表，和这个错误没有关系。正确的改法写在第 2 句。0 次里面有多少是这第 1 句造成的，现在还不清楚。不过，在出现次数最多的错误之一上，给 AI 模型提了不对题的建议的，是我这边。</p>
+<h3>把测试失败退给 AI，回来的是同样的代码</h3>
+<p>也有构建通过了、却在测试里失败的情况。测试失败是比构建错误难对付得多的对手。</p>
+<p>题目是做一个<a href="https://github.com/almide/almide-dojo/blob/main/tasks/advanced/custom-linked-list/prompt.md">自己的链表</a>（把元素一个接一个串起来的列表）。和红黑树一样，测了 62 次，一次也没有通过。错误只有一处。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">from_list</span><span class="tok-operator">(</span><span class="tok-variable">xs</span><span class="tok-operator">:</span> <span class="tok-type">List</span><span class="tok-operator">[</span><span class="tok-type">Int</span><span class="tok-operator">])</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">MyList</span> <span class="tok-operator">=</span>
+  <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">fold</span><span class="tok-operator">(</span><span class="tok-variable">xs</span><span class="tok-operator">,</span> <span class="tok-type">Nil</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">acc</span><span class="tok-operator">,</span> <span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-type">Cons</span><span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">,</span> <span class="tok-variable">acc</span><span class="tok-operator">))</span></code></pre>
+<p>它从左边开始依次往开头放，所以得到的列表是反的。测试的失败信息把这一点原样显示了出来（节选）。</p>
+<pre data-title="output" tabindex="0"><code>  test: from_list to_list roundtrip
+  diff: -expected +found
+    - 1
+    - 2
+      3
+    + 2
+    + 1</code></pre>
+<p>人一眼就能看出是反了。可是在 11 月 29 日的记录里，AI 模型 4 次给出的都是同样的代码。也就是说，把失败退回去 3 次，3 次回来的都是同样的代码。</p>
+<p>这不只是这一道题的情况。退回测试失败的 123 次里，有 64 次，也就是一半以上，AI 模型一个字符都没改，把同样的代码又交了一遍。退回构建错误时，回来同样代码的是 738 次里的 13 次。</p>
+<p>构建错误可以指出“这里，这样改”。测试失败能说的只有“结果不对”。对 AI 模型来说，这两者完全是两回事。</p>
+<h3>不用教 AI 规则，错误会教它</h3>
+<p>我还试了一件事。</p>
+<p>Almide 有一条规则：读写文件这类有副作用的函数，要标上 <code>effect fn</code>，不遵守构建就会停下。我把 cheatsheet 里关于这条规则的说明全部删掉，再让它解同样的 21 道题。</p>
+<p>最终通过的题数从 17 变成了 18，第 1 次就通过的题数仍然是 11。只多了 1 题，删掉说明之后分数并没有下降。即使不教这条规则，AI 模型也会看着返回的错误把代码改好。</p>
+<p>这并不是说 cheatsheet 没用。前面写过，把 cheatsheet 整个拿掉，17 题就变成了 9 题。分数没有下降的，是拿掉“编译器能拦下并返回改法的规则”的说明的时候。这样的规则，不写在 cheatsheet 里，错误也会教它。</p>
+<h2 id="sec-4">测量的机制：almide-dojo</h2>
+<p>这里写一下得出前面这些数字的 dojo 的内部。整体如图 1 所示。</p>
+<figure><a href="../images/almide-advent-2026-day02-dojo.zh-CN.png"><img src="../images/almide-advent-2026-day02-dojo.zh-CN.png" alt="almide-dojo 的结构。在 GitHub Actions 上，测量程序把题目交给 Cloudflare Workers AI 上的 AI 模型，把返回的代码用各语言的编译器构建并测试，再把结果留在仓库和看板上。" loading="lazy"></a><figcaption>图 1：almide-dojo 的结构。红色虚线是把错误退回去让它重写的流程。</figcaption></figure>
+<p>GitHub Actions 每天 UTC 03:00（北京时间 11:00）启动测量程序。AI 模型调用的是 Cloudflare Workers AI 上的模型，返回的代码用该语言的编译器构建。每天测的只有 Almide 的 38 道题。比较 7 种语言的测量要调用 AI 模型很多次，所以只在手动启动时运行。</p>
+<p>测量用的 Almide 编译器，在 <code>almide-pin.toml</code> 里固定了版本。这是为了在数字变动时，能分清原因是编译器的改动，还是 AI 模型的波动。只有在决定切换比较基准的时候，才会升级版本。</p>
+<p>测量程序本身也是用 Almide 写的。从调用 AI 模型，到启动各语言的编译器，再到写出结果，都由一个程序负责。</p>
+<p>每次运行的结果都会提交到仓库，并通过 GitHub Pages 上的<a href="https://almide.github.io/almide-dojo/">看板</a>公开。Llama 3.3 70B 的每日记录从 4 月 15 日开始，已经积累了 163 天。</p>
+<h2 id="sec-5">temperature 设为 0，分数还是会波动</h2>
+<p>每天用 dojo 测量，也让我了解了测量本身的脾气。图 2 把只测 Almide 的 38 道题里通过的题数，排了 60 次。</p>
+<figure><a href="../images/almide-advent-2026-day02-noise.zh-CN.png"><img src="../images/almide-advent-2026-day02-noise.zh-CN.png" alt="38 道题里通过的题数的折线图。左边的 40 次在 24 题到 28 题之间波动，11 月 7 日把编译器升级到 0.69.0 之后，上升到 28 题到 33 题。" loading="lazy"></a><figcaption>图 2：38 道题里通过的题数（Llama 3.3 70B，60 次）。灰色的带是最初 40 次波动的范围。</figcaption></figure>
+<aside class="note"><p><strong>什么是 temperature（温度）</strong> AI 模型写文字的方式是：给接下来可能出现的每个词打一个概率，从中选一个，如此重复。temperature 是决定怎么选的设置。调高之后，概率低的候选也更容易被选中，同一个问题每次会得到不同的回答。设为 0 时，总是选概率最高的候选，所以同一个问题应该得到同样的回答。</p>
+<p>随机数种子（seed）是让选择时用到的随机数每次都相同的设置。把这两个都固定下来，是为了让每次测量时答案不变。</p></aside>
+<p>从 9 月底到 11 月初，测量用的编译器固定在 0.65.0。题目和 AI 模型也都一样。temperature 设为 0，随机数种子也固定了。即使这样，分数每天还是在 24 题到 28 题之间来回变动。</p>
+<p>测一次就说“涨了 2 题”，那可能只是在波动之内。所以在这个测量里，小于 4 题的差距不当作差距。</p>
+<p>11 月 7 日，我把编译器升级到了 0.69.0。cheatsheet 里的标准库清单也按新版本重写了。从第 2 次，也就是 11 月 9 日开始，分数就到了带的上方，之后一次也没有回到带里。不过，编译器和 cheatsheet 是同一天改的，所以不知道是哪一个起了作用。</p>
+<p>最开始展示的 21 道题的测量，波动似乎比这个小。11 月 6 日和 12 月 1 日在同样的条件下测，通过的题目 21 道完全相同，不同的只有 2 道题的重写次数。不过比较的只有这 2 次。</p>
+<h2 id="sec-6">不用 Almide 的人，也许能带走的东西</h2>
+<p>今天的数字是在 Almide 和 Llama 3.3 70B 这一个组合上测出来的。换成别的语言或别的 AI 模型，不一定相同。即便如此，我认为对正在搭建“让 AI 写代码”的机制的人来说，有几件事值得一试。</p>
+<ul><li><strong>给错误附上照抄就能改好的写法。</strong> 替换一处名字就能改好的错误，有 84% 到 97% 在下一次就改好了。把改法以能照抄的形式附上，AI 模型就会照抄</li><li><strong>不改变组织方式就改不好的错误，只把错误退回去是改不好的。</strong> <code>let … in</code> 退回了 87 次，改好 0 次。即使指出的内容是对的，要改的工作量一大，AI 模型就改不好</li><li><strong>只退回测试失败，有一半回来的是同样的代码。</strong> 能拦下的错误，在测试之前的构建阶段拦下，更容易被改好</li><li><strong>编译器能连同改法一起拦下的规则，可以不写在说明里。</strong> 把那条规则的说明删掉，分数没有下降。这不是说说明本身没用，把 cheatsheet 整个拿掉，17 题就变成了 9 题</li><li><strong>temperature 设为 0，分数还是会波动。</strong> 单次测量里出现的小差距，不当作差距更稳妥</li><li><strong>能力强的 AI 模型很快就会把简单的题目做到满分。</strong> 一张全是满分的表，什么也没有比较</li></ul>
+<h2 id="sec-7">“AI 写得最准确的语言”这个目标，我放下了</h2>
+<p>Almide 原本的目标是成为“AI 写得最准确的语言”。把今天的数字摆在一起看，这个目标达不到。</p>
+<p>用能力强的 AI 模型，哪种语言都不再有没通过的题目，没法比较。把能力降下来会出现差距，但这个差距看起来是由 AI 模型读过多少这门语言的代码决定的。TypeScript 积累下来的代码量，不是靠语言设计能追上的。</p>
+<p>所以我不再说“写得最准确”，把这个目标放下了。</p>
+<p>取而代之的目标，是写错之后的事情。</p>
+<p>AI 模型不认识 Almide。在今后一段时间里，它还会继续把别的语言的写法带进来。既然这样，就把带进来的写法在构建时拦下，像 <code>int.sqrt</code> 那次一样，以照抄就能改好的形式返回改法。用表 3 来说，就是减少 0% 的那些行，让它们向 97% 的那一行靠近。</p>
+<p>拿掉 cheatsheet 测量的时候，第 1 次就通过的题目是 0 道。它对 Almide 一无所知，这是当然的。即便如此，把错误退回去让它重写，最后通过了 9 道。只靠错误信息，用一门不认识的语言做对了 9 道题。我想把这个数字继续往上提。</p>
+<p>把错误做成照抄就能改好的形式的机制，第 22 天写。</p>
+<p>明天写的是一个让 Hello World 只有 325 字节的编译器。</p>
+<details><summary>测量的条件（给想核对数字、想自己重测的人）</summary>
+<p>题目和步骤全部放在 <a href="https://github.com/almide/almide-dojo">almide-dojo</a> 里。在 Llama 3.3 70B 的测量中，为了不让 AI 模型的答案出现偏差，temperature 设为 0，随机数种子也固定了。按同样的步骤，谁都可以重测。</p>
+<p>7 种语言的比较是 11 月 6 日测的。重写的次数见表 4。</p>
+<p class="tcap"><strong>表 4：7 种语言比较中的重写次数</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>语言</th><th>重写次数</th></tr></thead><tbody><tr><td>TypeScript</td><td>0</td></tr><tr><td>Go</td><td>10</td></tr><tr><td>Rust</td><td>3</td></tr><tr><td>Almide</td><td>19</td></tr><tr><td>Zig</td><td>38</td></tr><tr><td>MoonBit</td><td>34</td></tr><tr><td>Gleam</td><td>59</td></tr></tbody></table></div>
+<p>与能力强的 AI 模型的比较是 9 月的测量。用了 GLM 5.3 Flash、Llama 3.3 70B、Llama 3.1 8B 这 3 个模型。GLM 5.3 Flash 属于回答之前先把思考过程写出来的那一类 AI 模型，在 3 个里解出的题目最多。Llama 名字里的 70B 和 8B，表示模型内部的数值（参数）有 700 亿个和 80 亿个。</p>
+<p>表 2 里 GLM 5.3 Flash 的那一次，有些题目在测量途中出了错，没能收到答案。dojo 把这种情况记为“没能测量”，而不是不合格。Almide 没能收到答案的 6 道题是：素数判断、括号匹配、凯撒密码、转换成罗马数字、游程编码、矩阵计算。从记录来看，这一次和 Llama 3.1 8B 的那一次，都没有把 temperature 和随机数种子发送给 AI 模型。</p>
+<p>拿掉 cheatsheet 的测量是 12 月 1 日补上的。AI 模型和 Almide 的版本（0.69.0）都与 11 月 6 日相同，每道题“有 cheatsheet”和“没有”连着测。有的一侧和 11 月 6 日一样是 17 题。没有的一侧是 9 题，第 1 次就通过的是 0 题，重写 55 次。给其他语言的注意事项是 119 字节到 386 字节。</p>
+<p>各种错误改好的难易程度，是从另一份记录里数出来的，不是 7 种语言比较的那份。用的是每天只测 Almide 的 38 道题的记录里，用 0.69.0 测的 20 次（11 月 7 日到 29 日）。图 2 的 60 次是 9 月 22 日到 11 月 29 日的记录。编译器是 0.62.0 到 0.65.0 的 40 次为 24 到 28 题（中位数 26），0.69.0 的 20 次为 28 到 33 题（中位数 31）。0.69.0 的部分，只统计了 38 道题全部返回了答案的那些次。升级到 0.69.0 之后，更小的 Llama 3.1 8B 也从 12 到 17 题变成了 17 到 20 题。</p>
+<p>文章里的代码和错误，都是从 11 月 14 日和 29 日的记录里原样拿来的。is_prime 的两段代码，11 月 30 日用最新的 <code>almide 0.70.1</code> 又试了一次，确认了会出现同样的错误，并且 11 个测试全部通过。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day01/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day02">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>
