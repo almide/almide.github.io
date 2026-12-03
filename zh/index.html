@@ -19,7 +19,7 @@
 <link rel="preload" href="../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
 <script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
 <script src="../site.js?v=20261111c" defer></script>
-<link rel="stylesheet" href="../style.css?v=20261203a">
+<link rel="stylesheet" href="../style.css?v=20261203b">
 </head>
 <body id="top" class="home-page">
 
@@ -77,7 +77,7 @@
 
 <section id="why">
   <div class="wrap">
-    <p class="num">01 — 为什么要做</p>
+    <p class="num"><b>01</b> 为什么要做</p>
     <h2>我已经读不完智能体写的所有代码了。</h2>
     <p class="big">现在，我的很多代码都由 AI 智能体编写。我想，很快会有很多人也处于这种状态，而代码审查跟不上这样的规模。</p>
     <p>所以，我想要一门语言，让安全更多地依靠编译器，而不是依靠某个人仔细阅读。对于不是自己写的代码，我也需要一些可以依赖的保障。</p>
@@ -88,7 +88,7 @@
 
 <section id="ownership">
   <div class="wrap">
-    <p class="num">02 — 不必手写，就少一处出错</p>
+    <p class="num"><b>02</b> 不必手写，就少一处出错</p>
     <h2>所有权不用你写，由编译器推断。</h2>
 <pre data-title="orders.almd"><code><span class="k">type</span> Order = { id: Int, items: List[String], total: Int }
 
@@ -120,7 +120,7 @@
 
 <section id="evidence">
   <div class="wrap">
-    <p class="num">03 — 我最在意的部分</p>
+    <p class="num"><b>03</b> 我最在意的部分</p>
     <h2>编译器不能给自己的工作打分。</h2>
     <p class="big">我不信任自己写的编译器。它是我借助 AI 智能体开发的，我凭什么信任它？</p>
     <p>每次构建 Wasm 时，编译器都必须记录自己做过什么，并给出证据：每一处值的共享或释放，每一次数组索引检查。另一个独立程序读取这些证据。如果证据不成立，就不生成输出文件。</p>
@@ -136,7 +136,7 @@ certificate and did not accept it (exit 1)
 
 <section id="checkers">
   <div class="wrap">
-    <p class="num">04 — TRUST SPINE</p>
+    <p class="num"><b>04</b> TRUST SPINE</p>
     <h2>检查器也会有 bug，所以一共有四个。</h2>
     <p>只有一个检查器，只是把信任转移到了别处。这四个检查器以不同方式构建，同一个错误同时出现在四者中的可能性因此较低。项目把它们与所检查的证据统称为 Trust Spine。</p>
   </div>
@@ -496,7 +496,7 @@ local.set B       <span class="c">;; every store that follows goes through local
 
 <section id="repair">
   <div class="wrap">
-    <p class="num">05 — 代码出错时</p>
+    <p class="num"><b>05</b> 代码出错时</p>
     <h2>错误信息会告诉智能体该改哪里。</h2>
     <p>智能体会犯错，重要的是接下来怎么办。学过其他语言的智能体可能会写出 <code>items.length</code>：</p>
 <pre data-title="zsh"><code><span class="e">error[E013]</span>: no field 'length' on list
@@ -522,7 +522,7 @@ local.set B       <span class="c">;; every store that follows goes through local
 
 <section id="mistakes">
   <div class="wrap">
-    <p class="num">06 — 不让错误进入成品</p>
+    <p class="num"><b>06</b> 不让错误进入成品</p>
     <h2>遗漏分支会导致编译错误，忽略失败也是。</h2>
     <p>我最常见到的智能体修改错误是：给类型增加一个变体，却漏掉某个必须处理它的位置。</p>
 <pre data-title="shape.almd"><code><span class="k">type</span> Shape =
@@ -555,7 +555,7 @@ this value is a Result
 
 <section id="targets">
   <div class="wrap">
-    <p class="num">07 — 一份源码，两个目标</p>
+    <p class="num"><b>07</b> 一份源码，两个目标</p>
     <h2>同一份源码生成原生程序和 WebAssembly，要求输出一致。</h2>
     <div class="dual" aria-hidden="true">
       <div class="dual-src"><small>源码</small><b>.almd</b></div>
@@ -570,7 +570,7 @@ this value is a Result
 
 <section id="box">
   <div class="wrap">
-    <p class="num">08 — 还有什么</p>
+    <p class="num"><b>08</b> 还有什么</p>
     <h2>这是一门完整的语言，不是演示。</h2>
   </div>
   <div class="wide">
@@ -605,7 +605,7 @@ this value is a Result
 
 <section id="limits">
   <div class="wrap">
-    <p class="num">09 — 尚未完成的部分</p>
+    <p class="num"><b>09</b> 尚未完成的部分</p>
     <h2>它还没完成，我想把这一点说清楚。</h2>
     <ul class="plain">
       <li><b>编译器整体未经形式化证明。</b>证明覆盖检查器及其模型。</li>
@@ -623,7 +623,7 @@ this value is a Result
 
 <section id="ai">
   <div class="wrap">
-    <p class="num">10 — 如何开发</p>
+    <p class="num"><b>10</b> 如何开发</p>
     <h2>我用 AI 智能体开发了它。这正是重点。</h2>
     <p>编译器用 Rust 编写，开发时我大量使用了 AI 智能体。我先把这件事说清楚，因为有些人不想看以这种方式开发的项目，这可以理解。</p>
     <p>但这也解释了项目为何设计成这样。如果编译器由智能体编写，我就不能靠“我读过它”来担保它。因此它必须生成证据，再由其他工具检查证据。每个使用智能体的人，都即将在自己的代码上遇到同样的问题。Almide 是我公开探索这个问题的过程。</p>
@@ -632,7 +632,7 @@ this value is a Result
 
 <section id="try" style="border-bottom:0">
   <div class="wrap">
-    <p class="num">11 — 试一试</p>
+    <p class="num"><b>11</b> 试一试</p>
     <h2>看看它会在哪里出问题。</h2>
     <p>在线试用环境直接在浏览器中运行，无需安装。在 macOS 或 Linux 上安装编译器和验证器：</p>
 <pre data-title="zsh"><code>curl --proto '=https' --tlsv1.2 -fsSL \

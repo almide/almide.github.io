@@ -19,7 +19,7 @@
 <link rel="preload" href="../fonts/jetbrains-mono.woff2" as="font" type="font/woff2" crossorigin>
 <script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
 <script src="../site.js?v=20261111c" defer></script>
-<link rel="stylesheet" href="../style.css?v=20261203a">
+<link rel="stylesheet" href="../style.css?v=20261203b">
 </head>
 <body id="top" class="home-page">
 
@@ -77,7 +77,7 @@
 
 <section id="why">
   <div class="wrap">
-    <p class="num">01 — なぜ作っているか</p>
+    <p class="num"><b>01</b> なぜ作っているか</p>
     <h2>エージェントが書いたものを、もう全部は読めません。</h2>
     <p class="big">今は、自分のコードの多くをAIエージェントが書いています。近いうちに多くの人がそうなると思いますし、レビューはその量に追いつきません。</p>
     <p>だから、安全性のより多くの部分がコンパイラから出てきて、誰かが丁寧に読むことに頼る部分が減る言語が欲しかった。自分で書いていないコードでも、頼れるものが欲しかったのです。</p>
@@ -88,7 +88,7 @@
 
 <section id="ownership">
   <div class="wrap">
-    <p class="num">02 — 間違えようがない</p>
+    <p class="num"><b>02</b> 間違えようがない</p>
     <h2>所有権は書きません。コンパイラが推論します。</h2>
 <pre data-title="orders.almd"><code><span class="k">type</span> Order = { id: Int, items: List[String], total: Int }
 
@@ -120,7 +120,7 @@
 
 <section id="evidence">
   <div class="wrap">
-    <p class="num">03 — いちばん大事にしている部分</p>
+    <p class="num"><b>03</b> いちばん大事にしている部分</p>
     <h2>コンパイラに、自分の採点はさせません。</h2>
     <p class="big">自分は、自分のコンパイラを信用していません。AIエージェントと一緒に作ったものを、どうして信用できるでしょうか。</p>
     <p>Wasmをビルドするたびに、コンパイラは自分がやったことの証拠を書き出さなければなりません。値を共有したり解放したりしたすべての場所、検査したすべての配列の添字です。その証拠を別のプログラムが読みます。つじつまが合わなければ、出力ファイルはできません。</p>
@@ -136,7 +136,7 @@ certificate and did not accept it (exit 1)
 
 <section id="checkers">
   <div class="wrap">
-    <p class="num">04 — TRUST SPINE</p>
+    <p class="num"><b>04</b> TRUST SPINE</p>
     <h2>検査器にもバグはありえます。だから4つあります。</h2>
     <p>検査器が1つだけなら、信頼の置き場所が移るだけです。この4つは作り方がそれぞれ違うので、同じ間違いがすべてに入り込むことは起きにくくなっています。検査される証拠とあわせて、このプロジェクトではこれを Trust Spine（信頼の背骨）と呼んでいます。</p>
   </div>
@@ -496,7 +496,7 @@ local.set B       <span class="c">;; 続く書き込みはすべて local.get B 
 
 <section id="repair">
   <div class="wrap">
-    <p class="num">05 — コードが間違っていたとき</p>
+    <p class="num"><b>05</b> コードが間違っていたとき</p>
     <h2>エラーが、何を直せばいいかを教えます。</h2>
     <p>エージェントは間違えます。大事なのは、そのあと何が起きるかです。ほかの言語を学んだエージェントは <code>items.length</code> と書きます。</p>
 <pre data-title="zsh"><code><span class="e">error[E013]</span>: no field 'length' on list
@@ -522,7 +522,7 @@ local.set B       <span class="c">;; 続く書き込みはすべて local.get B 
 
 <section id="mistakes">
   <div class="wrap">
-    <p class="num">06 — 出荷されない間違い</p>
+    <p class="num"><b>06</b> 出荷されない間違い</p>
     <h2>場合分けの書き忘れは、コンパイルエラーです。失敗の無視も同じです。</h2>
     <p>エージェントの編集でいちばんよく見る間違いは、型にバリアントを足して、それを処理すべき場所を1つ見落とすことです。</p>
 <pre data-title="shape.almd"><code><span class="k">type</span> Shape =
@@ -555,7 +555,7 @@ this value is a Result
 
 <section id="targets">
   <div class="wrap">
-    <p class="num">07 — 1つのソース、2つのターゲット</p>
+    <p class="num"><b>07</b> 1つのソース、2つのターゲット</p>
     <h2>同じソースからネイティブと WebAssembly を作り、同じ出力を求めます。</h2>
     <div class="dual" aria-hidden="true">
       <div class="dual-src"><small>ソース</small><b>.almd</b></div>
@@ -570,7 +570,7 @@ this value is a Result
 
 <section id="box">
   <div class="wrap">
-    <p class="num">08 — ほかに入っているもの</p>
+    <p class="num"><b>08</b> ほかに入っているもの</p>
     <h2>デモではなく、ひとそろいの言語です。</h2>
   </div>
   <div class="wide">
@@ -605,7 +605,7 @@ this value is a Result
 
 <section id="limits">
   <div class="wrap">
-    <p class="num">09 — まだできていないこと</p>
+    <p class="num"><b>09</b> まだできていないこと</p>
     <h2>完成していません。そこははっきり言っておきます。</h2>
     <ul class="plain">
       <li><b>コンパイラ全体は証明されていません。</b>証明が覆っているのは、検査器とそのモデルです。</li>
@@ -623,7 +623,7 @@ this value is a Result
 
 <section id="ai">
   <div class="wrap">
-    <p class="num">10 — どう作ったか</p>
+    <p class="num"><b>10</b> どう作ったか</p>
     <h2>AIエージェントと一緒に作りました。それが出発点です。</h2>
     <p>コンパイラはRustで書かれていて、書くのにAIエージェントをたくさん使いました。先にそう言っておきます。そうやって作られたものは見たくない、という人もいるはずで、それはもっともだと思うからです。</p>
     <p>ただ、このプロジェクトがこういう形をしている理由も、そこにあります。エージェントがコンパイラを書くのなら、自分が読んだことを根拠に保証することはできません。だからコンパイラは証拠を出さなければならず、別の何かがその証拠を検査しなければならない。これは、エージェントを使う人すべてが、自分のコードについてこれから抱える問題と同じです。Almideは、その問題に公開の場で取り組んでいるものです。</p>
@@ -632,7 +632,7 @@ this value is a Result
 
 <section id="try" style="border-bottom:0">
   <div class="wrap">
-    <p class="num">11 — 試す</p>
+    <p class="num"><b>11</b> 試す</p>
     <h2>どこで壊れるか、見てください。</h2>
     <p>Playground はブラウザで動き、インストールは要りません。macOS か Linux にコンパイラと検証器を入れるには：</p>
 <pre data-title="zsh"><code>curl --proto '=https' --tlsv1.2 -fsSL \

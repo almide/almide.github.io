@@ -4,9 +4,11 @@ The landing page for [Almide](https://github.com/almide/almide), served at <http
 
 Plain HTML and CSS, no build step. A small optional script remembers the colour scheme; every page and language link works without JavaScript.
 
-The pages are set like a ruled technical document. Hairlines frame the title and a band of dated figures, each section's number sits in a left gutter on wide screens, and code blocks carry a bar that names the file or the shell. Headings, labels and code are JetBrains Mono; body text is Geist. Almide retains its original teal/green palette in both light and dark modes.
+The pages are set like an exhibition catalogue. Titles and numerals are in a display serif with wide margins, each section's number stands large in a left gutter on wide screens, and a code sample is hung like a work on a wall: dark, with a soft shadow and a numbered caption ("Fig. 3 — orders.almd"). Wall text and captions are in a text serif, reading text is Geist, and JetBrains Mono appears only where the content is code. Almide retains its original teal/green palette in both light and dark modes.
 
-The design started from a Figma Make study of the overview page. `style.css` carries it to every page, so the story and the Advent Calendar pages change with it and need no markup of their own. Two figures are part of the overview's markup, in all three languages: the ringed mark beside the title (the logo is inlined there so that it follows the page's theme) and the two-target figure in section 07. Both are decorative and hidden from assistive technology, because the text beside them says the same thing.
+The serifs are system fonts, so no font file is added: Didot for display and Iowan Old Style for text on Apple devices, with Bodoni, Palatino and Georgia behind them elsewhere. Japanese pages use the system Mincho and Chinese pages the system Song typeface. The stacks are the `--display`, `--serif` and `--numeral` custom properties at the top of `style.css`; a self-hosted display face would go first in those lists.
+
+`style.css` carries the design to every page, so the story and the Advent Calendar pages change with it and need no markup of their own. Two figures are part of the overview's markup, in all three languages: the ringed mark beside the title (the logo is inlined there so that it follows the page's theme) and the two-target figure in section 07. Both are decorative and hidden from assistive technology, because the text beside them says the same thing.
 
 | Path | What |
 |---|---|
@@ -20,7 +22,7 @@ The design started from a Figma Make study of the overview page. `style.css` car
 | `site.js` | Optional theme preference and section-aware language switching |
 | `style.css` | Shared styles (light and dark) |
 | `favicon.svg` | Logo, same file as the docs site |
-| `fonts/` | Self-hosted JetBrains Mono (SIL OFL 1.1; license included) for headings, labels and code, and Geist for body text |
+| `fonts/` | Self-hosted JetBrains Mono (SIL OFL 1.1; license included) for code, and Geist for reading text and labels. The display and text serifs are system fonts |
 | `robots.txt`, `sitemap.xml` | For search engines. `sitemap.xml` lists every page in this repository; run `node scripts/build-sitemap.mjs` after adding or removing a page (a test fails when it is out of date). `robots.txt` also names the docs site's sitemap, because one robots file serves the whole host |
 
 ## Keeping it true
