@@ -448,6 +448,8 @@ footer .wide:first-child p:first-of-type a { color: inherit; text-decoration-col
 .advent-post .hero h1 { font-size: clamp(25px, 3.6vw, 40px); line-height: 1.18; letter-spacing: var(--tight); }
 .post h2 { font-size: clamp(21px, 2.5vw, 29px); line-height: 1.3; }
 .post h3 { font-size: 19px; }
+/* The calendar and the articles set 4px corners in their own styles. The rest of the site is square. */
+.advent-page .days, .advent-page .cal-head, .advent-post .post :is(figure img, .tbl, .note, details) { border-radius: 0; }
 
 /* ---------- Japanese and Chinese: keep phrases together, loosen display tracking ---------- */
 :lang(ja) h1, :lang(ja) h2, :lang(ja) .big, :lang(ja) .sub { word-break: auto-phrase; line-break: strict; }
