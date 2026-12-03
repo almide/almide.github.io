@@ -22,7 +22,7 @@ Both faces are self-hosted, so every device shows the same type. Japanese and Ch
 | `site.js` | Optional theme preference and section-aware language switching |
 | `style.css` | Shared styles (light and dark) |
 | `favicon.svg` | Logo, same file as the docs site |
-| `fonts/` | Self-hosted Geist Mono for titles, numerals, labels and code, Geist for reading text, and JetBrains Mono (SIL OFL 1.1; license included) as the fallback behind Geist Mono |
+| `fonts/` | Self-hosted Geist Mono for titles, numerals, labels and code, Geist for reading text, and JetBrains Mono as the fallback behind Geist Mono. All three are under the SIL Open Font License 1.1; `Geist-OFL.txt` and `JetBrainsMono-OFL.txt` are the license texts |
 | `googlec725350222bbc818.html` | Proves ownership of the site to Google Search Console. Removing it drops the verification |
 | `2b8c197bfd37cc3b7cdf15b17ff8e3dc.txt` | The IndexNow key. Run `node scripts/indexnow.mjs` after a deploy that adds or changes a page; it announces every page in the two live sitemaps to Bing and the engines that share its feed |
 | `robots.txt`, `sitemap.xml` | For search engines. `sitemap.xml` lists every page in this repository; run `node scripts/build-sitemap.mjs` after adding or removing a page (a test fails when it is out of date). `robots.txt` also names the docs site's sitemap, because one robots file serves the whole host |
