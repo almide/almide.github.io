@@ -80,8 +80,8 @@
     <p class="num"><b>01</b> WHY</p>
     <h2>I can’t read everything my agents write anymore.</h2>
     <p class="big">AI agents write a lot of my code now. I think that is going to be true for a lot of people soon, and review does not scale to it.</p>
-    <p>So I wanted a language where more of the safety comes from the compiler and less from somebody reading carefully. Something I can lean on for code I didn’t write.</p>
-    <p>I think Rust is the language you’d want AI to write. But honestly I’m not a strong Rust programmer, and I never got used to ownership. Almide is my attempt to keep that kind of safety without making anyone, person or agent, write the ownership part.</p>
+    <p>So I am building a language that moves the weight of safety: out of somebody reading carefully, and into the compiler. Something I can lean on for code I didn’t write.</p>
+    <p>If I had to pick one language for AI to write, it would be Rust. But Rust asks something in return for its safety: the writer has to spell out ownership. Almide aims to keep that kind of safety and ask nobody for that. The compiler infers ownership. No person writes it, and no agent does.</p>
     <p class="aside">It is statically typed, compiles to native code through Rust, and emits WebAssembly directly. It has Option and Result, exhaustive pattern matching, and explicit effect declarations.</p>
   </div>
 </section>
