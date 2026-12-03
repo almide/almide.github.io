@@ -51,18 +51,18 @@
 <div class="wrap post">
 <p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 4 天。</p>
 <p>Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。在这个日历里，奇数日写整体的情况和故事，偶数日写做过的尝试的记录和深入的内容。今天是偶数日，根据记录来写昨天展示的 325 字节的 Hello World 是怎么做出来的。</p>
-<p>8 月底，用 Almide 把 Hello World 构建成 Wasm，得到的是一个 4,459 字节的文件。</p>
+<p>有一段时间，用 Almide 把 Hello World 构建成 Wasm，得到的是一个 4,459 字节的文件。</p>
 <pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
   <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"Hello, world!"</span><span class="tok-operator">)</span>
 <span class="tok-operator">}</span></code></pre>
 <p>就是这 3 行，只在屏幕上输出 1 行。文件里却装着 39 个函数。取随机数的函数、读时钟的函数、读标准输入的函数，也都从外部借用了。Hello World 并不使用随机数。</p>
-<p>用 wasm-opt 处理之后，它变成了 364 字节。也就是说，9 成以上是用不到的东西。wasm-opt 是一个后处理工具，把做好的 Wasm 改写得更小。Almide 在 7 月之前，也是每次构建都运行它。</p>
+<p>用 wasm-opt 处理之后，它变成了 364 字节。也就是说，9 成以上是用不到的东西。wasm-opt 是一个后处理工具，把做好的 Wasm 改写得更小。Almide 以前也是每次构建都运行它。</p>
 <p>现在不运行了。不经任何工具、由编译器直接输出的 Hello World 是 325 字节，比后处理之后的 364 字节还小。</p>
 <p>停用的原因是，Almide 会用另一个程序来检查编译器输出的字节序列。事后改写过的文件，会被这项检查拦下。</p>
 <p>下面依次写：wasm-opt 去掉了什么、没能去掉什么，为什么停用，同样的工作是怎么做进编译器里的，以及现在再用它处理还能缩小多少。最后整理了不用 Almide 的人可以在自己的 Wasm 上试的事情。</p>
 <h2 id="sec-1">4,459 字节里，装着 39 个函数</h2>
-<p>Wasm 文件的形状，是按种类划分的区段以固定的顺序排列。把 8 月底的 4,459 字节按区段分开，再把之后的输出按同样的比例排在一起，就是图 1。</p>
-<figure><a href="../images/almide-advent-2026-day04-scale.zh-CN.png"><img src="../images/almide-advent-2026-day04-scale.zh-CN.png" alt="8 月底的 Hello World 4,459 字节的构成。代码区段占 3,697 字节。下方按同样的比例排列着：经 wasm-opt 处理后的 364 字节、现在的 325 字节、现在的输出经 wasm-opt 处理后的 304 字节。" loading="lazy"></a><figcaption>图 1：8 月底的 Hello World 的构成，以及按同样比例画出的之后的输出。区段的大小包含区段头的几个字节。</figcaption></figure>
+<p>Wasm 文件的形状，是按种类划分的区段以固定的顺序排列。把这 4,459 字节按区段分开，再把之后的输出按同样的比例排在一起，就是图 1。</p>
+<figure><a href="../images/almide-advent-2026-day04-scale.zh-CN.png"><img src="../images/almide-advent-2026-day04-scale.zh-CN.png" alt="修改之前的 Hello World 4,459 字节的构成。代码区段占 3,697 字节。下方按同样的比例排列着：经 wasm-opt 处理后的 364 字节、现在的 325 字节、现在的输出经 wasm-opt 处理后的 304 字节。" loading="lazy"></a><figcaption>图 1：修改之前的 Hello World 的构成，以及按同样比例画出的之后的输出。区段的大小包含区段头的几个字节。</figcaption></figure>
 <p>4,459 字节里，3,697 字节是代码区段。里面的 39 个函数中，属于 Hello World 自己的只有 <code>main</code> 这 1 个。其余 38 个是给所有程序一律带上的部件。把这 39 个按编译器源代码里的名字列出来，如下所示。右边的数字是函数的大小（字节）。</p>
 <pre data-title="output" tabindex="0"><code>println_block    14  ← 被调用
 eprintln_block   14
@@ -109,9 +109,9 @@ shim_host_read   14</code></pre>
 <p>wasm-opt 是 <a href="https://github.com/WebAssembly/binaryen">Binaryen</a> 这套工具里的一个命令。它读入 Wasm 文件，在不改变行为的前提下把它改写得更小或更快，再作为 Wasm 文件写出。它用在编译器输出 Wasm 之后的收尾阶段，Binaryen 的 README 列出的集成了它的工具有 Emscripten（C/C++）、wasm-pack（Rust）、Kotlin、Dart 等。</p>
 <p>wasm-opt 做的是许多小改写的累积。一次改写只做一种事，比如“去掉没有任何地方调用的函数”“压紧连续为 0 的数据”“去掉没用到的变量的声明”。这样的一次改写叫作“pass”。wasm-opt 把这些 pass 按顺序执行几十次。</p>
 <p>132 版的 wasm-opt 有 172 个 pass。执行哪些、按什么顺序执行，由 <code>-Oz</code>、<code>-O3</code> 这样的选项决定。<code>-Oz</code> 是优先大小的组合，<code>-O3</code> 是优先速度的组合。</p>
-<p>我查了一下，在 8 月的 Hello World 上，哪个 pass 减了多少字节。用的是可以从<a href="https://github.com/almide/almide/releases/tag/v0.60.0">发布页面</a>下载的 0.60.0 的输出。它比开头的 4,459 字节多 1 个部件，是 4,590 字节，函数有 40 个。经 wasm-opt 处理后同样是 364 字节。</p>
+<p>我查了一下，在修改之前的 Hello World 上，哪个 pass 减了多少字节。用的是可以从<a href="https://github.com/almide/almide/releases/tag/v0.60.0">发布页面</a>下载的 0.60.0 的输出。它比开头的 4,459 字节多 1 个部件，是 4,590 字节，函数有 40 个。经 wasm-opt 处理后同样是 364 字节。</p>
 <p>对这个文件用 <code>-Oz</code> 时发生的事，见图 2。<code>-Oz</code> 从 172 个里选了 29 种 pass，共执行了 44 次。其中改变了大小的有 5 次。图里的方块是函数，圆是借用的函数，横条是数据，虚线是到那一步为止被 pass 去掉的东西。</p>
-<figure><a href="../images/almide-advent-2026-day04-passes.zh-CN.png"><img src="../images/almide-advent-2026-day04-passes.zh-CN.png" alt="wasm-opt 对文件做的事。读入时有 40 个函数、5 个借用的函数、247 字节的数据，文件是 4,590 字节。第 2 次 pass 之后函数变成 3 个、借用的函数变成 1 个，文件是 505 字节。第 3 次数据变成 135 字节，文件是 393 字节。第 16 次是 387 字节，第 36 次是 384 字节，第 37 次函数变成 1 个，文件是 364 字节。其余 39 次没有改变大小。" loading="lazy"></a><figcaption>图 2：对 8 月的 Hello World 用 <code>-Oz</code> 时，改变了大小的 5 次 pass，以及每次之后文件里的内容。wasm-opt 是 132 版。</figcaption></figure>
+<figure><a href="../images/almide-advent-2026-day04-passes.zh-CN.png"><img src="../images/almide-advent-2026-day04-passes.zh-CN.png" alt="wasm-opt 对文件做的事。读入时有 40 个函数、5 个借用的函数、247 字节的数据，文件是 4,590 字节。第 2 次 pass 之后函数变成 3 个、借用的函数变成 1 个，文件是 505 字节。第 3 次数据变成 135 字节，文件是 393 字节。第 16 次是 387 字节，第 36 次是 384 字节，第 37 次函数变成 1 个，文件是 364 字节。其余 39 次没有改变大小。" loading="lazy"></a><figcaption>图 2：对修改之前的 Hello World 用 <code>-Oz</code> 时，改变了大小的 5 次 pass，以及每次之后文件里的内容。wasm-opt 是 132 版。</figcaption></figure>
 <p>pass 也可以指定名字，一个一个地执行。</p>
 <pre data-title="output" tabindex="0"><code><span class="c">$ wasm-opt -all --remove-unused-module-elements hello-0.60.0.wasm -o step1.wasm</span></code></pre>
 <p><code>-all</code> 是接受 Wasm 所有扩展功能的选项。只把图 2 的 5 个按顺序执行，得到的文件和 <code>-Oz</code> 的输出 1 个字节都不差。</p>
@@ -128,11 +128,11 @@ Error: host op unsupported in the WASI build</code></pre>
 <p>留下来的函数只有 1 个，它读的字符串只有 <code>Hello, world!</code>。其余 4 个，读它们的函数已经没了，它们却留了下来。</p>
 <p>Wasm 程序按地址读取数据，而地址可以在运行中计算出来。内存也对外公开，所以运行时也可以去读。哪些字节不会被读到，只凭做好的文件很难判定。我的理解是，wasm-opt 没有动这些字符串，原因就在这里。</p>
 <p>编译器自己知道它输出的代码用到了哪些字符串。现在的 325 字节里，数据区段是 34 字节，里面的字符串只有 <code>Hello, world!</code>。代码区段是现在的更大（165 字节对 94 字节），整体却比 364 字节小，靠的就是数据上的这个差距。</p>
-<h2 id="sec-3">7 月之前，每次构建都运行 wasm-opt</h2>
+<h2 id="sec-3">以前，每次构建都运行 wasm-opt</h2>
 <p>字符串虽然会留下，但交给 wasm-opt 的话，4,590 字节就能变成 364 字节。Almide 也有过这么做的时期。</p>
-<p>4 月，我让 Wasm 的构建在最后一定运行 wasm-opt。当时的 Hello World，编译器直接输出是 2,587 字节，经 wasm-opt 处理后是 889 字节。在没有安装 wasm-opt 的机器上，构建会一声不响地跳过这一步。也就是说，同样的源代码，在不同的机器上得到的文件不一样。</p>
-<p>5 月，Hello World 是 332 字节。这是因为编译器有了自己的 DCE，自己去掉用不到的函数和数据。当时的 README 写着，再用 wasm-opt 处理也只减少 1〜5 字节。</p>
-<p>停用是在 7 月（0.29.0）。这时把默认的输出换成了带证书的。证书就是昨天展示的东西，是针对编译器输出的字节序列写下的记录，记的是“这个程序正确地归还了内存”这样的性质。一个独立于编译器的小程序（检查器）通过 <code>almide verify</code> 来确认它。编译器用 Rust 写成，大约 70 万行，我没能全部读完，所以做成了去确认输出的机制。</p>
+<p>最初的时候，我让 Wasm 的构建在最后一定运行 wasm-opt。当时的 Hello World，编译器直接输出是 2,587 字节，经 wasm-opt 处理后是 889 字节。在没有安装 wasm-opt 的机器上，构建会一声不响地跳过这一步。也就是说，同样的源代码，在不同的机器上得到的文件不一样。</p>
+<p>之后，Hello World 变成了 332 字节。这是因为编译器有了自己的 DCE，自己去掉用不到的函数和数据。当时的 README 写着，再用 wasm-opt 处理也只减少 1〜5 字节。</p>
+<p>停用是在把默认的输出换成带证书的时候（0.29.0）。证书就是昨天展示的东西，是针对编译器输出的字节序列写下的记录，记的是“这个程序正确地归还了内存”这样的性质。一个独立于编译器的小程序（检查器）通过 <code>almide verify</code> 来确认它。编译器用 Rust 写成，大约 70 万行，我没能全部读完，所以做成了去确认输出的机制。</p>
 <p>wasm-opt 是从外部改写这个字节序列的。改写之后的 Wasm，和证书所针对的已经不是同一个东西。于是决定，带证书的输出不用 wasm-opt 处理。</p>
 <h3>经 wasm-opt 处理后的 304 字节，会被检查拦下</h3>
 <p>用现在的 Hello World 试一下。<code>--wasm-opt</code> 是用 <code>-Oz</code> 运行 PATH 里的 wasm-opt 的选项，不加它，wasm-opt 就不会运行。</p>
@@ -146,11 +146,11 @@ Built hello_opt.wasm (325 bytes → 304 bytes, -6.5%, structural leg) — wasm-o
 <p>（第 1 行省略了中间的部分。）</p>
 <p>确实能小到 304 字节，但通不过检查。</p>
 <h3>重写之后的输出，是从 8,713 字节开始的</h3>
-<p>为了附上证书，编译器里输出 Wasm 的部分（Wasm 后端）重写了一遍（第 3 代）。5 月加进去的 DCE 在旧的那一套里，没有被新的继承。换过之后的 Hello World 是 8,713 字节。给新的也加上 DCE，在同一个 7 月里减到了 770 字节。</p>
-<p>8 月底，又把 Wasm 后端换了一次。现在的是第 4 代。开头的 4,459 字节就是这个时候的大小。更换的经过第 18 天再写。</p>
-<p>把 4 月以来 Hello World 的大小，和经 wasm-opt 处理后的大小排在一起，就是图 3。</p>
+<p>为了附上证书，编译器里输出 Wasm 的部分（Wasm 后端）重写了一遍（第 3 代）。之前加进去的 DCE 在旧的那一套里，没有被新的继承。换过之后的 Hello World 是 8,713 字节。给新的也加上 DCE，在同一个月里减到了 770 字节。</p>
+<p>之后，又把 Wasm 后端换了一次。现在的是第 4 代。开头的 4,459 字节就是这个时候的大小。更换的经过第 18 天再写。</p>
+<p>把到这里为止 Hello World 的大小，和经 wasm-opt 处理后的大小排在一起，就是图 3。</p>
 <figure><a href="../images/almide-advent-2026-day04-timeline.zh-CN.png"><img src="../images/almide-advent-2026-day04-timeline.zh-CN.png" alt="Hello World 的大小和经 wasm-opt 处理后的大小的变化。4 月是让构建一定运行 wasm-opt 的时期，2,587 字节经 wasm-opt 处理后是 889 字节。5 月有了自己的 DCE，变成 332 字节，再用 wasm-opt 处理也只减少 1〜5 字节。7 月是为了附上证书而重写的第 3 代，770 字节，经 wasm-opt 处理后是 548 字节。8 月是又换了一次的第 4 代，去不掉用不到的函数，4,459 字节，经 wasm-opt 处理后是 364 字节。现在把到达不了的函数从输出里去掉，是 325 字节，经 wasm-opt 处理后是 304 字节。构建最后的 wasm-opt 在 4 月和 5 月是运行的，7 月停用。" loading="lazy"></a><figcaption>图 3：Hello World 的大小，以及经 wasm-opt 处理后的大小（2026 年）。wasm-opt 的选项到 5 月为止是 <code>-O3</code>，7 月起是 <code>-Oz</code>。</figcaption></figure>
-<p>和 wasm-opt 的差距在 5 月一度几乎消失，之后每换一次就拉开一次。wasm-opt 已经不运行了，拉开的部分就原样出现在输出里。要变小，这次也只能在编译器里做到一开始就不输出。</p>
+<p>和 wasm-opt 的差距在有了自己的 DCE 的时候一度几乎消失，之后每换一次就拉开一次。wasm-opt 已经不运行了，拉开的部分就原样出现在输出里。要变小，这次也只能在编译器里做到一开始就不输出。</p>
 <h2 id="sec-4">最大的 570 字节的函数，被写死在 31 号，去不掉</h2>
 <p>可是，刚换上的第 4 代，做法上去不掉用不到的函数。拿 wasm-opt 去掉的 37 个里最大的那个函数来看。把和图 2 相同的输出，交给 WABT 这套工具里的 <code>wasm-objdump</code>。</p>
 <pre data-title="output" tabindex="0"><code><span class="c">$ wasm-objdump -x -j Code hello-0.60.0.wasm</span>
@@ -165,11 +165,11 @@ Built hello_opt.wasm (325 bytes → 304 bytes, -6.5%, structural leg) — wasm-o
 <pre data-title="rust" tabindex="0"><code><span class="tok-keyword">const</span> <span class="tok-type">F_STR_REPLACE</span><span class="tok-operator">:</span> <span class="tok-variable">u32</span> <span class="tok-operator">=</span> <span class="tok-number">31</span><span class="tok-operator">;</span></code></pre>
 <p>编译器输出调用代码时，前提是替换的部件一定在 31 号。要固定编号，就只能让所有程序都按同样的顺序带上所有部件。哪怕抽掉 1 个，后面的编号就全都错位。</p>
 <h2 id="sec-5">掏空内容，不带用不到的部件，最后重新编号</h2>
-<p>8 月底的时候，每加 1 个功能，Hello World 就变大一些。加上暂停功能，增加了 80 字节。Hello World 不使用暂停。也就是说，连用不到的功能的那部分也在变大。</p>
+<p>刚换完的时候，每加 1 个功能，Hello World 就变大一些。加上暂停功能，增加了 80 字节。Hello World 不使用暂停。也就是说，连用不到的功能的那部分也在变大。</p>
 <p>从那里到 325 字节的过程，按每次改动排出来就是图 4。大小在每次改动时都记录在仓库的文件里。</p>
 <figure><a href="../images/almide-advent-2026-day04-history.zh-CN.png"><img src="../images/almide-advent-2026-day04-history.zh-CN.png" alt="Hello World 的 Wasm 大小的记录。从 8 月底的 4,459 字节开始，每加一个功能就增加，每去掉用不到的部件就减少，10 月初变成了 325 字节。11 条记录用横条排列。" loading="lazy"></a><figcaption>图 4：Hello World 的 Wasm 大小的记录（2026 年）。橙色是比上一条记录变大的改动，蓝色是变小的改动。</figcaption></figure>
 <p>减小用到的做法有 3 种。</p>
-<ul><li>掏空内容：编译器沿着自己输出的函数往下找，把到达不了的部件换成没有内容的函数。编号不会错位，所以写死的调用照常工作。8 月底加入这一步，4,670 字节变成了 2,225 字节。</li><li>不带用不到的部件：读取环境变量和参数的部件，从不用它们的程序里去掉了。引用计数的部件，用不到的也不带。9 月里分别减少了 994 字节和 1,005 字节。</li><li>重新编号：10 月初，把到达不了的函数从列表里也去掉，给留下的函数重新编号。用不到的表和变空的区段也不再输出。953 字节变成了 325 字节。</li></ul>
+<ul><li>掏空内容：编译器沿着自己输出的函数往下找，把到达不了的部件换成没有内容的函数。编号不会错位，所以写死的调用照常工作。加入这一步之后，4,670 字节变成了 2,225 字节。</li><li>不带用不到的部件：读取环境变量和参数的部件，从不用它们的程序里去掉了。引用计数的部件，用不到的也不带。分别减少了 994 字节和 1,005 字节。</li><li>重新编号：最后，把到达不了的函数从列表里也去掉，给留下的函数重新编号。用不到的表和变空的区段也不再输出。953 字节变成了 325 字节。</li></ul>
 <p>在最后这次改动里，记录着大小的 895 个程序全部变小，每个小了 189 字节到 628 字节。</p>
 <h2 id="sec-6">325 字节里的函数只有 3 个</h2>
 <p>现在的代码区段是 165 字节。用 WABT 的 <code>wasm2wat hello.wasm</code> 转成文本，一个函数一个函数地读。</p>
@@ -193,12 +193,12 @@ Built hello_opt.wasm (325 bytes → 304 bytes, -6.5%, structural leg) — wasm-o
 <p>这就是全部。分配内存的函数、替换字符串的函数，因为没有调用，所以都不在里面。</p>
 <h2 id="sec-7">去掉到达不了的东西的 pass，从现在的输出里 1 个字节也去不掉</h2>
 <p>那么，wasm-opt 已经不需要了吗？我用第 1 天的表里出现过的 8 个题材确认了一下。</p>
-<p>把 8 月减掉 97% 的 <code>remove-unused-module-elements</code> 用在现在的 8 个输出上，能去掉的东西 1 个也没有。因为编译器在输出之前就已经去掉了。现在的 DCE 分 2 步：从标准库里只取用到的源代码；在组装成文件之前，去掉到达不了的函数、导入和数据。</p>
+<p>把在修改之前的输出上减掉 97% 的 <code>remove-unused-module-elements</code> 用在现在的 8 个输出上，能去掉的东西 1 个也没有。因为编译器在输出之前就已经去掉了。现在的 DCE 分 2 步：从标准库里只取用到的源代码；在组装成文件之前，去掉到达不了的函数、导入和数据。</p>
 <p>把 wasm-opt 的 pass 全部执行的结果见表 1。</p>
 <p class="tcap"><strong>表 1：编译器直接输出的大小，和经 wasm-opt 处理后的大小</strong>（单位是字节。almide 0.70.1，wasm-opt 132 的 <code>-Oz</code>）</p>
 <div class="tbl" tabindex="0"><table><thead><tr><th>题材</th><th class="r">直接输出</th><th class="r">经 wasm-opt 处理后</th><th class="r">减少的比例</th></tr></thead><tbody><tr><td>hello</td><td class="r">325</td><td class="r">304</td><td class="r">6.5%</td></tr><tr><td>fib</td><td class="r">549</td><td class="r">440</td><td class="r">19.9%</td></tr><tr><td>iter</td><td class="r">582</td><td class="r">397</td><td class="r">31.8%</td></tr><tr><td>btrees</td><td class="r">1,763</td><td class="r">1,537</td><td class="r">12.8%</td></tr><tr><td>snorm</td><td class="r">8,384</td><td class="r">5,739</td><td class="r">31.5%</td></tr><tr><td>wordfreq</td><td class="r">9,469</td><td class="r">7,589</td><td class="r">19.9%</td></tr><tr><td>strchurn</td><td class="r">13,977</td><td class="r">11,671</td><td class="r">16.5%</td></tr><tr><td>jsonround</td><td class="r">45,379</td><td class="r">32,404</td><td class="r">28.6%</td></tr></tbody></table></div>
 <p>还能缩小 6.5% 到 32%，所以不能说 wasm-opt 已经不需要了。剩下的差距不是丢掉用不到的东西的工作，而是把留下的函数的内容压紧的工作。</p>
-<p>拿 Hello World 来看。和 wasm-opt 的差距，8 月有 4,095 字节，现在是 21 字节。其中 14 字节是 <code>main</code> 的变量声明。指令明明只有 2 条，但用户写的每个函数都声明了同样的 61 个工作用的变量，这里是接下来可以削掉的。剩下的 7 字节，来自把 3 个函数合成 1 个之类的改写。</p>
+<p>拿 Hello World 来看。和 wasm-opt 的差距，修改之前有 4,095 字节，现在是 21 字节。其中 14 字节是 <code>main</code> 的变量声明。指令明明只有 2 条，但用户写的每个函数都声明了同样的 61 个工作用的变量，这里是接下来可以削掉的。剩下的 7 字节，来自把 3 个函数合成 1 个之类的改写。</p>
 <p>这个差距要不要用 wasm-opt 来补，由使用的人选择。加上 <code>--wasm-opt</code>，就是表 1 里“经 wasm-opt 处理后”的大小，同时不再是证书所针对的对象。不加的话，输出的就是作为检查对象的字节序列本身。</p>
 <h2 id="sec-8">不用 Almide 的人，也许能带走的东西</h2>
 <p>从这里开始离开 Almide。同样的调查方法，我也用在了其他语言做的 Hello World 上。Rust、C、Zig、Go、TinyGo、MoonBit 这 6 种。结果见表 2。</p>
@@ -214,7 +214,7 @@ Built hello_opt.wasm (325 bytes → 304 bytes, -6.5%, structural leg) — wasm-o
 <pre data-title="output" tabindex="0"><code><span class="c"># 2. 再去掉到达不了的东西</span>
 <span class="c">$ wasm-opt -all --strip-debug --remove-unused-module-elements app.wasm -o dce.wasm</span>
 <span class="c">$ ls -l base.wasm dce.wasm</span></code></pre>
-<p>和只去掉调试信息的文件相比，减少得多的只有 Zig：9,658 字节，比例是 22.5%。借用的函数也从 30 个变成 21 个。其他工具是 0 到 65 字节，在输出的时候就已经去掉了。8 月的 Almide 在这一步从 4,483 字节变成了 505 字节，可见当时的输出才是例外。</p>
+<p>和只去掉调试信息的文件相比，减少得多的只有 Zig：9,658 字节，比例是 22.5%。借用的函数也从 30 个变成 21 个。其他工具是 0 到 65 字节，在输出的时候就已经去掉了。修改之前的 Almide 在这一步从 4,483 字节变成了 505 字节，可见当时的输出才是例外。</p>
 <pre data-title="output" tabindex="0"><code><span class="c"># 3. 用 -Oz 处理，并让它把每个 pass 之后的中间输出写出来</span>
 <span class="c">$ BINARYEN_PASS_DEBUG=3 wasm-opt -all --strip-debug -Oz app.wasm -o oz.wasm</span>
 <span class="c">$ ls -l base.wasm oz.wasm byn-*.wasm</span></code></pre>
@@ -229,7 +229,7 @@ Built hello_opt.wasm (325 bytes → 304 bytes, -6.5%, structural leg) — wasm-o
 <p>最后，我建议在每次改动时把大小记录下来。重写输出的机制之后 332 字节变成了 8,713 字节这件事，是把记录排在一起才看出来的。</p>
 <h2 id="sec-9">加了功能之后变大的，只有用到这个功能的程序</h2>
 <p>做的事可以归纳成一条规则：加了功能之后变大的，只能是用到这个功能的程序。</p>
-<p>给所有程序一律带上部件、把编号固定下来，编译器会更简单。不这么做，编译器会变复杂，但输出里装了什么，就能说明了。现在的 325 字节里的函数有 3 个，这 3 个在做什么，这篇文章里全都写了。有 39 个函数的 8 月的输出，只是把名字和大小列了出来。</p>
+<p>给所有程序一律带上部件、把编号固定下来，编译器会更简单。不这么做，编译器会变复杂，但输出里装了什么，就能说明了。现在的 325 字节里的函数有 3 个，这 3 个在做什么，这篇文章里全都写了。有 39 个函数的修改之前的输出，只是把名字和大小列了出来。</p>
 <p>Almide 的编译器大约有 70 万行，不是人能全部读完的量。要信任它的输出，输出本身就得是读得完的大小。把输出变小的工作，就是为此而做的。</p>
 <p>明天写的是：一行所有权都不写的二叉树，跑得和用 arena 分配器写的 Rust 一样快。</p>
 <details><summary>测量的条件（给想核对数字、想自己重测的人）</summary>
@@ -237,7 +237,7 @@ Built hello_opt.wasm (325 bytes → 304 bytes, -6.5%, structural leg) — wasm-o
 <p>4,459 字节及其构成，是 8 月 27 日用开发中的编译器测的记录。这个编译器没有发布，所以我让它可以用最接近的发布版 0.60.0（8 月 30 日）来核对。用 0.60.0 构建同样的 3 行是 4,590 字节，用 <code>almide build --wasm-opt</code> 运行 wasm-opt 的 <code>-Oz</code>，得到和 8 月的记录相同的 364 字节。4,590 字节和 4,459 字节之间相差的 131 字节，是这 3 天里加进去的 1 个函数。</p>
 <p>图 2 是 12 月 2 日用同一台 Mac 和同一个 wasm-opt 取的。<code>-Oz</code> 执行 pass 的次数（共 44 次）和每个 pass 之后的大小，是让 wasm-opt 把中间输出写出来（环境变量 <code>BINARYEN_PASS_DEBUG=3</code>）数的。29 种是数这 44 次 pass 的名字得到的。在此基础上，只把改变了大小的 5 个按名字指定来执行，确认了得到的文件和 <code>-Oz</code> 的输出是相同的字节序列。图里函数、借用的函数、数据的数量，是把这 5 个按顺序执行、读取每一步输出的区段数出来的。图 2 里第 2 次减少的 4,085 字节，包含 Binaryen 只是把文件读入再重新写出就会缩小的 25 字节（比如类型区段小了 16 字节）。按中间输出来比较，这个 pass 本身减少的是 4,060 字节。第 2 次 pass 去掉的是 37 个函数、4 个借用的函数、13 个全局变量。<code>dce</code> 这个 pass 是 44 次里的第 6 次执行的。172 个这个 pass 的数量，是数 <code>wasm-opt --help</code> 的“Optimization passes”下面列出的名字得到的，其中也包含用于显示和测量的 pass。集成了 Binaryen 的工具的名字，依据的是 132 版的 README。</p>
 <p>364 字节和现在的 325 字节里各区段的大小，是读取文件的字节序列得到的。数据区段里的字符串，用 <code>wasm-opt -all --print</code> 的显示确认过。wasm-opt 从现在的输出里减掉的 21 字节的构成（14 字节和 7 字节），也是让它把中间输出写出来取的。</p>
-<p>正文里的日期只写到月。图 3 里“现在”之前的值，是这次没有重新测量的记录里的值。5 月“经 wasm-opt 处理后”的那根柱子，按照“减少 1〜5 字节”的记录画低了 3 字节。4 月和 5 月依据的是 4 月 15 日和 5 月 24 日的 README 里的表，7 月的 8,713 字节、770 字节、548 字节依据的是 7 月 23 日的路线图文档，8 月依据的是 8 月 27 日的记录。“现在”的值是 12 月 1 日测的。加上暂停功能是 8 月 30 日，把到达不了的部件换成没有内容的函数是 8 月 31 日，去掉读取环境变量和参数的部件是 9 月 3 日，去掉引用计数的部件是 9 月 6 日，变成 325 字节是 10 月 3 日。让 wasm-opt 默认运行的提交是 4 月 15 日，把带证书的输出设为默认的提交是 7 月 14 日（0.29.0 的标签是 7 月 15 日），加上 <code>--wasm-opt</code> 的提交是 7 月 23 日。</p>
+<p>正文里没有写日期，月份只出现在图 3 和图 4 里。正文里的“修改之前”，指的是把 Wasm 后端换成第 4 代之后不久（8 月底）的输出。图 3 里“现在”之前的值，是这次没有重新测量的记录里的值。5 月“经 wasm-opt 处理后”的那根柱子，按照“减少 1〜5 字节”的记录画低了 3 字节。4 月和 5 月依据的是 4 月 15 日和 5 月 24 日的 README 里的表，7 月的 8,713 字节、770 字节、548 字节依据的是 7 月 23 日的路线图文档，8 月依据的是 8 月 27 日的记录。“现在”的值是 12 月 1 日测的。加上暂停功能是 8 月 30 日，把到达不了的部件换成没有内容的函数是 8 月 31 日，去掉读取环境变量和参数的部件是 9 月 3 日，去掉引用计数的部件是 9 月 6 日，变成 325 字节是 10 月 3 日。让 wasm-opt 默认运行的提交是 4 月 15 日，把带证书的输出设为默认的提交是 7 月 14 日（0.29.0 的标签是 7 月 15 日），加上 <code>--wasm-opt</code> 的提交是 7 月 23 日。</p>
 <p>表 1 是 12 月 2 日在同一台 Mac 上测的。用 0.70.1 的发布版二进制执行 <code>almide build --release --target wasm</code> 得到的是“直接输出”，再用 wasm-opt 132，以和 <code>almide build --wasm-opt</code> 相同的选项（<code>-Oz</code> 和接受扩展功能的 4 个选项）处理。第 1 天的表是用 wasm-opt 133 加 <code>--all-features</code> 测的，所以 btrees、snorm、wordfreq、strchurn、jsonround 的值比这里略小。只执行 <code>remove-unused-module-elements</code> 的输出，8 个都和不指定 pass、只让 wasm-opt 读入再写出的输出是相同的字节序列。Binaryen 只是读入再写出文件，就会压紧 1% 到不足 6%。<code>memory-packing</code> 减少的是 0 到 18 字节。</p>
 <p>表 2 是 12 月 2 日测的。Almide 和 MoonBit 之外的 5 种，是在 Google Cloud 的 VM（n2-standard-4、Ubuntu 24.04.5、x86-64）上装了当天最新的发布版来构建，用 wasmtime 51.0.0 确认输出 <code>Hello, world!</code> 之后，在 Mac 上用 wasm-opt 132 处理的。构建的选项如下。</p>
 <ul><li>Rust：<code>cargo new</code> 生成的项目原样用 <code>cargo build --release --target wasm32-wasip1</code>（cargo 1.100.1、rustc 1.100.1）</li><li>C：用 <code>puts</code> 输出 1 行的程序，用 wasi-sdk 34.0（clang 23.1.0）的 <code>clang -Os</code></li><li>Zig：0.17.1 的 <code>zig build-exe -target wasm32-wasi -O ReleaseSmall</code>。在 <code>main</code> 里接收 <code>std.process.Init</code>（和 <code>zig init</code> 生成的模板是同样的形式），用 <code>std.Io.File.stdout().writeStreamingAll</code> 写出</li><li>Go：用 <code>fmt.Println</code> 输出 1 行的程序，用 1.27.4 的 <code>GOOS=wasip1 GOARCH=wasm go build</code></li><li>TinyGo：和 Go 相同的程序，用 0.45.0 的 <code>tinygo build -target=wasip1</code></li><li>MoonBit：12 月 1 日构建的 <code>moon build --release</code>（moon 0.1.20261126、moonc v1.0.0-rc1）的输出。VM 上装的 MoonBit 也是同一版本。面向 wasm-gc 的输出借用的函数是 <code>spectest.print_char</code></li><li>Almide：0.70.1 的 <code>almide build --release --target wasm</code></li></ul>
