@@ -4,7 +4,9 @@ The landing page for [Almide](https://github.com/almide/almide), served at <http
 
 Plain HTML and CSS, no build step. A small optional script remembers the colour scheme; every page and language link works without JavaScript.
 
-The layout follows the [O6lvl4 portfolio](https://o6lvl4.github.io/O6lvl4-portfolio/): JetBrains Mono, a compact evidence panel, and clear navigation. Almide retains its original teal/green palette in both light and dark modes.
+The pages are set like a ruled technical document. Hairlines frame the title and a band of dated figures, each section's number sits in a left gutter on wide screens, and code blocks carry a bar that names the file or the shell. Headings, labels and code are JetBrains Mono; body text is Geist. Almide retains its original teal/green palette in both light and dark modes.
+
+The design started from a Figma Make study of the overview page. `style.css` carries it to every page, so the story and the Advent Calendar pages change with it and need no markup of their own. Two figures are part of the overview's markup, in all three languages: the ringed mark beside the title (the logo is inlined there so that it follows the page's theme) and the two-target figure in section 07. Both are decorative and hidden from assistive technology, because the text beside them says the same thing.
 
 | Path | What |
 |---|---|
@@ -18,7 +20,7 @@ The layout follows the [O6lvl4 portfolio](https://o6lvl4.github.io/O6lvl4-portfo
 | `site.js` | Optional theme preference and section-aware language switching |
 | `style.css` | Shared styles (light and dark) |
 | `favicon.svg` | Logo, same file as the docs site |
-| `fonts/` | Self-hosted JetBrains Mono (SIL OFL 1.1; license included), with the existing Geist fonts retained |
+| `fonts/` | Self-hosted JetBrains Mono (SIL OFL 1.1; license included) for headings, labels and code, and Geist for body text |
 | `robots.txt`, `sitemap.xml` | For search engines. `sitemap.xml` lists every page in this repository; run `node scripts/build-sitemap.mjs` after adding or removing a page (a test fails when it is out of date). `robots.txt` also names the docs site's sitemap, because one robots file serves the whole host |
 
 ## Keeping it true
