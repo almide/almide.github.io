@@ -491,7 +491,6 @@ html:lang(ja) footer .wide:first-child p:first-of-type, html:lang(zh) footer .wi
 .hm-label { font: 500 9.5px var(--mono); letter-spacing: .16em; text-transform: uppercase; fill: var(--muted); paint-order: stroke; stroke: var(--bg); stroke-width: 12px; stroke-linejoin: round; }
 .hm-label.hm-hot { fill: var(--ink); }
 .hm-logo-body { fill: var(--logo-body); }
-html:lang(ja) .hm-label, html:lang(zh) .hm-label { font-size: 11px; letter-spacing: .12em; }
 @keyframes hm-turn { to { transform: rotate(360deg); } }
 
 /* ---------- narrower screens ---------- */
