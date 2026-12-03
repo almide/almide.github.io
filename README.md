@@ -8,7 +8,7 @@ The pages are set like an exhibition catalogue, in one type family. Titles, nume
 
 Both faces are self-hosted, so every device shows the same type. Japanese and Chinese text falls through to the system gothic of its own language. JetBrains Mono stays in the stack behind Geist Mono for any glyph Geist Mono lacks; the two share an advance width, so columns still line up.
 
-`style.css` carries the design to every page, so the story and the Advent Calendar pages change with it and need no markup of their own. Two figures are part of the overview's markup, in all three languages: the ringed mark beside the title (the logo is inlined there so that it follows the page's theme) and the two-target figure in section 07. Both are decorative and hidden from assistive technology, because the text beside them says the same thing.
+`style.css` carries the design to every page, so the story and the Advent Calendar pages change with it and need no markup of their own. Two figures are part of the overview's markup, in all three languages: the ringed mark beside the title (the logo is inlined there so that it follows the page's theme) and the two-target figure in section 07. Both are decorative and hidden from assistive technology, because the text beside them says the same thing. The mark's four labels stay in English on the Japanese and Chinese pages, as part of the drawing.
 
 | Path | What |
 |---|---|
