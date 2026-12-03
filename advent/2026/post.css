@@ -44,6 +44,7 @@
 .post .tbl { overflow-x: auto; margin: 0 0 26px; border: 1px solid var(--line); border-radius: 4px; background: var(--panel); }
 .post table { border-collapse: collapse; width: 100%; font-size: 14px; line-height: 1.6; }
 .post th, .post td { padding: 10px 14px; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+.post th.r, .post td.r { text-align: right; font-variant-numeric: tabular-nums; }
 .post thead th { border-top: 0; font-weight: 500; font-size: 12px; color: var(--muted); background: var(--bg); }
 .post td strong { color: var(--accent); }
 

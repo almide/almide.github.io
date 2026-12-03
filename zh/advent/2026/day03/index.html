@@ -178,7 +178,7 @@ almide-verify 0.2.0: 121 witness(es), 121 accepted, 0 rejected, 0 uncertified -&
 <p>图 3 的份数，是把 12 月 2 日用 <code>almide verify raytracer.almd --emit</code> 写出的包（471 行）里的记录按种类数出来的。记录在什么时候生成的划分，依据的是 0.70.1 的源代码。ownership 等是在写出指令时记录的（<code>crates/almide-wasm/src/witness.rs</code>），names 和 caps 是读取写完的字节序列生成的（同一目录下的 <code>cert_project.rs</code>）。27 个函数是源代码里 <code>fn</code> 的个数。从标准库里用到的 4 个，在输出里显示为 <code>float.__int_sat</code>、<code>__selfhost_2.float_floor</code>、<code>__selfhost_2.float_to_int</code>、<code>__selfhost_3.float_is_nan</code>。其中带 caps 的是 <code>float.__int_sat</code>。19 个辅助例程，是在包里的函数列表中数没有名字的行得到的。</p>
 <p>“也许能带走的东西”里的运行，是 12 月 2 日在 Mac 的 Node.js 26.13.1 上做的。Rust 是用 1.100.1 的 <code>cargo build --release --target wasm32-wasip1</code>，C 是用 wasi-sdk 34.0 的 <code>clang -Os</code>，Zig 是用 0.17.1 的 <code>zig build-exe -target wasm32-wasi -O ReleaseSmall</code>，Go 是用 1.27.4 的 <code>GOOS=wasip1 GOARCH=wasm go build</code>，TinyGo 是用 0.45.0 的 <code>tinygo build -target=wasip1</code> 构建的 Hello World。这 5 个是 12 月 2 日在 GCE 的 n2-standard-4（Ubuntu 24.04）上做的。MoonBit 的 2 个是 12 月 1 日构建的文件，输出是 <code>Hello, World!</code>。wasm-gc 的文件，在把一个接收 1 个字符的函数作为 <code>spectest.print_char</code> 传进去并调用 <code>_start</code> 之后，输出了同样的 1 行。</p>
 </details>
-<p class="postnav"><a class="btn ghost" href="../day02/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+<p class="postnav"><a class="btn ghost" href="../day02/">上一天</a><a class="btn ghost" href="../">全部 25 天</a><a class="btn ghost" href="../day04/">下一天</a></p>
 </div>
 
 </article>

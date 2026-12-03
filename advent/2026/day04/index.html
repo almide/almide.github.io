@@ -1,0 +1,264 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>From 4,459 bytes to 325 without wasm-opt — Almide</title>
+<meta name="description" content="In August, Almide&#x27;s Hello World in Wasm was 4,459 bytes and held 39 functions. Today the compiler emits 325 bytes with no post-processing. What wasm-opt removed, why Almide stopped running it, and how the same job was built into the compiler.">
+<meta property="og:title" content="From 4,459 bytes to 325 without wasm-opt">
+<meta property="og:description" content="In August, Almide&#x27;s Hello World in Wasm was 4,459 bytes and held 39 functions. Today the compiler emits 325 bytes with no post-processing. What wasm-opt removed, why Almide stopped running it, and how the same job was built into the compiler.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day04/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day04/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day04">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day04/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day04/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day04/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs</a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day04/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day04" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day04/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 4 · December 4, 2026</span></p>
+    <h1>From 4,459 bytes to 325 without wasm-opt</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 4 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed language built on the premise that AI writes the code. It produces WebAssembly (Wasm from here on) and native executables from the same source. In this calendar, odd days cover the big picture and the story, and even days cover records of what I tried and deeper dives. Today is an even day: from the records, I write how the 325-byte Hello World I showed yesterday came to be.</p>
+<p>At the end of August, building Hello World to Wasm with Almide produced a 4,459-byte file.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"Hello, world!"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>It is these three lines, which only print one line to the screen. The file held 39 functions. A function that gets random numbers, one that reads the clock and one that reads standard input were all borrowed from outside. Hello World does not use random numbers.</p>
+<p>Running it through wasm-opt made it 364 bytes. In other words, more than 90% of it was not needed. wasm-opt is a post-processing tool that rewrites a finished Wasm file to be smaller. Until July, Almide ran it on every build too.</p>
+<p>It no longer does. The Hello World the compiler emits today, with no tool run on it, is 325 bytes, smaller than the post-processed 364 bytes.</p>
+<p>The reason for stopping is that Almide has a separate program check the bytes the compiler emitted. A file rewritten afterwards is stopped by that check.</p>
+<p>In order, I write what wasm-opt removed and what it could not, why I stopped using it, how the same job was built inside the compiler, and how much more the output shrinks if wasm-opt is run on it today. At the end I gathered what someone who does not use Almide can try on their own Wasm.</p>
+<h2 id="sec-1">The 4,459 bytes held 39 functions</h2>
+<p>A Wasm file is a sequence of sections, one per kind, in a fixed order. Figure 1 splits the 4,459 bytes from the end of August by section and lines up the later outputs at the same scale.</p>
+<figure><a href="../images/almide-advent-2026-day04-scale.en.png"><img src="../images/almide-advent-2026-day04-scale.en.png" alt="The breakdown of the 4,459-byte Hello World from the end of August. The code section takes 3,697 bytes. Below it, at the same scale: 364 bytes after wasm-opt, today&#x27;s 325 bytes, and today&#x27;s output after wasm-opt at 304 bytes." loading="lazy"></a><figcaption>Figure 1: The breakdown of the Hello World from the end of August, and the later outputs drawn at the same scale. Section sizes include the few bytes of each section's header.</figcaption></figure>
+<p>Of the 4,459 bytes, 3,697 are the code section. Of the 39 functions in it, only one, <code>main</code>, belonged to Hello World itself. The other 38 were helpers attached to every program alike. Here are the 39 by their names in the compiler's source. The number on the right is the size of the function in bytes.</p>
+<pre data-title="output" tabindex="0"><code>println_block    14  ← called
+eprintln_block   14
+append_copy      31
+itoa            101
+append_i64       26
+append_bool      22
+alloc           267
+int_to_string    32
+concat          190
+str_eq           80
+list_get_8       54
+list_get_4       54
+list_push_8     128
+list_push_4     128
+list_join        85
+block_copy       33
+buf_to_block     30
+str_len_chars    71
+scan_w64         60
+scan_w32         60
+scan_str         61
+f16_to_f64      128
+cp_off           99
+str_slice        86
+str_repeat      111
+str_cmp         122
+str_replace     570
+copy             69
+free             73
+inc              24
+dec_flat         40
+cow              50
+str_append      156
+main             19  ← called
+shim_print       79  ← called (standard output)
+shim_print       79  (standard error)
+shim_exit         7
+shim_fs_call    379
+shim_host_read   14</code></pre>
+<p>Hello World calls three of them, 112 bytes in total. The other 36, 3,534 bytes, are called from nowhere. <code>str_replace</code>, which replaces text in a string, and <code>f16_to_f64</code>, which turns a 16-bit floating-point number into a 64-bit one, were both inside a program that only prints one line to the screen.</p>
+<p>The five imports (functions borrowed from outside) were <code>fd_write</code>, <code>proc_exit</code>, <code>random_get</code>, <code>clock_time_get</code> and <code>fd_read</code>. In order, they write, exit, get random numbers, read the clock and read input.</p>
+<h2 id="sec-2">97% of what wasm-opt removed was the work of one step</h2>
+<p>wasm-opt is a command in the <a href="https://github.com/WebAssembly/binaryen">Binaryen</a> toolkit. It reads a Wasm file, rewrites it to be smaller or faster without changing what it does, and writes it out as a Wasm file. It is used as the finishing step after a compiler has emitted Wasm, and the Binaryen README lists Emscripten (C/C++), wasm-pack (Rust), Kotlin, Dart and others as tools that build it in.</p>
+<p>What wasm-opt does is a pile of small rewrites. One rewrite does only one kind of thing: "remove functions that nothing calls," "pack data that is a run of zeros," "remove declarations of variables that are not used," and so on. One such rewrite is called a "pass." wasm-opt applies these passes dozens of times, in order.</p>
+<p>wasm-opt version 132 has 172 passes. Which ones run, and in what order, is decided by an option such as <code>-Oz</code> or <code>-O3</code>. <code>-Oz</code> is a combination that favours size, and <code>-O3</code> one that favours speed.</p>
+<p>I looked into which pass removed how many bytes from the August Hello World. What I used is the output of 0.60.0, which can be downloaded from the <a href="https://github.com/almide/almide/releases/tag/v0.60.0">release page</a>. It has one more helper than the 4,459 bytes at the top: 4,590 bytes and 40 functions. Run wasm-opt on it and it comes to the same 364 bytes.</p>
+<p>Figure 2 shows what happened when <code>-Oz</code> was applied to this file. <code>-Oz</code> picked 29 of the 172 passes and ran them 44 times in total. Five of those runs changed the size. In the figure a square is a function, a circle is a borrowed function and a horizontal bar is the data; dotted outlines are what the passes up to that point removed.</p>
+<figure><a href="../images/almide-advent-2026-day04-passes.en.png"><img src="../images/almide-advent-2026-day04-passes.en.png" alt="What wasm-opt does to a file. As read: 40 functions, 5 borrowed functions and 247 bytes of data, in a 4,590-byte file. Run 2 leaves 3 functions and 1 borrowed function, 505 bytes. Run 3 brings the data to 135 bytes, 393 bytes. Run 16 gives 387 bytes, run 36 gives 384 bytes, and run 37 leaves 1 function, 364 bytes. The other 39 runs did not change the size." loading="lazy"></a><figcaption>Figure 2: The five pass runs that changed the size when <code>-Oz</code> was applied to the August Hello World, and what was in the file after each. wasm-opt is version 132.</figcaption></figure>
+<p>A pass can also be run on its own, by name.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ wasm-opt -all --remove-unused-module-elements hello-0.60.0.wasm -o step1.wasm</span></code></pre>
+<p><code>-all</code> tells it to accept every Wasm extension. Run just the five in Figure 2, in order, and the resulting file does not differ from the <code>-Oz</code> output by a single byte.</p>
+<p>Of the 4,226 bytes removed, 4,085 were gone by the time the second run had been applied. That is 97%. This pass starts from what the file shows to the outside (the exports), follows the calls, and removes the functions and variables that cannot be reached from anywhere. In this file, 37 of the 40 functions were removed here. This kind of processing, removing code that is not used, is called DCE (dead code elimination). The Binaryen README also describes this pass as "Global DCE."</p>
+<p>wasm-opt also has a separate pass named <code>dce</code>. That one removes instructions inside a function that execution cannot reach, and it did not change the size of this file. What worked was the one that removes whole functions.</p>
+<p>What was saved by rewriting the bodies of the remaining functions is 29 bytes, the bottom three rows of Figure 2 combined. The 37 functions that were removed were ones the compiler could simply not have emitted in the first place.</p>
+<h3>A <code>true</code> and a <code>false</code> that nobody reads were left in the 364 bytes</h3>
+<p>There are also things wasm-opt did not remove. Of the 364 bytes, 152 are the data section, and it holds these five strings.</p>
+<pre data-title="output" tabindex="0"><code>true
+false
+Hello, world!
+Error: out of memory
+Error: host op unsupported in the WASI build</code></pre>
+<p>One function is left, and the only string it reads is <code>Hello, world!</code>. The other four stayed even though the functions that read them were gone.</p>
+<p>A Wasm program reads data by address, and an address can be computed while the program runs. The memory is also exported, so the runtime can read it too. Which bytes are never read is hard to decide from the finished file alone, and I take that to be why wasm-opt left the strings alone.</p>
+<p>The compiler knows for itself which strings the code it emitted uses. The data section of today's 325 bytes is 34 bytes, and the only string in it is <code>Hello, world!</code>. The code section is larger today (165 bytes against 94 bytes), yet the whole is smaller than the 364 bytes, and this difference in data is why.</p>
+<h2 id="sec-3">Until July, every build ran wasm-opt</h2>
+<p>Even if the strings stay, leaving it to wasm-opt turns 4,590 bytes into 364 bytes. There was a time when Almide did just that.</p>
+<p>In April, I made the Wasm build always run wasm-opt as its last step. The Hello World of that time was 2,587 bytes as the compiler emitted it and 889 bytes after wasm-opt. On a machine without wasm-opt installed, the build skipped it without saying anything. That means the same source produced different files depending on the machine.</p>
+<p>By May, Hello World was 332 bytes. The compiler had gained its own DCE and removed unused functions and data itself, and the README of that time says that running wasm-opt takes off only 1 to 5 bytes.</p>
+<p>I stopped in July (0.29.0). That was when the default output was switched to one that comes with certificates. Certificates are what I showed yesterday: records of properties such as "this program returns its memory correctly," written about the bytes the compiler emitted. A small program separate from the compiler (the checker) checks them with <code>almide verify</code>. The compiler is about 700,000 lines of Rust and I have not been able to read all of it, so the design is to check the output instead.</p>
+<p>wasm-opt rewrites those bytes from outside. The Wasm after rewriting is a different thing from what the certificates are about. So I decided not to run wasm-opt on output that carries certificates.</p>
+<h3>The 304 bytes after wasm-opt are stopped by the check</h3>
+<p>Let me try it with today's Hello World. <code>--wasm-opt</code> tells the build to run the wasm-opt on the PATH with <code>-Oz</code>; without it, wasm-opt does not run.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build hello.almd --target wasm -o hello.wasm</span>
+Built hello.wasm (325 bytes, ...)
+<span class="c">$ almide build hello.almd --target wasm --wasm-opt -o hello_opt.wasm</span>
+Built hello_opt.wasm (325 bytes → 304 bytes, -6.5%, structural leg) — wasm-opt applied: these are NOT the renderer's own bytes
+<span class="c">$ almide verify hello.almd --artifact hello_opt.wasm</span>
+<span class="e">error</span>: hello_opt.wasm (304 bytes) is not the module `almide build hello.almd --target wasm` produces now (325 bytes) — the certificate would describe other bytes
+  <span class="g">hint</span>: rebuild it, or name the right file with --artifact</code></pre>
+<p>(The middle of the first output line is omitted.)</p>
+<p>It does get as small as 304 bytes, but it does not pass the check.</p>
+<h3>The rebuilt output started at 8,713 bytes</h3>
+<p>To attach certificates, I rebuilt the part of the compiler that emits Wasm (the Wasm backend); this was the third generation. The DCE added in May lived in the old one, so the new one did not inherit it. After the switch, Hello World was 8,713 bytes. I added a DCE to the new one as well and brought it to 770 bytes within the same July.</p>
+<p>At the end of August, I replaced the Wasm backend once more. The current one is the fourth generation. The 4,459 bytes at the top is the size from that time. How the replacement came about, I will write on day 18.</p>
+<p>Figure 3 lines up the size of Hello World since April with its size after wasm-opt.</p>
+<figure><a href="../images/almide-advent-2026-day04-timeline.en.png"><img src="../images/almide-advent-2026-day04-timeline.en.png" alt="How the size of Hello World and its size after wasm-opt changed. April is when the build was made to always run wasm-opt: 2,587 bytes, 889 bytes after wasm-opt. In May it got its own DCE and came to 332 bytes, and wasm-opt takes off only 1 to 5 bytes. July is the third generation, rebuilt to attach certificates: 770 bytes, 548 bytes after wasm-opt. August is the fourth generation, replaced once more and unable to remove unused functions: 4,459 bytes, 364 bytes after wasm-opt. Now unreachable functions are removed from the output: 325 bytes, 304 bytes after wasm-opt. The wasm-opt at the end of the build was run in April and May and stopped in July." loading="lazy"></a><figcaption>Figure 3: The size of Hello World and its size after wasm-opt (2026). The wasm-opt option is <code>-O3</code> up to May and <code>-Oz</code> from July.</figcaption></figure>
+<p>The gap to wasm-opt all but disappeared once in May and opened again with each replacement. wasm-opt was no longer running, so whatever opened up went straight into the output. To make it small, the only way, this time too, was to have the compiler not emit it in the first place.</p>
+<h2 id="sec-4">The largest function, 570 bytes, was hard-wired as number 31 and could not be removed</h2>
+<p>But the fourth generation, fresh from the replacement, was built in a way that could not remove unused functions. Take the largest of the 37 functions wasm-opt removed. I run the same output as in Figure 2 through <code>wasm-objdump</code> from the WABT toolkit.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ wasm-objdump -x -j Code hello-0.60.0.wasm</span>
+ - func[11] size=267
+ - func[31] size=570
+ - func[39] size=19 &lt;_start&gt;
+ - func[43] size=379</code></pre>
+<p>(Of the 40 lines, these are the three largest and <code>main</code>.)</p>
+<p>Number 39, which is <code>main</code>, is 19 bytes. The largest, number 31, is 570 bytes: a function larger than the whole of today's 325-byte Hello World.</p>
+<p>Number 31 is a function that replaces one word in a string with another, the helper used when you call <code>string.replace</code> from the standard library.</p>
+<p>Hello World does not replace strings. It was in there anyway because the compiler of that time hard-wired its helpers by number. The source said this.</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">const</span> <span class="tok-type">F_STR_REPLACE</span><span class="tok-operator">:</span> <span class="tok-variable">u32</span> <span class="tok-operator">=</span> <span class="tok-number">31</span><span class="tok-operator">;</span></code></pre>
+<p>The compiler emitted calls on the assumption that the replace helper is always at number 31. To keep the numbers fixed, every program has to contain every helper in the same order. Take even one out and all the numbers after it shift.</p>
+<h2 id="sec-5">I emptied the bodies, left out the unused helpers, and finally renumbered</h2>
+<p>At the end of August, Hello World grew every time a feature was added. Adding a pause feature made it 80 bytes larger. Hello World does not pause. It was growing by the size of features it does not use.</p>
+<p>Figure 4 lines up, change by change, the way from there to 325 bytes. The size is recorded in a file in the repository at every change.</p>
+<figure><a href="../images/almide-advent-2026-day04-history.en.png"><img src="../images/almide-advent-2026-day04-history.en.png" alt="The record of the size of the Hello World Wasm. From 4,459 bytes at the end of August it grew each time a feature was added and shrank each time unused helpers were removed, reaching 325 bytes at the beginning of October. The 11 records are drawn as horizontal bars." loading="lazy"></a><figcaption>Figure 4: The record of the size of the Hello World Wasm (2026). Orange is a change that grew it from the previous record, blue one that shrank it.</figcaption></figure>
+<p>Three methods were used to bring it down.</p>
+<ul><li>Empty the bodies: the compiler follows the functions it emitted and replaces the helpers that cannot be reached with functions that have no body. The numbers do not shift, so the hard-wired calls keep working. This went in at the end of August and took 4,670 bytes to 2,225 bytes.</li><li>Leave out unused helpers: the helpers that read environment variables and arguments were removed from programs that do not use them. The helpers that count references are also left out when unused. In September these took off 994 bytes and 1,005 bytes respectively.</li><li>Renumber: at the beginning of October, unreachable functions were removed from the list as well, and the remaining functions were renumbered. Unused tables and sections that became empty are not emitted either. 953 bytes became 325 bytes.</li></ul>
+<p>With the last change, all 895 programs whose size is recorded became smaller, by 189 to 628 bytes each.</p>
+<h2 id="sec-6">The 325 bytes hold only three functions</h2>
+<p>Today's code section is 165 bytes. I turn it into text with WABT's <code>wasm2wat hello.wasm</code> and read the functions one at a time.</p>
+<p>The first is <code>main</code>.</p>
+<pre data-title="wat" tabindex="0"><code>(func (;2;)
+  <span class="c">;; local declarations omitted</span>
+  i32.const 112
+  call 1)</code></pre>
+<p>There are only two instructions: "take the string at address 112" and "pass it to function 1." At address 112 is the <code>Hello, world!</code> held in the data section.</p>
+<p>The second is the function that corresponds to <code>println</code>.</p>
+<pre data-title="wat" tabindex="0"><code>(func (;1;) (param i32)
+  local.get 0
+  i32.const 12
+  i32.add
+  local.get 0
+  i32.load offset=4
+  call 3)</code></pre>
+<p>A string has bookkeeping numbers such as its length in its first 12 bytes, and the characters follow. This function takes out the address where the characters start and the length, and passes them to function 3.</p>
+<p>The third is the function that actually writes. It is 123 bytes and makes up most of the code. It does these three things.</p>
+<ul><li>Pairs the location to write from with the length, and calls <code>fd_write</code> (the function borrowed from the runtime that writes to the screen or a file)</li><li>If the length is over 64 KiB, or not everything was written in one go, points at the rest and calls again</li><li>Finally writes one newline character</li></ul>
+<p>That is all of it. A function that allocates memory, a function that replaces strings: they are not called, so they are not in the file.</p>
+<h2 id="sec-7">The pass that removes the unreachable cannot remove a single byte from today's output</h2>
+<p>So is wasm-opt no longer needed? I checked with the eight programs that appeared in the table on day 1.</p>
+<p>Run <code>remove-unused-module-elements</code>, the pass that removed 97% in August, on today's eight outputs and it removes nothing at all. The compiler has already removed it before emitting. Today's DCE has two stages: it takes in only the source it uses from the standard library, and before assembling the file it removes unreachable functions, imports and data.</p>
+<p>Table 1 shows the result of running the full set of wasm-opt passes.</p>
+<p class="tcap"><strong>Table 1: Size as the compiler emitted it, and size after wasm-opt</strong> (in bytes. almide 0.70.1, wasm-opt 132 with <code>-Oz</code>)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Program</th><th class="r">As emitted</th><th class="r">After wasm-opt</th><th class="r">Reduction</th></tr></thead><tbody><tr><td>hello</td><td class="r">325</td><td class="r">304</td><td class="r">6.5%</td></tr><tr><td>fib</td><td class="r">549</td><td class="r">440</td><td class="r">19.9%</td></tr><tr><td>iter</td><td class="r">582</td><td class="r">397</td><td class="r">31.8%</td></tr><tr><td>btrees</td><td class="r">1,763</td><td class="r">1,537</td><td class="r">12.8%</td></tr><tr><td>snorm</td><td class="r">8,384</td><td class="r">5,739</td><td class="r">31.5%</td></tr><tr><td>wordfreq</td><td class="r">9,469</td><td class="r">7,589</td><td class="r">19.9%</td></tr><tr><td>strchurn</td><td class="r">13,977</td><td class="r">11,671</td><td class="r">16.5%</td></tr><tr><td>jsonround</td><td class="r">45,379</td><td class="r">32,404</td><td class="r">28.6%</td></tr></tbody></table></div>
+<p>It still shrinks them by 6.5% to 32%, so I cannot say wasm-opt is no longer needed. The gap that remains is not the job of throwing away what is unused; it is the job of tightening the bodies of the functions that were kept.</p>
+<p>Take Hello World. The gap to wasm-opt, which was 4,095 bytes in August, is 21 bytes today. Of those, 14 bytes are the variable declarations of <code>main</code>. It has only two instructions, yet every user-written function declares the same 61 working variables; this can be trimmed next. The remaining 7 bytes come from rewrites such as merging the three functions into one.</p>
+<p>Whether to close this gap with wasm-opt is the user's choice. With <code>--wasm-opt</code> you get the "After wasm-opt" size in Table 1, and the output is no longer what the certificates cover. Without it, the bytes that the check covers come out as they are.</p>
+<h2 id="sec-8">What you can take away even if you never use Almide</h2>
+<p>From here I leave Almide. I applied the same way of looking to Hello World built with other languages: Rust, C, Zig, Go, TinyGo and MoonBit, six in all. Table 2 has the results.</p>
+<p class="tcap"><strong>Table 2: Results of running wasm-opt on Hello World built with seven tools</strong> (in bytes; the rightmost column is a count. wasm-opt 132)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Built with</th><th class="r">As emitted</th><th class="r">1. Debug information removed</th><th class="r">2. Unreachable removed too</th><th class="r">3. <code>-Oz</code> applied</th><th class="r">4. Borrowed functions</th></tr></thead><tbody><tr><td>Almide 0.70.1</td><td class="r">325</td><td class="r">321</td><td class="r">321</td><td class="r">304</td><td class="r">1</td></tr><tr><td>MoonBit (wasm-gc target)</td><td class="r">362</td><td class="r">326</td><td class="r">321</td><td class="r">283</td><td class="r">1</td></tr><tr><td>MoonBit (wasm target)</td><td class="r">2,585</td><td class="r">2,558</td><td class="r">2,543</td><td class="r">2,139</td><td class="r">1</td></tr><tr><td>Zig 0.17.1</td><td class="r">45,768</td><td class="r">42,953</td><td class="r">33,295</td><td class="r">30,164</td><td class="r">30</td></tr><tr><td>C (wasi-sdk 34)</td><td class="r">65,833</td><td class="r">4,201</td><td class="r">4,136</td><td class="r">3,139</td><td class="r">6</td></tr><tr><td>Rust 1.100.1</td><td class="r">68,871</td><td class="r">48,506</td><td class="r">48,506</td><td class="r">43,203</td><td class="r">5</td></tr><tr><td>TinyGo 0.45.0</td><td class="r">1,437,800</td><td class="r">186,217</td><td class="r">186,217</td><td class="r">183,439</td><td class="r">11</td></tr><tr><td>Go 1.27.4</td><td class="r">2,476,481</td><td class="r">2,490,497</td><td class="r">2,490,497</td><td class="r">2,296,487</td><td class="r">16</td></tr></tbody></table></div>
+<p>This is not a table for ranking languages. Change the build options and the numbers change, and the work the standard library takes on also differs from language to language.</p>
+<p>If you have a Wasm file at hand, try the same thing. All you need is wasm-opt, and the <a href="https://github.com/WebAssembly/binaryen/releases">Binaryen release page</a> has binaries for each OS. There are five commands, and the first four are the columns of the table. Read <code>app.wasm</code> as your own file.</p>
+<pre data-title="output" tabindex="0"><code><span class="c"># 1. Remove debug information</span>
+<span class="c">$ wasm-opt -all --strip-debug app.wasm -o base.wasm</span>
+<span class="c">$ ls -l app.wasm base.wasm</span></code></pre>
+<p>Look at the C and TinyGo rows of the table. Of the file as emitted, 92% for C and 86% for TinyGo was debug information. Almost all of it belongs to the standard library, and the few lines you wrote yourself account for very little. It is easy to miss, but <code>-Oz</code> does not remove this. Running <code>-Oz</code> alone, without <code>--strip-debug</code>, left 59,382 bytes for C and 1,356,607 bytes for TinyGo. If a file seems large even though you ran wasm-opt, try adding <code>--strip-debug</code> first.</p>
+<p>There are also options that remove it on the build side (<code>-Wl,--strip-all</code> for C, <code>-no-debug</code> for TinyGo). For Rust, <code>cargo build --release</code> removes it for you. Calling <code>rustc -O</code> directly gives 2,187,995 bytes, 97% of which was debug information. Only Go gets slightly larger with this command. Its file has a shape that grows when wasm-opt writes it out again; run it all the way through <code>-Oz</code> and it becomes smaller than the original.</p>
+<pre data-title="output" tabindex="0"><code><span class="c"># 2. Remove the unreachable too</span>
+<span class="c">$ wasm-opt -all --strip-debug --remove-unused-module-elements app.wasm -o dce.wasm</span>
+<span class="c">$ ls -l base.wasm dce.wasm</span></code></pre>
+<p>Compared with the file with only debug information removed, Zig was the only one that shrank by much: 9,658 bytes, or 22.5%. Its borrowed functions also go from 30 to 21. The other tools lost 0 to 65 bytes; it had already been removed by the time the file came out. The August Almide went from 4,483 bytes to 505 bytes here, which shows that its output of that time was the exception.</p>
+<pre data-title="output" tabindex="0"><code><span class="c"># 3. Apply -Oz and have it write out the intermediate output after each pass</span>
+<span class="c">$ BINARYEN_PASS_DEBUG=3 wasm-opt -all --strip-debug -Oz app.wasm -o oz.wasm</span>
+<span class="c">$ ls -l base.wasm oz.wasm byn-*.wasm</span></code></pre>
+<p>The reduction from <code>-Oz</code>, compared with the size after removing debug information, ranged from 1.5% to 30%. TinyGo, the smallest, calls <code>wasm-opt -Oz</code> itself at the end of its build, so running it again changes almost nothing. The large ones are Zig at 30% and C at 25%. How much it shrinks differs from tool to tool, so measuring on your own file is the quick way. Which pass did the shrinking you can tell by looking at the sizes of the files whose names start with <code>byn-</code>, in order.</p>
+<pre data-title="output" tabindex="0"><code><span class="c"># 4. Count the borrowed functions</span>
+<span class="c">$ wasm-opt -all --print app.wasm | grep -c '(import'</span></code></pre>
+<p>The number of borrowed functions ranged from 1 to 30. A Wasm file cannot start if the runtime fails to provide even one of the functions it borrows. Even for a program that only prints one line to the screen, five of the seven tools borrowed the clock and three borrowed random numbers. After <code>-Oz</code>, the clock disappears from Rust and C. It was borrowed, but in Hello World it was a function that is never called.</p>
+<pre data-title="output" tabindex="0"><code><span class="c"># 5. Read the strings inside</span>
+<span class="c">$ strings base.wasm | less</span></code></pre>
+<p>wasm-opt does not remove unused strings for you. If you see a row of error messages you do not recognize, they may belong to helpers you are not using.</p>
+<p>If you build wasm-opt into your build, I recommend not skipping it silently when it is not installed, and pinning its version. With the same options, versions 132 and 133 gave 31,961 bytes and 31,874 bytes for jsonround. If you check or sign the file, do it after wasm-opt.</p>
+<p>Finally, I recommend recording the size at every change. That rebuilding the output machinery had turned 332 bytes into 8,713 bytes only became visible once the records were lined up.</p>
+<h2 id="sec-9">When a feature is added, only the programs that use it grow</h2>
+<p>What I did comes down to one rule: when a feature is added, the only programs that grow are the ones that use that feature.</p>
+<p>Attaching the helpers to everything and fixing the numbers makes for a simpler compiler. Giving that up makes the compiler more complex, but it becomes possible to explain what is in the output. Today's 325 bytes hold three functions, and this post says everything those three do. For the August output with its 39, I only listed names and sizes.</p>
+<p>The Almide compiler is about 700,000 lines, more than a person can read in full. To trust its output, the output has to be of a size that can be read. That is what the work of making it small is for.</p>
+<p>Tomorrow I write about a binary tree with no ownership annotations keeping pace with arena-allocated Rust.</p>
+<details><summary>Measurement conditions (for anyone who wants to check the numbers or measure again)</summary>
+<p>Today's numbers (325 bytes, 304 bytes, the <code>almide verify</code> output) were taken on December 1, 2026 with <code>almide 0.70.1 (release, 64c6611ad)</code>. The machine is an M4 Pro Mac (macOS 26.3), and wasm-opt is Binaryen version 132.</p>
+<p>The 4,459 bytes and its breakdown are a record measured with the development compiler of August 27. That compiler was never released, so I made it possible to check with the nearest release, 0.60.0 (August 30). Building the same three lines with 0.60.0 gives 4,590 bytes, and applying wasm-opt <code>-Oz</code> with <code>almide build --wasm-opt</code> gives 364 bytes, the same as the August record. The 131-byte difference between 4,590 bytes and 4,459 bytes is the one function added in those three days.</p>
+<p>Figure 2 was taken on December 2 with the same Mac and the same wasm-opt. The number of pass runs <code>-Oz</code> made (44 in total) and the size after each were counted by having wasm-opt write out its intermediate output (the environment variable <code>BINARYEN_PASS_DEBUG=3</code>). The 29 kinds is a count of the names of the passes in those 44 runs. I then ran only the five that changed the size, by name, and confirmed that the resulting file is the same byte sequence as the <code>-Oz</code> output. The numbers of functions, borrowed functions and data bytes in the figure were counted by reading the sections of each output as the five were applied in order. The 4,085 bytes removed in run 2 of Figure 2 include 25 bytes that shrink merely because Binaryen reads the file and writes it out again (the type section gets 16 bytes smaller, for example). Compared on the intermediate outputs, the pass itself removed 4,060 bytes. What run 2 removed was 37 functions, 4 borrowed functions and 13 global variables. The <code>dce</code> pass runs as the 6th of the 44. The figure of 172 passes is a count of the names listed under "Optimization passes" in <code>wasm-opt --help</code>. It includes passes for printing and measuring. The names of the tools that build in Binaryen are from the README of version 132.</p>
+<p>The per-section sizes of the 364 bytes and of today's 325 bytes were obtained by reading the bytes of the files. The strings in the data section were confirmed in the output of <code>wasm-opt -all --print</code>. The breakdown of the 21 bytes wasm-opt removes from today's output (14 bytes and 7 bytes) was also taken by having it write out its intermediate output.</p>
+<p>In the body, dates are given only to the month. The values before "now" in Figure 3 are recorded values that I did not measure again this time. The "after wasm-opt" bar for May is drawn 3 bytes lower, to match the record that says it takes off 1 to 5 bytes. April and May are from the README tables of April 15 and May 24; July's 8,713 bytes, 770 bytes and 548 bytes are from the roadmap document of July 23; August is from the record of August 27. The "now" values were measured on December 1. The pause feature was added on August 30, unreachable helpers were replaced with empty functions on August 31, the helpers that read environment variables and arguments were removed on September 3, the reference-counting helpers were removed on September 6, and it became 325 bytes on October 3. The commit that made wasm-opt run by default is from April 15, the commit that made certificate-carrying output the default is from July 14 (the 0.29.0 tag is from July 15), and the commit that added <code>--wasm-opt</code> is from July 23.</p>
+<p>Table 1 was measured on December 2 on the same Mac. "As emitted" is what <code>almide build --release --target wasm</code> produces with the 0.70.1 release binary, and wasm-opt 132 was applied to it with the same options as <code>almide build --wasm-opt</code> (<code>-Oz</code> and four options that accept extensions). The table on day 1 was measured with wasm-opt 133 and <code>--all-features</code>, so its values for btrees, snorm, wordfreq, strchurn and jsonround are slightly smaller than here. For all eight, the output with only <code>remove-unused-module-elements</code> applied was the same byte sequence as the output of having wasm-opt read and write the file with no pass specified. Binaryen tightens a file by 1% to a little under 6% just by reading and writing it. <code>memory-packing</code> removes 0 to 18 bytes.</p>
+<p>Table 2 was measured on December 2. The five other than Almide and MoonBit were built on a Google Cloud VM (n2-standard-4, Ubuntu 24.04.5, x86-64) with the latest release of that day installed; after confirming with wasmtime 51.0.0 that each prints <code>Hello, world!</code>, I applied wasm-opt 132 on the Mac. The build options are as follows.</p>
+<ul><li>Rust: the project <code>cargo new</code> creates, as is, with <code>cargo build --release --target wasm32-wasip1</code> (cargo 1.100.1, rustc 1.100.1)</li><li>C: a program that prints one line with <code>puts</code>, with <code>clang -Os</code> from wasi-sdk 34.0 (clang 23.1.0)</li><li>Zig: <code>zig build-exe -target wasm32-wasi -O ReleaseSmall</code> with 0.17.1. <code>main</code> takes <code>std.process.Init</code> (the same shape as the template <code>zig init</code> creates) and writes with <code>std.Io.File.stdout().writeStreamingAll</code></li><li>Go: a program that prints one line with <code>fmt.Println</code>, with <code>GOOS=wasip1 GOARCH=wasm go build</code> from 1.27.4</li><li>TinyGo: the same program as Go, with <code>tinygo build -target=wasip1</code> from 0.45.0</li><li>MoonBit: the output of <code>moon build --release</code> built on December 1 (moon 0.1.20261126, moonc v1.0.0-rc1). The MoonBit installed on the VM was the same version. The function the wasm-gc output borrows is <code>spectest.print_char</code></li><li>Almide: <code>almide build --release --target wasm</code> with 0.70.1</li></ul>
+<p>The share of debug information was obtained by adding up the sizes of the sections whose names start with <code>.debug</code>. The C file does not contain the name of its own source (hello.c); the names of wasi-libc sources are what it lists. For TinyGo, of the 161 names ending in <code>.go</code>, the only file of its own was main.go. That these sections remain in the output with only <code>-Oz</code> applied was also confirmed by reading the sections. The value for calling <code>rustc -O</code> directly is from <code>rustc -O -C codegen-units=1 --target wasm32-wasip1</code>. The output of <code>cargo build --release</code> has no debug information sections, and the function name section (16,570 bytes) remains. Adding the build-side options on the same VM gave 4,195 bytes for C with <code>-Wl,--strip-all</code> and 191,885 bytes for TinyGo with <code>-no-debug</code>. That TinyGo calls wasm-opt was confirmed in the output of <code>tinygo build -x</code> (<code>wasm-opt --asyncify -Oz -g</code>). Go's 16 include <code>fd_write</code> twice. The Go output becomes 0.6% larger than the original with the command that removes debug information, and 7.3% smaller than the original once <code>-Oz</code> has finished. It gets larger because what wasm-opt adds by writing the file out again is more than what removing the function name section (44,550 bytes) takes off. For the August Almide output, five of the 55 runs changed the size.</p>
+<p>Run exactly as in the <code>-Oz</code> command of the take-away section (<code>-all --strip-debug -Oz</code>), there are 55 pass runs (including the one for <code>--strip-debug</code>), which differs from the 44 in the wasm-opt section (the same options as <code>almide build --wasm-opt</code>). The intermediate outputs carry a 7-byte name section, so they are 7 bytes larger than the final output. The comparison of wasm-opt 132 and 133 is between the same <code>-Oz --all-features</code>. The inputs were built on different days with the same 0.70.1, and both are 45,379 bytes.</p>
+<p>The section sizes in Figure 1 include the few bytes of each section's header (the kind number and the length). "Function, memory, global, etc." also includes the table and element sections. The layout for August 27 was drawn from that day's record and the 0.60.0 output.</p>
+<p>The list of 39 functions is the 40 in the 0.60.0 output minus <code>bytes_push</code> (128 bytes), which was added after August 27. They are in the order they have in the file. The names are those of the 0.60.0 source: the constants that fix the function numbers (<code>F_STR_REPLACE</code> and the others in <code>crates/almide-wasm/src/lib.rs</code>) with <code>F_</code> removed and in lower case. The five that start with <code>shim_</code> are the functions that connect to WASI (<code>crates/almide-wasm-run/src/wasi.rs</code>). The sizes were obtained on December 3 by reading the code section of the 0.60.0 output. The three that Hello World calls were confirmed by following the calls from <code>_start</code>. The 51-byte difference between the 3,646 bytes of the 39 combined and the 3,697 bytes of the code section is the length number attached to each function and the section header.</p>
+<p>The per-function sizes and the text listing were produced with <code>wasm-objdump</code> and <code>wasm2wat</code> from WABT 1.0.39. The sizes of the sections and functions were confirmed to be the same values on December 1 by reading the bytes of the file. The records in Figure 4 were taken from the history of the file in the repository that records the sizes. In the change that reached 325 bytes, the 895 programs shrank by 312,375 bytes in total, and no program grew.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day03/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day04">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
