@@ -132,7 +132,7 @@ Error: host op unsupported in the WASI build</code></pre>
 <p>字符串虽然会留下，但交给 wasm-opt 的话，4,590 字节就能变成 364 字节。Almide 也有过这么做的时期。</p>
 <p>最初的时候，我让 Wasm 的构建在最后一定运行 wasm-opt。当时的 Hello World，编译器直接输出是 2,587 字节，经 wasm-opt 处理后是 889 字节。在没有安装 wasm-opt 的机器上，构建会一声不响地跳过这一步。也就是说，同样的源代码，在不同的机器上得到的文件不一样。</p>
 <p>之后，Hello World 变成了 332 字节。这是因为编译器有了自己的 DCE，自己去掉用不到的函数和数据。当时的 README 写着，再用 wasm-opt 处理也只减少 1〜5 字节。</p>
-<p>停用是在把默认的输出换成带证书的时候（0.29.0）。证书就是昨天展示的东西，是针对编译器输出的字节序列写下的记录，记的是“这个程序正确地归还了内存”这样的性质。一个独立于编译器的小程序（检查器）通过 <code>almide verify</code> 来确认它。编译器用 Rust 写成，大约 70 万行，我没能全部读完，所以做成了去确认输出的机制。</p>
+<p>停用是在把默认的输出换成带证书的时候（0.29.0）。证书就是昨天展示的东西，是针对编译器输出的字节序列写下的记录，记的是“这个程序正确地归还了内存”这样的性质。一个独立于编译器的小程序（检查器）通过 <code>almide verify</code> 来确认它。编译器用 Rust 写成，大约 70 万行。我当然在读，但没法全部看完。所以做成了去确认输出的机制。</p>
 <p>wasm-opt 是从外部改写这个字节序列的。改写之后的 Wasm，和证书所针对的已经不是同一个东西。于是决定，带证书的输出不用 wasm-opt 处理。</p>
 <h3>经 wasm-opt 处理后的 304 字节，会被检查拦下</h3>
 <p>用现在的 Hello World 试一下。<code>--wasm-opt</code> 是用 <code>-Oz</code> 运行 PATH 里的 wasm-opt 的选项，不加它，wasm-opt 就不会运行。</p>
@@ -194,7 +194,7 @@ Built hello_opt.wasm (325 bytes → 304 bytes, -6.5%, structural leg) — wasm-o
 <h2 id="sec-7">去掉到达不了的东西的 pass，从现在的输出里 1 个字节也去不掉</h2>
 <p>那么，wasm-opt 已经不需要了吗？我用第 1 天的表里出现过的 8 个题材确认了一下。</p>
 <p>把在修改之前的输出上减掉 97% 的 <code>remove-unused-module-elements</code> 用在现在的 8 个输出上，能去掉的东西 1 个也没有。因为编译器在输出之前就已经去掉了。现在的 DCE 分 2 步：从标准库里只取用到的源代码；在组装成文件之前，去掉到达不了的函数、导入和数据。</p>
-<p>把 wasm-opt 的 pass 全部执行的结果见表 1。</p>
+<p>用 <code>-Oz</code> 把 pass 执行一遍的结果见表 1。</p>
 <p class="tcap"><strong>表 1：编译器直接输出的大小，和经 wasm-opt 处理后的大小</strong>（单位是字节。almide 0.70.1，wasm-opt 132 的 <code>-Oz</code>）</p>
 <div class="tbl" tabindex="0"><table><thead><tr><th>题材</th><th class="r">直接输出</th><th class="r">经 wasm-opt 处理后</th><th class="r">减少的比例</th></tr></thead><tbody><tr><td>hello</td><td class="r">325</td><td class="r">304</td><td class="r">6.5%</td></tr><tr><td>fib</td><td class="r">549</td><td class="r">440</td><td class="r">19.9%</td></tr><tr><td>iter</td><td class="r">582</td><td class="r">397</td><td class="r">31.8%</td></tr><tr><td>btrees</td><td class="r">1,763</td><td class="r">1,537</td><td class="r">12.8%</td></tr><tr><td>snorm</td><td class="r">8,384</td><td class="r">5,739</td><td class="r">31.5%</td></tr><tr><td>wordfreq</td><td class="r">9,469</td><td class="r">7,589</td><td class="r">19.9%</td></tr><tr><td>strchurn</td><td class="r">13,977</td><td class="r">11,671</td><td class="r">16.5%</td></tr><tr><td>jsonround</td><td class="r">45,379</td><td class="r">32,404</td><td class="r">28.6%</td></tr></tbody></table></div>
 <p>还能缩小 6.5% 到 32%，所以不能说 wasm-opt 已经不需要了。剩下的差距不是丢掉用不到的东西的工作，而是把留下的函数的内容压紧的工作。</p>
@@ -230,7 +230,7 @@ Built hello_opt.wasm (325 bytes → 304 bytes, -6.5%, structural leg) — wasm-o
 <h2 id="sec-9">加了功能之后变大的，只有用到这个功能的程序</h2>
 <p>做的事可以归纳成一条规则：加了功能之后变大的，只能是用到这个功能的程序。</p>
 <p>给所有程序一律带上部件、把编号固定下来，编译器会更简单。不这么做，编译器会变复杂，但输出里装了什么，就能说明了。现在的 325 字节里的函数有 3 个，这 3 个在做什么，这篇文章里全都写了。有 39 个函数的修改之前的输出，只是把名字和大小列了出来。</p>
-<p>Almide 的编译器大约有 70 万行，不是人能全部读完的量。要信任它的输出，输出本身就得是读得完的大小。把输出变小的工作，就是为此而做的。</p>
+<p>Almide 的编译器大约有 70 万行。我在读，但没法全部看完。要信任它的输出，输出本身就得是读得完的大小。把输出变小的工作，就是为此而做的。</p>
 <p>明天写的是：一行所有权都不写的二叉树，跑得和用 arena 分配器写的 Rust 一样快。</p>
 <details><summary>测量的条件（给想核对数字、想自己重测的人）</summary>
 <p>现在的数字（325 字节、304 字节、<code>almide verify</code> 的输出），是 2026 年 12 月 1 日用 <code>almide 0.70.1 (release, 64c6611ad)</code> 取的。机器是 M4 Pro 的 Mac（macOS 26.3），wasm-opt 是 Binaryen 的 132 版。</p>
