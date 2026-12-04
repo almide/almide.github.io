@@ -53,7 +53,7 @@
 <p>Almide is a statically typed language built on the premise that AI writes the code. It produces WebAssembly (Wasm from here on) and native executables from the same source.</p>
 <p>Build Hello World to Wasm with Almide and you get a 325-byte file. It is small enough that every byte fits in this post.</p>
 <p>The same Hello World built with MoonBit came to 2,585 bytes, and with Rust, after removing debug information, 48,506 bytes. MoonBit also has another output mode that relies on the runtime's garbage collector (wasm-gc), and that one is 362 bytes. The 325 bytes is not a number trimmed afterwards with an optimizer. It is the size the compiler emitted.</p>
-<p>I care about small output because I have not been able to read the whole compiler. The Almide compiler is about 700,000 lines of Rust, and AI wrote most of it. The 325 bytes that come out, I can read in full.</p>
+<p>There is a reason I care about small output. The Almide compiler is about 700,000 lines of Rust, and AI wrote most of it. I read it, of course, but I cannot look at all of it. The 325 bytes that come out, though, I can read in full.</p>
 <p>Today I build the 325 bytes and run them, look at everything inside, and have a program separate from the compiler check them. After that I compare size and build time with other languages, and finally try whether the same can be done with a 208-line program. So that there is something to take away even if you don't use Almide, I gathered it at the end.</p>
 <aside class="note"><p><strong>What is WebAssembly (Wasm)?</strong> A program format that runs the same way in many places, such as browsers and servers. Compilers for many languages, including C, Rust and Go, can emit Wasm. The smaller the file, the faster it is to ship and to start, so how small a compiler can make its output is something people compare. The specification is at <a href="https://webassembly.org/">webassembly.org</a>.</p></aside>
 <h2 id="sec-1">Three lines become 325 bytes and run on Node.js as they are</h2>
@@ -106,7 +106,7 @@ wasi_snapshot_preview1</code></pre>
 <p>The only thing borrowed from outside is <code>fd_write</code>. It is the function WASI defines for writing to a file or the screen, and the runtime provides it. The steps for writing out the string are in the file's own 165 bytes of code. To start the program, the runtime calls the export <code>_start</code>.</p>
 <p>What the 165 bytes of code do, I will read tomorrow, one function at a time.</p>
 <h2 id="sec-3">What is not in the file does not have to be checked</h2>
-<p>325 bytes was a size a person can look at in full. I have a machine check the same thing too. To trust the output of a compiler you cannot read, the only way is to check the output.</p>
+<p>325 bytes was a size a person can look at in full. I have a machine check the same thing too. To trust the output of a compiler you cannot look at in full, the only way is to check the output.</p>
 <p>For that, the compiler emits certificates on every build. A certificate is a record in which the compiler writes down what it did, property by property, such as "this function returned the memory it allocated here." A small program separate from the compiler (the checker) reads it and checks whether the property holds if things are as recorded. <code>almide verify</code> is the command that runs this check.</p>
 <pre data-title="output" tabindex="0"><code><span class="c">$ almide verify hello.almd</span>
 ARTIFACT  sha256 21f4fafa...  hello.wasm: <span class="g">MATCH</span>
