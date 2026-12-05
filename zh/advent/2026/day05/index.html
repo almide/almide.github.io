@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一行所有权都不写的二叉树，跑得和用 arena 分配器写的 Rust 一样快 — Almide</title>
+<meta name="description" content="Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:title" content="一行所有权都不写的二叉树，跑得和用 arena 分配器写的 Rust 一样快">
+<meta property="og:description" content="Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day05/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day05/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day05">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day05/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day05/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day05/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档</a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day05/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day05" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day05/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 5 天 · 2026 年 12 月 5 日</span></p>
+    <h1>一行所有权都不写的二叉树，跑得和用 arena 分配器写的 Rust 一样快</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 5 天。</p>
+<p>Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。</p>
+<p>用 Rust 写二叉树，最先写下的是 <code>Box</code>。子节点放在哪里、归谁所有、什么时候丢弃，都由写的人来决定。</p>
+<p>Almide 没有 <code>Box</code>。引用的 <code>&amp;</code>、生命周期、<code>free</code>，也都没有。只要写出树的形状就行。Almide 是按这样的想法做的：让 AI 写的东西越少，AI 会写错的地方也就越少。这样一来，让人在意的就是速度了。这样不会变慢吗？</p>
+<p>测了一下，这棵树跑完的时间大约是用 <code>Box</code> 写的 Rust 的 3 分之 1。和用 arena 分配器手工优化过的 Rust 相比，时间几乎一样。之所以快，是因为编译器注意到这棵树只在 1 个表达式里被用到，于是把节点放在一起，再一起丢弃。</p>
+<p>Almide 的原生构建，是由编译器写出 Rust 代码，再交给 Rust 的编译器（rustc）。也就是说，今天的比较同时也是人写的 Rust 和 Almide 编译器写的 Rust 之间的比较。</p>
+<p>下面把代码并排放出来测量，看它为什么快、什么情况下不起作用，最后再和认真优化过的 Rust 比较。为了让不用 Almide 的人也有东西可以带走，我在最后做了整理。</p>
+<aside class="note"><p><strong>什么是 Box</strong> Rust 里用来把值放到堆（程序运行期间分配的内存区域）上的类型。用 <code>Box::new(值)</code> 分配，所有者不在了就会自动释放。像树这样包含自身的类型，照原样写的话大小定不下来，所以在 Rust 里要把子节点放进 <code>Box</code> 之类的类型里来写。说明见<a href="https://doc.rust-lang.org/std/boxed/struct.Box.html">标准库的文档</a>。</p></aside>
+<aside class="note"><p><strong>什么是 arena 分配器</strong> 不是一个一个地分配内存，而是先准备好一块集中存放的地方，再按顺序往里面填的用法。不能一个一个地释放，但用完之后可以连这块地方一次丢弃，所以分配和释放都会变快。在 Rust 里可以通过 <a href="https://docs.rs/bumpalo">bumpalo</a> 等库来使用。</p></aside>
+<h2 id="sec-1">Rust 有 Box，Almide 没有任何关于内存的指示</h2>
+<p>这是一个建二叉树、再数节点个数的程序。用 Almide 这样写。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">type</span> <span class="tok-type">Tree</span> <span class="tok-operator">=</span> <span class="tok-type">Leaf</span> <span class="tok-operator">|</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Tree</span><span class="tok-operator">,</span> <span class="tok-type">Tree</span><span class="tok-operator">)</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Tree</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">depth</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-type">Leaf</span> <span class="tok-keyword">else</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">))</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">:</span> <span class="tok-type">Tree</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-variable">t</span> <span class="tok-operator">{</span>
+  <span class="tok-type">Leaf</span> <span class="tok-operator">=&gt;</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+  <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">,</span> <span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+<span class="tok-operator">}</span></code></pre>
+<p>同样的东西用 Rust 按最朴素的写法来写，是这样的。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">enum</span> <span class="tok-type">Tree</span> <span class="tok-operator">{</span> <span class="tok-type">Leaf</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Box</span><span class="tok-operator">&lt;</span><span class="tok-type">Tree</span><span class="tok-operator">&gt;,</span> <span class="tok-type">Box</span><span class="tok-operator">&lt;</span><span class="tok-type">Tree</span><span class="tok-operator">&gt;)</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">d</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Tree</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">if</span> <span class="tok-variable">d</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-operator">{</span> <span class="tok-type">Tree</span><span class="tok-operator">::</span><span class="tok-type">Leaf</span> <span class="tok-operator">}</span>
+    <span class="tok-keyword">else</span> <span class="tok-operator">{</span> <span class="tok-type">Tree</span><span class="tok-operator">::</span><span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Box</span><span class="tok-operator">::</span><span class="tok-function">new</span><span class="tok-operator">(</span><span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">d</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">)),</span> <span class="tok-type">Box</span><span class="tok-operator">::</span><span class="tok-function">new</span><span class="tok-operator">(</span><span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">d</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">)))</span> <span class="tok-operator">}</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">:</span> <span class="tok-operator">&amp;</span><span class="tok-type">Tree</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-variable">i64</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">match</span> <span class="tok-variable">t</span> <span class="tok-operator">{</span>
+        <span class="tok-type">Tree</span><span class="tok-operator">::</span><span class="tok-type">Leaf</span> <span class="tok-operator">=&gt;</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+        <span class="tok-type">Tree</span><span class="tok-operator">::</span><span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">,</span> <span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+    <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p>形状几乎一样。不同的是 Rust 里有 <code>Box&lt;…&gt;</code>、<code>Box::new(…)</code>、<code>&amp;Tree</code>。“把节点一个一个放到堆上”这个指示，是由写的人给出的。</p>
+<p>Almide 这边，关于内存的指示一个都没有。</p>
+<h2 id="sec-2">数完同一棵树的时间，大约是 Box 的 Rust 的 3 分之 1</h2>
+<p>在同一台机器上测了“建一棵深度 19 的树并数一遍，重复 12 次”的处理。<code>main</code> 把 <code>check(make(19))</code> 累加 12 次，输出合计。结果是表 1，每一行里最快的值用粗体表示。</p>
+<p class="tcap"><strong>表 1：建一棵深度 19 的树并数一遍，重复 12 次的时间</strong>（单位是毫秒，22 次的中位数。3 种都在同一台机器上）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>运行方式</th><th>Almide 0.70.1</th><th>Rust 1.100.1</th><th>MoonBit v1.0.0-rc1</th></tr></thead><tbody><tr><td>原生</td><td><strong>94.7</strong></td><td>318.3</td><td>129.6</td></tr><tr><td>Wasm</td><td><strong>99.0</strong></td><td>455.9</td><td>497.4</td></tr></tbody></table></div>
+<p>Rust 是用 <code>Box</code> 写的代码。Wasm 这 3 种都用同一个 Wasmtime 51.0.0（Wasm 的运行时之一），预先编译之后再运行。3 种语言的输出一致。</p>
+<p>原生是 Rust 的 0.30 倍，Wasm 是 0.22 倍的时间。</p>
+<p>MoonBit 的 Wasm 是 <code>--target wasm</code> 的输出，它是一个 WASI 程序。MoonBit 还有面向 wasm-gc 的输出，依靠运行时的垃圾回收器，那一种跑得更快。wasm-gc 的输出不使用 WASI，所以没有放进和表 1 相同的 Wasmtime 运行里。改在 M4 Pro 的 Mac 上用 Node.js 26 来跑，MoonBit 的 wasm-gc 是 85.8 毫秒，Almide 是 62.1 毫秒（包含 Node.js 启动所需的约 24 毫秒）。</p>
+<p>不过，表 1 的优化选项并没有对齐。Almide 的 <code>--release</code> 会把链接时优化（<code>-C lto=fat</code>，把整个程序放在一起优化的选项）传给 rustc。Rust 这边没有传。于是在同一台机器上，给 Rust 也加上同样的选项重新测了一遍（表 2）。</p>
+<p class="tcap"><strong>表 2：对齐链接时优化之后重新测得的时间</strong>（单位是毫秒，15 次的中位数取 2 次。和表 1 是同一台机器）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>构建</th><th>第 1 次</th><th>第 2 次</th></tr></thead><tbody><tr><td>Rust <code>Box</code>，<code>rustc -O -C codegen-units=1</code></td><td>339</td><td>318</td></tr><tr><td>Rust <code>Box</code>，<code>rustc -C opt-level=3 -C lto=fat -C codegen-units=1</code></td><td>316</td><td>295</td></tr><tr><td>Almide，<code>almide build --release</code></td><td><strong>95</strong></td><td><strong>95</strong></td></tr></tbody></table></div>
+<p>加上链接时优化，<code>Box</code> 的 Rust 快了不到 1 成。即便如此，名次也没有变。反过来，把 Almide 的 <code>--release</code> 去掉也是 105〜107 毫秒，只慢了 1 成左右。仍然是 <code>Box</code> 的 Rust 的 3 分之 1，所以这个题材上的差距不能用优化选项来解释。</p>
+<p>选项上还有 1 处不同。在 x86_64 的机器上，<code>--release</code> 还会把一个以带 AVX2 的那一代 CPU 为前提的选项（<code>-C target-cpu=x86-64-v3</code>）传给 rustc。在同一类型的另一台 VM 上，给 <code>Box</code> 的 Rust 也加上了这个选项。不加是 344〜351 毫秒，加上是 333〜337 毫秒，Almide 是 98〜110 毫秒。缩短了百分之几，但名次还是没有变。</p>
+<h2 id="sec-3">即使编译成 Wasm，也比原生的 Box 快</h2>
+<p>再用一个对 Almide 不利的组合来比较。Almide 编译成 Wasm 用 Wasmtime 运行，Rust 保持原生。这一次不预先编译 Wasm，而是把 Wasm 交给 <code>wasmtime run</code>，让它当场转成机器码。结果是表 3。</p>
+<p class="tcap"><strong>表 3：Wasm 的 Almide 和原生的 Rust</strong>（单位是毫秒，22 次的中位数。和表 1 是同一台机器）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>运行方式</th><th>时间</th></tr></thead><tbody><tr><td>Rust 1.100.1，<code>Box</code>，原生（和表 1 相同的值）</td><td>318.3</td></tr><tr><td>Almide 0.70.1，Wasm，用 Wasmtime 51.0.0 运行</td><td><strong>92.6</strong></td></tr><tr><td>参考：Wasmtime 启动 Hello World 的 Wasm 到结束</td><td>4.1</td></tr></tbody></table></div>
+<p>Almide 的值里包含了把 Wasm 转成机器码的时间。即便如此，它比预先编译的表 1 的 99.0 毫秒还快了 6 毫秒左右。2 次测量都是同一个方向。原因还没能确认。</p>
+<h2 id="sec-4">把树放在一起，数完之后连地方一起丢弃</h2>
+<p>为什么快？机制明天再详细写，这里只写结论。</p>
+<p>请看 <code>check(make(19))</code> 这个表达式。<code>make</code> 建树，<code>check</code> 数它，数完之后树就不再需要了。树的寿命就落在这 1 个表达式之内。</p>
+<p>Almide 的编译器会注意到这一点，因为它能判断出 <code>make</code> 和 <code>check</code> 都是不对外留下影响的函数。于是它不再一个一个地分配节点、一个一个地归还。它准备一块把树放在一起的地方，数完之后连这块地方一起丢弃。这 2 种做法的区别画在了图 1 里。</p>
+<figure><a href="../images/almide-advent-2026-day05-region.zh-CN.png"><img src="../images/almide-advent-2026-day05-region.zh-CN.png" alt="左边是用 Box 写的 Rust 的树。在堆上一个一个地分配节点，再一个一个地释放。右边是 Almide 的树。把树的存放区一次准备好，数完之后连存放区一起丢弃。时间是 Rust 318.3 毫秒，Almide 94.7 毫秒" loading="lazy"></a><figcaption>图 1：一个一个分配节点的 Box 的树，和放在一起、连地方一起丢弃的 Almide 的树。下方的数字是表 1 里原生的时间</figcaption></figure>
+<p><code>Box</code> 的 Rust 每棵树有约 105 万个节点，一个一个地分配，再一个一个地归还。大部分时间都花在这里。</p>
+<h2 id="sec-5">只是把树放进变量，就慢了约 5 倍</h2>
+<p>不过，这个优化并不是什么时候都起作用。只有当建树的函数调用直接写在数树的函数的参数位置上时，它才起作用。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-variable">total</span> <span class="tok-operator">+</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-number">19</span><span class="tok-operator">))</span></code></pre>
+<p>把树先放进变量，就不再起作用了。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">t</span> <span class="tok-operator">=</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-number">19</span><span class="tok-operator">)</span>
+<span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-variable">total</span> <span class="tok-operator">+</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">)</span></code></pre>
+<p>人读起来意思是一样的。但编译器看的是表达式的形状。放进变量的树，会走一个一个分配节点、一个一个归还的普通路径来构建。编译器选了哪一种，在构建的时候可以看到。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ ALMIDE_REGION_DEBUG=1 almide build btrees.almd --target wasm -o btrees.wasm</span>
+[region] pure fns: check make
+[region] window at call #1
+
+<span class="c">$ ALMIDE_REGION_DEBUG=1 almide build btrees_let.almd --target wasm -o btrees_let.wasm</span>
+[region] pure fns: check make</code></pre>
+<p>（重复的相同行省略了。）</p>
+<p><code>window at call #1</code> 就是“在这次调用处一起丢弃”的标记。放进变量的那一个没有这一行。这个优化本身也可以用开关关掉。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ ALMIDE_REGION_OFF=1 almide build btrees.almd --release \</span>
+    --allow-switch ALMIDE_REGION_OFF</code></pre>
+<p>把这 3 种用原生测了一下（表 4）。</p>
+<p class="tcap"><strong>表 4：换一种写法时、用开关关掉时的时间</strong>（单位是毫秒。条件和表 2 相同）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>写法</th><th>第 1 次</th><th>第 2 次</th></tr></thead><tbody><tr><td><code>check(make(19))</code></td><td><strong>95</strong></td><td><strong>95</strong></td></tr><tr><td>先放进变量再 <code>check(t)</code></td><td>492</td><td>474</td></tr><tr><td>保持 <code>check(make(19))</code>，用开关关掉</td><td>486</td><td>465</td></tr></tbody></table></div>
+<p>只是放进变量就慢了约 5 倍，和用开关关掉时的时间一样。甚至比 <code>Box</code> 的 Rust（318〜339 毫秒）还慢。不会报错，答案也不变。只是变慢而已。写法稍微一变就不起作用，这是这个优化目前的弱点。</p>
+<h2 id="sec-6">和用 arena 分配器写的 Rust 相比，时间几乎一样</h2>
+<p>到这里为止的比较，还有反驳的余地：Rust 写得太朴素了。</p>
+<p>在 Rust 里如果需要速度，这样的树不会用 <code>Box</code>，而是用 arena 分配器。自己准备一块把节点放在一起的地方，再把整棵树一起丢弃。也就是把 Almide 的编译器在做的事，由人手工写出来。</p>
+<p>于是用 2 种写法各写了一遍来测。1 种是使用 bumpalo 这个库的写法。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">use</span> <span class="tok-variable">bumpalo</span><span class="tok-operator">::</span><span class="tok-type">Bump</span><span class="tok-operator">;</span>
+
+<span class="tok-keyword">enum</span> <span class="tok-type">Tree</span><span class="tok-operator">&lt;</span><span class="tok-module">'a</span><span class="tok-operator">&gt;</span> <span class="tok-operator">{</span> <span class="tok-type">Leaf</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(&amp;</span><span class="tok-module">'a</span> <span class="tok-type">Tree</span><span class="tok-operator">&lt;</span><span class="tok-module">'a</span><span class="tok-operator">&gt;,</span> <span class="tok-operator">&amp;</span><span class="tok-module">'a</span> <span class="tok-type">Tree</span><span class="tok-operator">&lt;</span><span class="tok-module">'a</span><span class="tok-operator">&gt;)</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-variable">make</span><span class="tok-operator">&lt;</span><span class="tok-module">'a</span><span class="tok-operator">&gt;(</span><span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-operator">&amp;</span><span class="tok-module">'a</span> <span class="tok-type">Bump</span><span class="tok-operator">,</span> <span class="tok-variable">d</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-operator">&amp;</span><span class="tok-module">'a</span> <span class="tok-type">Tree</span><span class="tok-operator">&lt;</span><span class="tok-module">'a</span><span class="tok-operator">&gt;</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">if</span> <span class="tok-variable">d</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-operator">{</span> <span class="tok-variable">b</span><span class="tok-operator">.</span><span class="tok-function">alloc</span><span class="tok-operator">(</span><span class="tok-type">Tree</span><span class="tok-operator">::</span><span class="tok-type">Leaf</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+    <span class="tok-keyword">else</span> <span class="tok-operator">{</span> <span class="tok-keyword">let</span> <span class="tok-variable">l</span> <span class="tok-operator">=</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">,</span> <span class="tok-variable">d</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">);</span> <span class="tok-keyword">let</span> <span class="tok-variable">r</span> <span class="tok-operator">=</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">,</span> <span class="tok-variable">d</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">);</span> <span class="tok-variable">b</span><span class="tok-operator">.</span><span class="tok-function">alloc</span><span class="tok-operator">(</span><span class="tok-type">Tree</span><span class="tok-operator">::</span><span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">,</span> <span class="tok-variable">r</span><span class="tok-operator">))</span> <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<aside class="note"><p><strong>什么是生命周期的 <code>'a</code></strong> Rust 的编译器会确认引用（<code>&amp;</code>）不会比它所指的值用得更久。可以使用引用的范围叫做生命周期，<code>'a</code> 是给它起的名字。在函数里编译器常常会补上，但在类型里放引用的时候，要由写的人写明。上面的代码给指向 arena 分配器的引用 <code>&amp;'a Bump</code> 和指向树的引用 <code>&amp;'a Tree&lt;'a&gt;</code> 加上了同一个 <code>'a</code>。树不会比 arena 分配器用得更久，这一点就这样写进了类型里。说明见 <a href="https://kaisery.github.io/trpl-zh-cn/ch10-03-lifetime-syntax.html">Rust 程序设计语言 简体中文版</a>。</p></aside>
+<p>另 1 种是不用库，把节点排进 <code>Vec</code>、用索引来指的写法。</p>
+<p>在同一台机器上，用原生并排比较（表 5）。Rust 这边也列出了加上链接时优化的情况。</p>
+<p class="tcap"><strong>表 5：和手工优化的 Rust 的比较</strong>（单位是毫秒，15 次的中位数取 2 次。条件和表 2 相同）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>写法</th><th>构建</th><th>第 1 次</th><th>第 2 次</th></tr></thead><tbody><tr><td>Rust，<code>Box</code>（朴素的写法）</td><td><code>rustc -O -C codegen-units=1</code></td><td>339</td><td>318</td></tr><tr><td>Almide 0.70.1，什么都不写</td><td><code>almide build --release</code></td><td><strong>95</strong></td><td><strong>95</strong></td></tr><tr><td>Rust，排进 <code>Vec</code>、用索引来指</td><td><code>rustc -O -C codegen-units=1</code></td><td>103</td><td>101</td></tr><tr><td>Rust，排进 <code>Vec</code>、用索引来指</td><td>在 <code>rustc -O -C codegen-units=1</code> 上加 <code>-C opt-level=3 -C lto=fat</code></td><td>103</td><td>100</td></tr><tr><td>Rust，bumpalo 3.20.4 的 arena 分配器</td><td><code>cargo build --release</code></td><td>106</td><td>101</td></tr><tr><td>Rust，bumpalo 3.20.4 的 arena 分配器</td><td>在 <code>cargo build --release</code> 上加 <code>lto = "fat"</code></td><td>103</td><td>101</td></tr></tbody></table></div>
+<p>输出全部一致。bumpalo 的 <code>cargo build --release</code> 是 <code>opt-level = 3</code>、<code>codegen-units = 1</code>。</p>
+<p>用 arena 分配器写的 Rust，大约用 <code>Box</code> 的 Rust 的 3 分之 1 的时间就跑完了。什么都不写的 Almide 也几乎是同样的时间。在这台机器上 Almide 快了几毫秒。不过在另一台 VM 上，2 次里有 1 次是排进 <code>Vec</code> 的 Rust 更快。在 M4 Pro 的 Mac 上测上一个版本（0.69.0）的时候，也是 arena 分配器的 Rust（35 毫秒）比 Almide（40 毫秒）快。这是每测一次名次就会互换的那种程度的差距。公平的结论是：它和手工优化的 Rust 并列。</p>
+<h2 id="sec-7">不用 Almide 的人，也许能带走的东西</h2>
+<p>今天的数字，是把“只是建二叉树再数一遍”这 1 个题材，在 2 台机器上测出来的。长时间持有树的程序，或者其他形状的数据，不一定会出现同样的差距。即便如此，写 Rust 的人有一件可以试的事：把 <code>Box</code> 的树改成排进 <code>Vec</code> 的写法。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-operator">#[</span><span class="tok-function">derive</span><span class="tok-operator">(</span><span class="tok-type">Clone</span><span class="tok-operator">,</span> <span class="tok-type">Copy</span><span class="tok-operator">)]</span>
+<span class="tok-keyword">enum</span> <span class="tok-type">Tree</span> <span class="tok-operator">{</span> <span class="tok-type">Leaf</span><span class="tok-operator">,</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-variable">u32</span><span class="tok-operator">,</span> <span class="tok-variable">u32</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-operator">&amp;</span><span class="tok-keyword">mut</span> <span class="tok-type">Vec</span><span class="tok-operator">&lt;</span><span class="tok-type">Tree</span><span class="tok-operator">&gt;,</span> <span class="tok-variable">d</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-variable">u32</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">t</span> <span class="tok-operator">=</span> <span class="tok-keyword">if</span> <span class="tok-variable">d</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-operator">{</span> <span class="tok-type">Tree</span><span class="tok-operator">::</span><span class="tok-type">Leaf</span> <span class="tok-operator">}</span>
+            <span class="tok-keyword">else</span> <span class="tok-operator">{</span> <span class="tok-keyword">let</span> <span class="tok-variable">l</span> <span class="tok-operator">=</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">d</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">);</span> <span class="tok-keyword">let</span> <span class="tok-variable">r</span> <span class="tok-operator">=</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">d</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">);</span> <span class="tok-type">Tree</span><span class="tok-operator">::</span><span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">,</span> <span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">};</span>
+    <span class="tok-variable">a</span><span class="tok-operator">.</span><span class="tok-function">push</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">);</span>
+    <span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">()</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">)</span> <span class="tok-keyword">as</span> <span class="tok-variable">u32</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-operator">&amp;[</span><span class="tok-type">Tree</span><span class="tok-operator">],</span> <span class="tok-variable">t</span><span class="tok-operator">:</span> <span class="tok-variable">u32</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-variable">i64</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">match</span> <span class="tok-variable">a</span><span class="tok-operator">[</span><span class="tok-variable">t</span> <span class="tok-keyword">as</span> <span class="tok-variable">usize</span><span class="tok-operator">]</span> <span class="tok-operator">{</span>
+        <span class="tok-type">Tree</span><span class="tok-operator">::</span><span class="tok-type">Leaf</span> <span class="tok-operator">=&gt;</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+        <span class="tok-type">Tree</span><span class="tok-operator">::</span><span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">,</span> <span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">l</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+    <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p>表 5 里“排进 <code>Vec</code>、用索引来指”的那几行就是这段代码。不用 <code>Box</code> 来持有子节点，而是把节点排进 1 个 <code>Vec</code>，子节点用索引来指。<code>main</code> 每建 1 棵树，就对同一个 <code>Vec</code> 调用 <code>clear()</code> 来重复使用。在同一台机器上，<code>Box</code> 的树是 318〜339 毫秒，这个写法是 101〜103 毫秒。不需要库，也不用写生命周期的 <code>'a</code>。如果树是一起建、一起丢弃的，就值得一试。</p>
+<p>优化选项没能填平这个差距。即使加上链接时优化，<code>Box</code> 的树也只快了不到 1 成。当起作用的是分配的次数时，与其加选项，不如改变分配的方式。</p>
+<p>读比较语言的表格时，请看一下优化选项是否对齐。这一次只有 Almide 的 <code>--release</code> 用了链接时优化和 CPU 的选项，所以给 Rust 也加上做了确认。</p>
+<h2 id="sec-8">arena 分配器的 Rust 要写 9 处 <code>'a</code>，Almide 什么都不写</h2>
+<p>在这个题材上，什么都不写的 Almide 和手工写了 arena 分配器的 Rust 并列了。请比较一下为了到达这个位置各自写了什么。用 bumpalo 写的代码里，生命周期的 <code>'a</code> 有 9 处。哪个节点属于哪个 arena 分配器，全部用类型做了说明。错 1 处就编译不过。Almide 的代码里什么都没有。</p>
+<p>如果是人来写，写 9 个 <code>'a</code> 换来快的代码，是一笔划算的交易。Rust 就是为此而生的语言。</p>
+<p>如果写的是 AI，读的不是人，情况就变了。让它写的东西越多，写错的地方就越多。如果什么都不让它写，也能接近优化过的 Rust，那就选这一边。Almide 是这样决定的。</p>
+<p>明天写这个优化的内部。另外还要写一件事：这个优化曾经在所有检查都是绿色的情况下，慢了 4 倍。</p>
+<details><summary>测量的条件（给想核对数字、想自己重测的人）</summary>
+<p>表 1 到表 5 是 2026 年 11 月 30 日在 GCE 的 n2-standard-8（Ubuntu 24.04）上测的。</p>
+<p>Almide 是 0.70.1 的发布二进制，用 <code>almide build --release</code> 构建。Almide 在背后调用的 rustc 也是 1.100.1。Rust 是 rustc 1.100.1，<code>Box</code> 的代码用 <code>rustc -O -C codegen-units=1</code> 构建。MoonBit 是 moonc v1.0.0-rc1，用 <code>moon build --release</code>。Wasm 这 3 种都用同一个 Wasmtime 51.0.0 运行。表 1 是预先编译之后再运行的时间，表 3 是把 Wasm 交给 <code>wasmtime run</code>、让它当场转成机器码的时间。</p>
+<p>MoonBit 的 Wasm 是 <code>moon build --target wasm --release</code> 的输出。面向 wasm-gc（<code>--target wasm-gc</code>）的输出从外部借用的函数只有 <code>spectest.print_char</code> 这 1 个，不是 WASI。Node.js 上的比较是 2026 年 12 月 1 日在 M4 Pro 的 Mac（macOS 26.3）上用 Node.js 26.13.1 测的。测的是从读入 Wasm 到运行结束的时间，一边调换顺序一边测 15 次取中位数。测了 2 次，Almide 是 62.1 和 61.5 毫秒，MoonBit 的 wasm-gc 是 85.8 和 83.8 毫秒，MoonBit 的 <code>--target wasm</code> 是 176.9 和 177.5 毫秒。用同样的测法，Hello World 这 3 种都是 23 到 24 毫秒。</p>
+<p>表 1 和表 3 是一边调换顺序一边运行 22 次的中位数。把 Wasm 当场转成机器码的运行和预先编译的运行，中位数分别是：Almide 92.6 和 99.0 毫秒，Rust 466.7 和 455.9 毫秒，MoonBit 501.3 和 497.4 毫秒。表 2、表 4、表 5 是 15 次的中位数取 2 次。所有语言和写法的输出都一致。</p>
+<p>对齐 CPU 选项的测量，是 2026 年 12 月 1 日在另一台 n2-standard-8 的 VM 上测的。把 <code>almide build --print-release-rustflags</code> 输出的选项（<code>-C target-cpu=x86-64-v3</code> 和给 LLVM 的 2 个选项）连同链接时优化一起传给了 Rust。15 次的中位数取 2 次，Almide 是 0.110 和 0.098 秒，<code>Box</code> 的 Rust 不加选项是 0.351 和 0.344 秒，加上选项是 0.333 和 0.337 秒。排进 <code>Vec</code> 的写法从 0.105 和 0.106 秒变成 0.104 和 0.107 秒，bumpalo 从 0.110 和 0.119 秒变成 0.114 和 0.111 秒。表 1 到表 5 的 Rust 没有加这些选项。</p>
+<p>M4 Pro 的 Mac 的数字（arena 分配器的 Rust 35 毫秒，Almide 40 毫秒）是 11 月 15 日用 almide 0.69.0 测的记录。</p>
+<p>“也许能带走的东西”里的 Rust 代码就是表 5 的测量所用的代码，文章里只改了换行。</p>
+<p><code>ALMIDE_REGION_DEBUG=1</code> 的输出在 2026 年 12 月 1 日用 almide 0.70.1 重新取了一遍，确认出现的是同样的行。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day04/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day05">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

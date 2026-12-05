@@ -247,7 +247,7 @@ Built hello_opt.wasm (325 bytes → 304 bytes, -6.5%, structural leg) — wasm-o
 <p>39 个函数的列表，是从 0.60.0 的输出里的 40 个中，去掉 8 月 27 日之后加进去的 <code>bytes_push</code>（128 字节）得到的。排列是文件里的顺序。名字用的是 0.60.0 源代码里的：把决定函数编号的常量（<code>crates/almide-wasm/src/lib.rs</code> 里的 <code>F_STR_REPLACE</code> 等）去掉 <code>F_</code> 再改成小写。以 <code>shim_</code> 开头的 5 个是连接 WASI 的函数（<code>crates/almide-wasm-run/src/wasi.rs</code>）。大小是 12 月 3 日读取 0.60.0 的输出的代码区段得到的。被 Hello World 调用的 3 个，是沿着从 <code>_start</code> 开始的调用确认的。39 个合计的 3,646 字节和代码区段的 3,697 字节之间相差的 51 字节，是每个函数附带的长度数字和区段头。</p>
 <p>每个函数的大小和文本的显示，是用 WABT 1.0.39 的 <code>wasm-objdump</code> 和 <code>wasm2wat</code> 得到的。区段和函数的大小，12 月 1 日读取文件的字节序列确认过是相同的值。图 4 的记录取自仓库里记录大小的文件的历史。在变成 325 字节的那次改动里，895 个程序变小的部分合计 312,375 字节，没有变大的程序。</p>
 </details>
-<p class="postnav"><a class="btn ghost" href="../day03/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+<p class="postnav"><a class="btn ghost" href="../day03/">上一天</a><a class="btn ghost" href="../">全部 25 天</a><a class="btn ghost" href="../day05/">下一天</a></p>
 </div>
 
 </article>
