@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>只要知道函数是纯的，整棵树就能一次释放：RegionWindow — Almide</title>
+<meta name="description" content="Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。在这个日历里，奇数日写整体的情况和故事，偶数日写做过的尝试的记录和深入的内容。今天是偶数日，一边读输出的 Wasm，一边写昨天的二叉树为什么能跑出和用 arena 分配器写的 Rust 并列的时间。">
+<meta property="og:title" content="只要知道函数是纯的，整棵树就能一次释放：RegionWindow">
+<meta property="og:description" content="Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。在这个日历里，奇数日写整体的情况和故事，偶数日写做过的尝试的记录和深入的内容。今天是偶数日，一边读输出的 Wasm，一边写昨天的二叉树为什么能跑出和用 arena 分配器写的 Rust 并列的时间。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day06/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day06/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day06">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day06/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day06/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day06/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档</a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day06/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day06" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day06/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 6 天 · 2026 年 12 月 6 日</span></p>
+    <h1>只要知道函数是纯的，整棵树就能一次释放：RegionWindow</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 6 天。</p>
+<p>Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。在这个日历里，奇数日写整体的情况和故事，偶数日写做过的尝试的记录和深入的内容。今天是偶数日，一边读输出的 Wasm，一边写昨天的二叉树为什么能跑出和用 arena 分配器写的 Rust 并列的时间。</p>
+<p>建 1 棵深度 19 的二叉树，Almide 的 Wasm 要用掉约 16 MiB 的堆。然而，建了 12 棵并且全部数完之后，堆顶比开始之前只前进了 128 字节。</p>
+<p>沿着树一个一个释放节点的函数，这个 Wasm 里没有。每棵树都只是写回 1 个地址就丢弃了。什么时候分配内存、什么时候释放，代码里不写。做决定的是编译器。</p>
+<p>一起丢弃很快。不过，如果还有什么地方指着已经丢弃的树，就会出问题。所以编译器只在能判断出建树的函数和数树的函数是纯函数的时候，才选择这种丢弃方式。</p>
+<p>下面按丢弃方式的内容、选择它的条件、检查覆盖到的范围的顺序来写。之后还要写一件事：这个优化曾经在检查全部通过的情况下，慢了 4 倍多。为了让不用 Almide 的人也有东西可以带走，我在最后做了整理。</p>
+<aside class="note"><p><strong>堆和堆顶</strong> 堆是程序在运行期间分配并使用的内存区域。Almide 的 Wasm 持有 1 个表示“从这里往后是未使用”的地址，新的内存是把这个地址向前推进来切出的。本文把这个地址叫做堆顶。另外还持有一份用来重复使用已释放内存的列表。</p></aside>
+<h2 id="sec-1">不一起丢弃，就得一个一个地释放节点</h2>
+<p>这是昨天也用过的二叉树程序。这就是全部。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">type</span> <span class="tok-type">Tree</span> <span class="tok-operator">=</span> <span class="tok-type">Leaf</span> <span class="tok-operator">|</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Tree</span><span class="tok-operator">,</span> <span class="tok-type">Tree</span><span class="tok-operator">)</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Tree</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">depth</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-type">Leaf</span> <span class="tok-keyword">else</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">))</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">:</span> <span class="tok-type">Tree</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-variable">t</span> <span class="tok-operator">{</span>
+  <span class="tok-type">Leaf</span> <span class="tok-operator">=&gt;</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+  <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">,</span> <span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">var</span> <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+  <span class="tok-keyword">var</span> <span class="tok-variable">i</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+  <span class="tok-keyword">while</span> <span class="tok-variable">i</span> <span class="tok-operator">&lt;</span> <span class="tok-number">12</span> <span class="tok-operator">{</span>
+    <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-variable">total</span> <span class="tok-operator">+</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-number">19</span><span class="tok-operator">))</span>
+    <span class="tok-variable">i</span> <span class="tok-operator">=</span> <span class="tok-variable">i</span> <span class="tok-operator">+</span> <span class="tok-number">1</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">total</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p><code>Tree</code> 要么是叶子（<code>Leaf</code>），要么是带 2 个子节点的节点（<code>Node</code>）。<code>make</code> 接收深度来建树，<code>check</code> 数叶子和节点。<code>main</code> 把“建一棵深度 19 的树并数一遍”重复 12 次，输出合计 <code>12582900</code>。分配内存的指示没有，释放的指示也没有。</p>
+<p>希望大家看的是 <code>check(make(19))</code>。在 <code>check</code> 返回个数的那一刻，整棵树就不再需要了。</p>
+<p>今天的优化可以用环境变量 <code>ALMIDE_REGION_OFF=1</code> 关掉。先关掉它来构建，读一读 Wasm 里循环的内部。这是转成文本格式的内容，注释是我加的。</p>
+<pre data-title="wat" tabindex="0"><code>i64.const 19
+call 10        <span class="c">;; make(19)</span>
+local.tee 55   <span class="c">;; 记下树的地址</span>
+call 11        <span class="c">;; check(树)</span>
+local.get 55
+call 13        <span class="c">;; 释放树</span>
+i64.add</code></pre>
+<p>13 号函数是编译器生成的。它把指向节点的引用数减 1，变成 0 就对左右子节点调用自己，最后释放这个节点。1 棵树要分配的节点约 52 万个。也就是说，它在一个一个地访问并释放它们。</p>
+<h2 id="sec-2">按普通方式构建，就只剩下写回 1 个地址</h2>
+<p>把同样的源代码按普通方式构建，循环就变成这样。</p>
+<pre data-title="wat" tabindex="0"><code>i32.const 60
+call 4                <span class="c">;; 准备 60 字节的记录区</span>
+local.set 7
+local.get 7
+global.get 0          <span class="c">;; 把堆顶的地址</span>
+i32.store offset=12   <span class="c">;; 写进记录区</span>
+<span class="c">;; （省略了把空闲块的列表抄进记录区并清空的指令）</span>
+i64.const 19
+call 6                <span class="c">;; make(19)</span>
+local.tee 55
+call 7                <span class="c">;; check(树)</span>
+<span class="c">;; （省略了记录最大使用量和把列表恢复的指令）</span>
+local.get 7
+i32.load offset=12
+global.set 0          <span class="c">;; 把堆顶恢复到原来的地址</span>
+local.get 7
+call 5                <span class="c">;; 释放记录区</span>
+i64.add</code></pre>
+<p>释放树的调用没有了。释放用的函数本身，也已经不在输出里了。</p>
+<p>0 号全局变量就是堆顶。这段代码在建树之前先记下这个地址，数完之后再写回去。写回的那一瞬间，这期间切出的节点就一起回到未使用的状态。这个过程画在了图 1 里。</p>
+<figure><a href="../images/almide-advent-2026-day06-window.zh-CN.png"><img src="../images/almide-advent-2026-day06-window.zh-CN.png" alt="第 1 行是建树之前的堆，记下堆顶的地址。第 2 行是建树和数的期间，1 棵树的节点约 52 万个、约 16 MiB 被切了出来，堆顶向前推进了。第 3 行是数完之后，把记下的地址写回堆顶，节点原来所在的地方重新算作未使用。重复 12 棵之后，堆顶比开始之前只前进了 128 字节" loading="lazy"></a><figcaption>图 1：建树之前、建树和数的期间、数完之后的堆。没有按比例画</figcaption></figure>
+<p>从记下地址到写回为止的这个区间，就是标题里的 RegionWindow。这是编译器内部的叫法，region 指“可以一起丢弃的内存区块”，window 指“这个区块存活的表达式范围”。</p>
+<aside class="note"><p><strong>通行的叫法</strong> 记下位置再写回的丢弃方式，一般叫做 mark / release。由编译器自动决定这个区间的研究，是区域推断（region inference）。它由 Tofte 和 Talpin 开创，Standard ML 的编译器 <a href="https://github.com/melsman/mlkit">ML Kit</a> 实现了它。推断决定的区间，会作为只在表达式期间存活的区域（<code>letregion</code>）插入到代码里。Almide 的编译器能找到的，只是其中 <code>check(make(19))</code> 这一种形状。原始论文是 <a href="https://doi.org/10.1006/inco.1996.2613">Region-Based Memory Management</a>。</p></aside>
+<p>测了一下效果（表 1）。原生可执行文件里也有同样的优化，可以用同一个环境变量关掉。</p>
+<p class="tcap"><strong>表 1：加入这个优化的构建，和关掉它的构建</strong>（Almide 0.70.1。时间是 15 次的中位数，原生和 Wasm 是在不同的机器上测的）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>普通方式构建</th><th>关掉优化</th></tr></thead><tbody><tr><td>原生的运行时间</td><td><strong>0.095 秒</strong></td><td>0.486 秒</td></tr><tr><td>Wasm 的运行时间</td><td><strong>62.0 毫秒</strong></td><td>116.8 毫秒</td></tr><tr><td>Wasm 的大小</td><td><strong>1,763 字节</strong></td><td>2,376 字节</td></tr><tr><td>Wasm 的函数个数</td><td><strong>13</strong></td><td>20</td></tr></tbody></table></div>
+<p>原生的时间变成了约 5 分之 1。Wasm 还会变小，因为释放树的函数和它的辅助函数都不需要了。</p>
+<p>不过，写回地址是一个粗暴的操作。如果还有什么地方指着这个区间里建的节点，就会读到已经丢弃的内存。</p>
+<h2 id="sec-3">只有能确定树不会漏到外面的形状，才一起丢弃</h2>
+<p>所以编译器只在能确定这个区间里建的值不会漏到外面的情况下，才选择这种丢弃方式。它看的是 2 样东西：函数的内容和调用的形状。</p>
+<h3>函数是纯的</h3>
+<p>这里说的“纯”，比一般说的“没有副作用”意思更窄。它指的是函数的内容只由下面这些固定的部件构成。</p>
+<ul><li>数值、布尔值、字符串的字面量，运算符，局部变量和对它的改写</li><li><code>if</code>、<code>match</code>、代码块、<code>while</code>、对范围的 <code>for</code>、<code>break</code> 和 <code>continue</code></li><li>元组、记录、<code>Option</code> 和 <code>Result</code>、<code>Node(…)</code> 这类值的组装，以及取出其中的内容</li><li>对其他被判定为纯的函数的调用，以及 <code>int</code>、<code>float</code>、<code>math</code>、<code>bool</code> 模块的函数</li></ul>
+<p>只要有 1 个不在其中的东西，就当作不纯。输入输出、对顶层变量的读写、<code>string</code> 和 <code>list</code> 模块的函数、lambda，都不在范围之内。声明了要做输入输出的函数（<code>effect fn</code>）、泛型函数、带 <code>mut</code> 参数的函数，在看内容之前就从候选里去掉。</p>
+<p><code>make</code> 会调用自己。所以先假定所有函数都是纯的，再把含有范围之外的部件的函数、以及调用它们的函数逐个去掉。剩下的函数就是纯的。</p>
+<h3>调用是 <code>check(make(19))</code> 的形状</h3>
+<p>但是，光有纯函数，还不会成为一起丢弃的对象。条件有 3 个。</p>
+<ul><li>外层的函数是纯的，返回的值是数值、布尔值或 <code>Unit</code></li><li>传给外层函数的树，是由纯函数的调用当场建出来的</li><li>其余的参数，包括内层函数的参数在内，只有数值或布尔值</li></ul>
+<p>第 1 条堵住出口。返回的是数值的话，树的任何一部分都带不出去。剩下的 2 条堵住入口，不让区间之外建的树进到里面。</p>
+<p>判定的结果在构建的时候可以看到。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ ALMIDE_REGION_DEBUG=1 almide build btrees.almd --target wasm -o btrees.wasm</span>
+[region] pure fns: check make
+[region] window at call #1</code></pre>
+<p><code>pure fns</code> 是被判定为纯的函数，<code>window at call #1</code> 就是“在这次调用处一起丢弃”的标记。（重复的相同行省略了。）</p>
+<p>用同一棵树，把形状一点一点地改掉来试了一下（表 2）。</p>
+<p class="tcap"><strong>表 2：换一种写法时的判定</strong>（Almide 0.70.1，<code>--target wasm</code>）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>写法</th><th>被判定为纯的函数</th><th>树的丢弃方式</th></tr></thead><tbody><tr><td><code>check(make(19))</code></td><td>check make</td><td>一起丢弃</td></tr><tr><td><code>let t = make(19)</code> 之后 <code>check(t) + check(t)</code></td><td>check make</td><td>一个一个释放</td></tr><tr><td>在 <code>check</code> 里调用 <code>println</code></td><td>make</td><td>一个一个释放</td></tr><tr><td><code>let m = mirror(make(19))</code>。<code>mirror</code> 返回左右对调的树</td><td>check make mirror</td><td>一个一个释放</td></tr></tbody></table></div>
+<p>不能一起丢弃的程序，也不会报错。只是按普通的方法构建：给每个节点计引用数，一个一个地释放。</p>
+<h2 id="sec-4">原生这边会生成树的类型的副本，内容用 <code>unsafe</code> 来读</h2>
+<p>原生可执行文件，是由编译器写出 Rust 代码、再交给 rustc 来生成的。那边做的也是同样的事。作为对象的类型比 Wasm 窄，目前只有像 <code>Tree</code> 这样、内容只由数值或同样形式的类型构成的类型。读一读 <code>almide build</code> 在构建途中写出的 Rust，循环里的 <code>check(make(19))</code> 变成了对下面这个函数的调用。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">almd___rgn_window_0</span><span class="tok-operator">(</span><span class="tok-variable">v0</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-variable">i64</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">v3</span> <span class="tok-operator">=</span> <span class="tok-function">almide_region_save</span><span class="tok-operator">();</span>
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> <span class="tok-variable">v1</span><span class="tok-operator">:</span> <span class="tok-type">AlmdRec1</span> <span class="tok-operator">=</span> <span class="tok-function">almd___rgn_make</span><span class="tok-operator">(</span><span class="tok-variable">v0</span><span class="tok-operator">);</span>
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> <span class="tok-variable">v2</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span> <span class="tok-operator">=</span> <span class="tok-function">almd___rgn_check</span><span class="tok-operator">(&amp;</span><span class="tok-variable">v1</span><span class="tok-operator">);</span>
+    <span class="tok-function">almide_region_restore</span><span class="tok-operator">(</span><span class="tok-variable">v3</span><span class="tok-operator">);</span>
+    <span class="tok-variable">v2</span>
+<span class="tok-operator">}</span></code></pre>
+<p>（省略了什么都不做的 <code>drop(v1)</code> 那一行和注释行。）</p>
+<p><code>almide_region_save</code> 记下用来集中分配的区域（arena）的当前位置。<code>almide_region_restore</code> 回到那个位置。<code>almd___rgn_make</code> 和 <code>almd___rgn_check</code> 是 <code>make</code> 和 <code>check</code> 的副本，树的类型也生成了副本。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-comment">/// variant `__rgn_Tree`</span>
+<span class="tok-operator">#[</span><span class="tok-function">derive</span><span class="tok-operator">(</span><span class="tok-type">Clone</span><span class="tok-operator">,</span> <span class="tok-type">Copy</span><span class="tok-operator">)]</span>
+<span class="tok-keyword">enum</span> <span class="tok-type">AlmdRec1</span> <span class="tok-operator">{</span>
+    <span class="tok-type">C0</span><span class="tok-operator">,</span>
+    <span class="tok-type">C1</span><span class="tok-operator">(</span><span class="tok-type">AlmideRgn</span><span class="tok-operator">&lt;</span><span class="tok-type">AlmdRec1</span><span class="tok-operator">&gt;,</span> <span class="tok-type">AlmideRgn</span><span class="tok-operator">&lt;</span><span class="tok-type">AlmdRec1</span><span class="tok-operator">&gt;),</span>
+<span class="tok-operator">}</span></code></pre>
+<p>副本的类型不用 <code>Box</code> 来持有子节点。它用一个只是指向 arena 里某个地址的值（<code>AlmideRgn</code>）来持有。只要复制就能传递，也没有释放的处理。读取这个 <code>AlmideRgn</code> 的内容的部分是这样的。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">deref</span><span class="tok-operator">(&amp;</span><span class="tok-keyword">self</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-operator">&amp;</span><span class="tok-type">T</span> <span class="tok-operator">{</span> <span class="tok-keyword">unsafe</span> <span class="tok-operator">{</span> <span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-number">0</span><span class="tok-operator">.</span><span class="tok-function">as_ref</span><span class="tok-operator">()</span> <span class="tok-operator">}</span> <span class="tok-operator">}</span></code></pre>
+<aside class="note"><p><strong>什么是 <code>unsafe</code></strong> Rust 的编译器只放行它自己能确认内存安全的代码。它确认不了的操作（比如读取裸指针所指的内容），只能写在标了 <code>unsafe</code> 的范围里。它的意思不是危险的代码，而是“这里的正确性由写的一方来保证”的标记。Rust 本身也是同样的做法：标准库的 <code>Vec</code>，以及支撑异步处理的 <code>Waker</code>，内部都是用 <code>unsafe</code> 写的，只把安全的用法展示给外面。说明见 <a href="https://kaisery.github.io/trpl-zh-cn/ch20-01-unsafe-rust.html">Rust 程序设计语言 简体中文版</a>。</p></aside>
+<p><code>AlmideRgn</code> 只持有地址（<code>NonNull</code>），没有生命周期。所以，它所指的东西是否还活着，Rust 的借用检查追踪不了。保证它所指的东西还活着的，是编译器的纯函数判定。</p>
+<p>那么，如果判定错了会怎样？就会读到位置恢复之后的内存。在那块地方被下一棵树重复使用之前，旧的值还留着，所以不会崩溃，只是返回旧的值。被重复使用之后，就会把别的数据当作节点来读。这就是 Rust 所说的未定义行为（编译器不保证会发生什么的状态）。故意造出这种状态试了一下，程序读了非法的地址，异常终止了。</p>
+<p>于是准备了一个带检查的构建：只要读了位置恢复之后的地址，就当场停下。它在二叉树上慢 30%，在另一个树的题材上慢 52%，所以没有放进发布的构建里。作为替代，在每次变更时自动运行的测试（CI）里，用这个构建来运行整套语言规范的测试。</p>
+<p>写出的代码也用 Miri 跑了一下。没有未定义行为的报告。存放节点的区域的构造，以及用 Miri 跑的时候的条件，写在最后的“测量的条件”里。</p>
+<aside class="note"><p><strong>什么是 Miri</strong> 一个把 Rust 程序保持在中间表示的形式一步一步执行、一旦发生未定义行为（读取已释放的内存、读取范围之外，等等）就当场停下并报告的工具。由 Rust 项目开发。它检查的只是实际走过的执行，所以没有报告的意思是“在那次执行里没有发现”。说明见 <a href="https://github.com/rust-lang/miri">Miri 的仓库</a>。</p></aside>
+<h2 id="sec-5">28 份证书全部被接受，但纯函数的判定还没有证明</h2>
+<p>Wasm 还要经过第 3 天展示过的检查。也就是：编译器把自己做了什么写成记录（证书）输出，由独立于编译器的另一个程序（检查器）来确认。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide verify btrees.almd</span>
+<span class="g">ACCEPT</span>  ownership        make
+<span class="g">ACCEPT</span>  ownership        check
+<span class="g">ACCEPT</span>  ownership        main
+almide-verify 0.2.0: 28 witness(es), 28 accepted, 0 rejected, 0 uncertified -&gt; <span class="g">CERTIFIED</span></code></pre>
+<p>（32 行里摘了 4 行。witness 指的是 1 份证书。）</p>
+<p><code>main</code> 的证书也被接受了。用以前的版本（0.69.0）做同样的事的时候，这里是不一样的。<code>main</code> 在一起丢弃的地方并没有一个一个地释放树，所以出不了“已释放”的证书。它没有写假话，而是把 <code>main</code> 的部分报告为“没有证书”，整体的判定是 INCOMPLETE。</p>
+<p>在之后的变更里，让“在区间的末尾写回地址”可以作为释放的一种写进证书。检查器会对照输出的字节序列，确认证书里写的写回确实在实际的 Wasm 的那个区间之内。“只释放自己区间里切出的块的写回，会把那个区间里切出的块全部释放”这个性质，用 Rocq（用机器来核对证明的工具）做了证明。不过，这个证明针对的是一个描摹 Wasm 运行时行为的模型。原生的 Rust 代码不在对象之内。</p>
+<p>纯函数的判定是正确的，这一点还没有证明。在仓库的<a href="https://github.com/almide/almide/blob/v0.70.1/docs/contracts/proven-vs-trusted.md">证明了什么、信任着什么的表</a>里，它也被归在暂时信任的东西里。</p>
+<h2 id="sec-6">检查全部通过，却慢了 4 倍多</h2>
+<p>这个优化在原生上曾经有一次不起作用了。原因是编译器的一条新路径在用 <code>Box</code> 一个一个地建节点。</p>
+<p>二叉树的时间变成了 4 倍多。然而 CI 的检查全部通过了。关掉优化时间也不变（比值 0.995），也就是说在关掉之前它就没有起作用。之所以能发现，是因为和其他语言并排重新测了一遍。</p>
+<p>修好之后，给检查加了 1 条规则。在同一次运行里测 2 个建出几乎同样数量节点的程序，时间的比值超过 1.15 就算失败。</p>
+<h2 id="sec-7">不用 Almide 的人，也许能带走的东西</h2>
+<p>今天讲的是二叉树这 1 个题材和 1 个编译器的事。不过，“测试全部通过，只有优化不起作用了”这种事故，凡是带缓存的程序都会发生。用 Python 来重现一下。这是 <code>app.py</code>。</p>
+<pre data-title="python" tabindex="0"><code>import functools, os
+from dataclasses import dataclass
+
+@dataclass(frozen=True)
+class Query:
+    n: int
+
+def heavy(q):                              # 代替繁重的计算
+    return sum(i * i for i in range(q.n))
+
+if not os.environ.get("CACHE_OFF"):        # CACHE_OFF=1 时关掉缓存
+    heavy = functools.lru_cache(maxsize=None)(heavy)
+
+print(sum(heavy(Query(20000 + i % 10)) for i in range(2000)))</code></pre>
+<p>繁重的计算要调用 2,000 次，但参数只有 10 种，所以缓存起作用的话，计算 10 次就够了。加上环境变量 <code>CACHE_OFF=1</code>，就不经过缓存、每次都计算。它和 Almide 的 <code>ALMIDE_REGION_OFF=1</code> 一样，是关掉优化的开关。</p>
+<p>有了这个开关，就能写出比较“开着的运行”和“关掉的运行”的时间的检查。这是 <code>onoff.py</code>。</p>
+<pre data-title="python" tabindex="0"><code>import os, statistics, subprocess, sys, time
+
+def seconds(env):
+    start = time.perf_counter()
+    subprocess.run([sys.executable, sys.argv[1]], env={**os.environ, **env}, stdout=subprocess.DEVNULL, check=True)
+    return time.perf_counter() - start
+
+on, off = [], []
+for _ in range(5):                         # 开着的运行和关掉的运行交替着测
+    on.append(seconds({}))
+    off.append(seconds({"CACHE_OFF": "1"}))
+ratio = statistics.median(on) / statistics.median(off)
+print(f"on {statistics.median(on):.3f} s  off {statistics.median(off):.3f} s  ratio {ratio:.2f}")
+sys.exit(0 if ratio &lt; 0.5 else 1)          # 关掉也不变慢的话，就是没有起作用</code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 app.py</span>
+5336534300108000
+<span class="c">$ python3 onoff.py app.py; echo $?</span>
+on 0.024 s  off 0.791 s  ratio 0.03
+0</code></pre>
+<p>开着缓存的运行，用关掉的运行的 0.03 倍的时间就结束了。比值小于 0.5 就算合格。</p>
+<p>现在假设为了输出日志，把查询的时刻加进了键里。改过的版本叫 <code>app_changed.py</code>。</p>
+<pre data-title="diff" tabindex="0"><code>-import functools, os
++import functools, os, time
+
+ class Query:
+     n: int
++    at: float
+
+-print(sum(heavy(Query(20000 + i % 10)) for i in range(2000)))
++print(sum(heavy(Query(20000 + i % 10, time.time())) for i in range(2000)))</code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 app_changed.py</span>
+5336534300108000
+<span class="c">$ python3 onoff.py app_changed.py; echo $?</span>
+on 0.795 s  off 0.793 s  ratio 1.00
+1</code></pre>
+<p>输出和改之前一样，所以看答案的测试全部通过。可是时刻每次都不一样，所以缓存 1 次都没有命中。告诉我们这一点的，就是“开着和关掉时间一样”的比值 1.00。这和 Almide 的二叉树上关掉优化时间也不变（比值 0.995）是同一种形状。</p>
+<p>上限不用秒数而用比值来定，是因为机器一换秒数就会变。Almide 的 CI 也出于同样的理由，盯着 2 个建出几乎同样数量节点的程序的时间比值。实物是仓库里的 <a href="https://github.com/almide/almide/blob/v0.70.1/scripts/check-perf-ratio.sh"><code>scripts/check-perf-ratio.sh</code></a>。</p>
+<h2 id="sec-8">在写速度数字的同一个地方，写下所信任的部分</h2>
+<p>把树一次丢弃的优化，如果在 Rust 里手工来写，就是给 arena 分配器加上生命周期的标注，或者把节点改写成用索引来指的形式的工作。Almide 什么都不让写就做了这件事。但是，作为它基础的纯函数判定，现在也只是靠带检查的构建盯着。它还没有被证明取代。实现“把节点放在一起的区域”的 <code>unsafe</code> 代码也没有做证明，只是用测试和 Miri 来确认。既然拿出 0.095 秒这个数字，我认为这件事也应该写在同一篇文章里。</p>
+<p>明天写的是：AI 加进来的代码想把文件发送到外面，要在构建之前把它拦下。即使这个处理位于不会被执行的分支里，也会被拦下。</p>
+<details><summary>测量的条件（给想核对数字、想自己重测的人）</summary>
+<p>Wasm 的大小和函数个数、堆的数字、循环的指令序列、<code>almide verify</code> 的输出、表 2 的判定，是 2026 年 11 月 30 日用 <code>almide 0.70.1 (release, 64c6611ad)</code> 取的。机器是 M4 Pro 的 Mac（macOS 26.3）。堆的数字，是在运行前后读取 Wasm 对外公开的 2 个地址（堆顶，以及推进到最远的位置）得到的值。1 棵树切出的是 524,287 个节点，共 16,777,312 字节。循环的指令序列是用一个短脚本把 Wasm 的字节序列转成文本得到的，函数个数包含 2 个导入。</p>
+<p>表 1 的原生时间是 11 月 30 日在 GCE 的 n2-standard-8（Ubuntu 24.04，Rust 1.100.1）上测的。是把 <code>almide build --release</code> 构建出来的东西运行 15 次的中位数。和第 5 天的表是同一次测量，取了 2 次的值是 0.095 和 0.095 秒，关掉优化的是 0.486 和 0.465 秒。12 月 1 日在另一台 VM 上重测，是 0.101 和 0.517 秒。关掉优化的构建加了 <code>ALMIDE_REGION_OFF=1</code> 和 <code>--allow-switch ALMIDE_REGION_OFF</code>。</p>
+<p>表 1 的 Wasm 时间是 12 月 1 日在同一台 Mac 上用 Node.js 26.13.1 测的。构建用的是 <code>--target wasm</code>。测的是从读入 Wasm 到运行结束的时间，一边调换顺序一边测 15 次取中位数，包含 Node.js 的启动时间。</p>
+<p>原生的 Rust 代码，取自 12 月 1 日在 GCE 的 VM 上 <code>almide build --release</code> 写到工作目录里的 <code>main.rs</code>。<code>almide btrees.almd --target rust</code> 输出的 Rust 来自一条以前就有的路径，名字和形式稍有不同。</p>
+<p><code>main</code> 的证书没有出、整体的判定是 INCOMPLETE，这是 11 月 15 日用 0.69.0 取的记录。0.69.0 和 0.70.1 之间有 0.69.1 和 0.70.0。让写回可以写进证书的变更是 11 月 25 日加入的。</p>
+<p>带检查的构建的 30% 和 52%，是留在编译器源代码里的测量记录。</p>
+<p>“4 倍多”是 11 月 5 日在 GCE 的 n2-standard-8 上测的、修之前的 505.4 毫秒和修之后的 114.2 毫秒的比值。两者都是 11 次的中位数，Almide 是当时还在开发中的 0.69.0，用 <code>almide build --release</code> 构建。前一天和 Rust、MoonBit 并排测的时候，在另一台机器上是 63.6 毫秒。比值的上限 1.15 写在仓库的 <code>scripts/check-perf-ratio.sh</code> 里。比较的 2 个程序，一个建 24 棵深度 19 的树，一个建 12 棵深度 20 的树。</p>
+<p>原生可执行文件为每个线程持有 1 个把节点放在一起的区域（正文里的 arena）。区域从一块 64 KiB 的内存开始，每次不够用时就加一块前一块 2 倍大小的内存（上限是 64 MiB）。分配过的内存块，在线程结束之前既不释放也不移动。位置恢复之后的地址仍然指着已分配的内存，就是这个原因。<code>AlmideRgn</code> 持有裸指针，所以既不是 <code>Send</code> 也不是 <code>Sync</code>。<code>deref</code> 是安全函数的形式。手写的 Rust 的话这里应该写成 <code>unsafe fn</code>，但写出使用这个类型的代码的只有编译器，所以用了这个形式。正文里的 <code>almd___rgn_window_0</code> 没有在中途 panic 时恢复位置的机制。那种情况下只是区域的位置保持推进后的状态，不会读到已经归还的内存。</p>
+<p>写出的 Rust 是 12 月 5 日用 Miri 跑的。把树的深度缩到 12、重复缩到 3 次的程序，连同运行时的源代码一起写成 1 个 crate，用 nightly-2026-08-01 的 <code>cargo miri run</code> 运行。Stacked Borrows 和 Tree Borrows 下都没有未定义行为的报告，输出是正确的 <code>24573</code>。不过，这个区域的代码有 1 处用了把整数转回指针的类型转换，所以加上 <code>-Zmiri-strict-provenance</code> 就无法运行。用的是手头的 0.70.0 开发版（250fb6dc3）。在编译器里，这个区域的代码、以及写出“记下位置再恢复”的代码的那部分的源代码，和 0.70.1 相同。</p>
+<p>还以写出的代码为基础，做了一个在位置恢复之后故意读取 <code>AlmideRgn</code> 的值的程序。在那块地方被重复使用之前，它返回旧的值，Miri 也什么都不报告。用另一种类型的值覆盖之后，Miri 报告了未定义行为（悬垂引用），开了优化构建的可执行文件以 SIGSEGV 结束。</p>
+<p>“也许能带走的东西”里的 Python 例子是 12 月 3 日在同一台 Mac 上用 Python 3.14.6 跑的。<code>onoff.py</code> 各运行 3 次，比值在改之前 3 次都是 0.03，改之后是 1.00、1.01、1.00。关掉缓存的运行是 0.791 到 0.796 秒。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day05/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day06">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>
