@@ -53,7 +53,7 @@
 <p>Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。</p>
 <p>用 Rust 写二叉树，最先写下的是 <code>Box</code>。子节点放在哪里、归谁所有、什么时候丢弃，都由写的人来决定。</p>
 <p>Almide 没有 <code>Box</code>。引用的 <code>&amp;</code>、生命周期、<code>free</code>，也都没有。只要写出树的形状就行。Almide 是按这样的想法做的：让 AI 写的东西越少，AI 会写错的地方也就越少。这样一来，让人在意的就是速度了。这样不会变慢吗？</p>
-<p>测了一下，这棵树跑完的时间大约是用 <code>Box</code> 写的 Rust 的 3 分之 1。和用 arena 分配器手工优化过的 Rust 相比，时间几乎一样。之所以快，是因为编译器注意到这棵树只在 1 个表达式里被用到，于是把节点放在一起，再一起丢弃。</p>
+<p>测了一下，这棵树跑完的时间大约是用 <code>Box</code> 按朴素的写法写的 Rust 的 3 分之 1。和用 arena 分配器手工优化过的 Rust 相比，时间几乎一样。之所以快，是因为编译器注意到这棵树只在 1 个表达式里被用到，于是把节点放在一起，再一起丢弃。</p>
 <p>Almide 的原生构建，是由编译器写出 Rust 代码，再交给 Rust 的编译器（rustc）。也就是说，今天的比较同时也是人写的 Rust 和 Almide 编译器写的 Rust 之间的比较。</p>
 <p>下面把代码并排放出来测量，看它为什么快、什么情况下不起作用，最后再和认真优化过的 Rust 比较。为了让不用 Almide 的人也有东西可以带走，我在最后做了整理。</p>
 <aside class="note"><p><strong>什么是 Box</strong> Rust 里用来把值放到堆（程序运行期间分配的内存区域）上的类型。用 <code>Box::new(值)</code> 分配，所有者不在了就会自动释放。像树这样包含自身的类型，照原样写的话大小定不下来，所以在 Rust 里要把子节点放进 <code>Box</code> 之类的类型里来写。说明见<a href="https://doc.rust-lang.org/std/boxed/struct.Box.html">标准库的文档</a>。</p></aside>
@@ -85,7 +85,7 @@
 <span class="tok-operator">}</span></code></pre>
 <p>形状几乎一样。不同的是 Rust 里有 <code>Box&lt;…&gt;</code>、<code>Box::new(…)</code>、<code>&amp;Tree</code>。“把节点一个一个放到堆上”这个指示，是由写的人给出的。</p>
 <p>Almide 这边，关于内存的指示一个都没有。</p>
-<h2 id="sec-2">数完同一棵树的时间，大约是 Box 的 Rust 的 3 分之 1</h2>
+<h2 id="sec-2">数完同一棵树的时间，大约是朴素写法的 Box 的 Rust 的 3 分之 1</h2>
 <p>在同一台机器上测了“建一棵深度 19 的树并数一遍，重复 12 次”的处理。<code>main</code> 把 <code>check(make(19))</code> 累加 12 次，输出合计。结果是表 1，每一行里最快的值用粗体表示。</p>
 <p class="tcap"><strong>表 1：建一棵深度 19 的树并数一遍，重复 12 次的时间</strong>（单位是毫秒，22 次的中位数。3 种都在同一台机器上）</p>
 <div class="tbl" tabindex="0"><table><thead><tr><th>运行方式</th><th>Almide 0.70.1</th><th>Rust 1.100.1</th><th>MoonBit v1.0.0-rc1</th></tr></thead><tbody><tr><td>原生</td><td><strong>94.7</strong></td><td>318.3</td><td>129.6</td></tr><tr><td>Wasm</td><td><strong>99.0</strong></td><td>455.9</td><td>497.4</td></tr></tbody></table></div>
@@ -97,7 +97,7 @@
 <div class="tbl" tabindex="0"><table><thead><tr><th>构建</th><th>第 1 次</th><th>第 2 次</th></tr></thead><tbody><tr><td>Rust <code>Box</code>，<code>rustc -O -C codegen-units=1</code></td><td>339</td><td>318</td></tr><tr><td>Rust <code>Box</code>，<code>rustc -C opt-level=3 -C lto=fat -C codegen-units=1</code></td><td>316</td><td>295</td></tr><tr><td>Almide，<code>almide build --release</code></td><td><strong>95</strong></td><td><strong>95</strong></td></tr></tbody></table></div>
 <p>加上链接时优化，<code>Box</code> 的 Rust 快了不到 1 成。即便如此，名次也没有变。反过来，把 Almide 的 <code>--release</code> 去掉也是 105〜107 毫秒，只慢了 1 成左右。仍然是 <code>Box</code> 的 Rust 的 3 分之 1，所以这个题材上的差距不能用优化选项来解释。</p>
 <p>选项上还有 1 处不同。在 x86_64 的机器上，<code>--release</code> 还会把一个以带 AVX2 的那一代 CPU 为前提的选项（<code>-C target-cpu=x86-64-v3</code>）传给 rustc。在同一类型的另一台 VM 上，给 <code>Box</code> 的 Rust 也加上了这个选项。不加是 344〜351 毫秒，加上是 333〜337 毫秒，Almide 是 98〜110 毫秒。缩短了百分之几，但名次还是没有变。</p>
-<h2 id="sec-3">即使编译成 Wasm，也比原生的 Box 快</h2>
+<h2 id="sec-3">即使编译成 Wasm，也比朴素写法的原生 Box 快</h2>
 <p>再用一个对 Almide 不利的组合来比较。Almide 编译成 Wasm 用 Wasmtime 运行，Rust 保持原生。这一次不预先编译 Wasm，而是把 Wasm 交给 <code>wasmtime run</code>，让它当场转成机器码。结果是表 3。</p>
 <p class="tcap"><strong>表 3：Wasm 的 Almide 和原生的 Rust</strong>（单位是毫秒，22 次的中位数。和表 1 是同一台机器）</p>
 <div class="tbl" tabindex="0"><table><thead><tr><th>运行方式</th><th>时间</th></tr></thead><tbody><tr><td>Rust 1.100.1，<code>Box</code>，原生（和表 1 相同的值）</td><td>318.3</td></tr><tr><td>Almide 0.70.1，Wasm，用 Wasmtime 51.0.0 运行</td><td><strong>92.6</strong></td></tr><tr><td>参考：Wasmtime 启动 Hello World 的 Wasm 到结束</td><td>4.1</td></tr></tbody></table></div>
@@ -131,7 +131,8 @@
 <p>只是放进变量就慢了约 5 倍，和用开关关掉时的时间一样。甚至比 <code>Box</code> 的 Rust（318〜339 毫秒）还慢。不会报错，答案也不变。只是变慢而已。写法稍微一变就不起作用，这是这个优化目前的弱点。</p>
 <h2 id="sec-6">和用 arena 分配器写的 Rust 相比，时间几乎一样</h2>
 <p>到这里为止的比较，还有反驳的余地：Rust 写得太朴素了。</p>
-<p>在 Rust 里如果需要速度，这样的树不会用 <code>Box</code>，而是用 arena 分配器。自己准备一块把节点放在一起的地方，再把整棵树一起丢弃。也就是把 Almide 的编译器在做的事，由人手工写出来。</p>
+<p>继续用 <code>Box</code> 也能更快。到这里为止的 <code>Box</code> 的树，连叶子也是 1 个 1 个分配的。把 2 个子节点放进同 1 个 <code>Box</code>（<code>Node(Box&lt;(Tree, Tree)&gt;)</code>），分配的次数就减半，在同一类型的机器上是 161〜164 毫秒。再把分配器换成 <a href="https://github.com/microsoft/mimalloc">mimalloc</a>，就是 85〜86 毫秒，比 Almide（94〜95 毫秒）还快。</p>
+<p>另一个办法是不用 <code>Box</code>，改用 arena 分配器。自己准备一块把节点放在一起的地方，再把整棵树一起丢弃。也就是把 Almide 的编译器在做的事，由人手工写出来。</p>
 <p>于是用 2 种写法各写了一遍来测。1 种是使用 bumpalo 这个库的写法。</p>
 <pre data-title="rust" tabindex="0"><code><span class="tok-keyword">use</span> <span class="tok-variable">bumpalo</span><span class="tok-operator">::</span><span class="tok-type">Bump</span><span class="tok-operator">;</span>
 
@@ -145,9 +146,9 @@
 <p>另 1 种是不用库，把节点排进 <code>Vec</code>、用索引来指的写法。</p>
 <p>在同一台机器上，用原生并排比较（表 5）。Rust 这边也列出了加上链接时优化的情况。</p>
 <p class="tcap"><strong>表 5：和手工优化的 Rust 的比较</strong>（单位是毫秒，15 次的中位数取 2 次。条件和表 2 相同）</p>
-<div class="tbl" tabindex="0"><table><thead><tr><th>写法</th><th>构建</th><th>第 1 次</th><th>第 2 次</th></tr></thead><tbody><tr><td>Rust，<code>Box</code>（朴素的写法）</td><td><code>rustc -O -C codegen-units=1</code></td><td>339</td><td>318</td></tr><tr><td>Almide 0.70.1，什么都不写</td><td><code>almide build --release</code></td><td><strong>95</strong></td><td><strong>95</strong></td></tr><tr><td>Rust，排进 <code>Vec</code>、用索引来指</td><td><code>rustc -O -C codegen-units=1</code></td><td>103</td><td>101</td></tr><tr><td>Rust，排进 <code>Vec</code>、用索引来指</td><td>在 <code>rustc -O -C codegen-units=1</code> 上加 <code>-C opt-level=3 -C lto=fat</code></td><td>103</td><td>100</td></tr><tr><td>Rust，bumpalo 3.20.4 的 arena 分配器</td><td><code>cargo build --release</code></td><td>106</td><td>101</td></tr><tr><td>Rust，bumpalo 3.20.4 的 arena 分配器</td><td>在 <code>cargo build --release</code> 上加 <code>lto = "fat"</code></td><td>103</td><td>101</td></tr></tbody></table></div>
-<p>输出全部一致。bumpalo 的 <code>cargo build --release</code> 是 <code>opt-level = 3</code>、<code>codegen-units = 1</code>。</p>
-<p>用 arena 分配器写的 Rust，大约用 <code>Box</code> 的 Rust 的 3 分之 1 的时间就跑完了。什么都不写的 Almide 也几乎是同样的时间。在这台机器上 Almide 快了几毫秒。不过在另一台 VM 上，2 次里有 1 次是排进 <code>Vec</code> 的 Rust 更快。在 M4 Pro 的 Mac 上测上一个版本（0.69.0）的时候，也是 arena 分配器的 Rust（35 毫秒）比 Almide（40 毫秒）快。这是每测一次名次就会互换的那种程度的差距。公平的结论是：它和手工优化的 Rust 并列。</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>写法</th><th>构建</th><th>第 1 次</th><th>第 2 次</th></tr></thead><tbody><tr><td>Rust，<code>Box</code>（朴素的写法）</td><td><code>rustc -O -C codegen-units=1</code></td><td>339</td><td>318</td></tr><tr><td>Almide 0.70.1，什么都不写</td><td><code>almide build --release</code></td><td><strong>95</strong></td><td><strong>95</strong></td></tr><tr><td>Rust，排进 <code>Vec</code>、用索引来指</td><td><code>rustc -O -C codegen-units=1</code></td><td>103</td><td>101</td></tr><tr><td>Rust，排进 <code>Vec</code>、用索引来指</td><td>在 <code>rustc -O -C codegen-units=1</code> 上加 <code>-C opt-level=3 -C lto=fat</code></td><td>103</td><td>100</td></tr><tr><td>Rust，bumpalo 3.20.4 的 arena 分配器</td><td><code>cargo build --release</code></td><td>106</td><td>101</td></tr><tr><td>Rust，bumpalo 3.20.4 的 arena 分配器</td><td>在 <code>cargo build --release</code> 上加 <code>lto = "fat"</code></td><td>103</td><td>101</td></tr><tr><td>Rust，<code>Box</code>，把 2 个子节点放进同 1 个 <code>Box</code>（在另一台 VM 上测）</td><td><code>rustc -O -C codegen-units=1</code></td><td>161</td><td>164</td></tr><tr><td>Rust，同样的写法，把分配器换成 mimalloc 0.1.52（在另一台 VM 上测）</td><td>在 <code>cargo build --release</code> 上加 <code>lto = "fat"</code></td><td>85</td><td>86</td></tr></tbody></table></div>
+<p>输出全部一致。bumpalo 和 mimalloc 的 <code>cargo build --release</code> 是 <code>opt-level = 3</code>、<code>codegen-units = 1</code>。最后 2 行是后来在同一类型的另一台 VM 上测的。在那次测量里，朴素写法的 <code>Box</code> 是 327 和 294 毫秒，Almide 是 95 和 94 毫秒。</p>
+<p>用 arena 分配器写的 Rust，大约用朴素写法的 <code>Box</code> 的 Rust 的 3 分之 1 的时间就跑完了。什么都不写的 Almide 也几乎是同样的时间。在这台机器上 Almide 快了几毫秒。不过在另一台 VM 上，2 次里有 1 次是排进 <code>Vec</code> 的 Rust 更快。在 M4 Pro 的 Mac 上测以前的版本（0.69.0）的时候，也是 arena 分配器的 Rust（35 毫秒）比 Almide（40 毫秒）快。这是每测一次名次就会互换的那种程度的差距。把子节点放进同 1 个 <code>Box</code> 并用 mimalloc 的 Rust，比 Almide 快 1 成左右。公平的结论是：它和手工优化的 Rust 并列，或者稍微差一点。</p>
 <h2 id="sec-7">不用 Almide 的人，也许能带走的东西</h2>
 <p>今天的数字，是把“只是建二叉树再数一遍”这 1 个题材，在 2 台机器上测出来的。长时间持有树的程序，或者其他形状的数据，不一定会出现同样的差距。即便如此，写 Rust 的人有一件可以试的事：把 <code>Box</code> 的树改成排进 <code>Vec</code> 的写法。</p>
 <pre data-title="rust" tabindex="0"><code><span class="tok-operator">#[</span><span class="tok-function">derive</span><span class="tok-operator">(</span><span class="tok-type">Clone</span><span class="tok-operator">,</span> <span class="tok-type">Copy</span><span class="tok-operator">)]</span>
@@ -175,11 +176,13 @@
 <p>如果写的是 AI，读的不是人，情况就变了。让它写的东西越多，写错的地方就越多。如果什么都不让它写，也能接近优化过的 Rust，那就选这一边。Almide 是这样决定的。</p>
 <p>明天写这个优化的内部。另外还要写一件事：这个优化曾经在所有检查都是绿色的情况下，慢了 4 倍。</p>
 <details><summary>测量的条件（给想核对数字、想自己重测的人）</summary>
-<p>表 1 到表 5 是 2026 年 11 月 30 日在 GCE 的 n2-standard-8（Ubuntu 24.04）上测的。</p>
+<p>表 1 到表 5，除了表 5 的最后 2 行，是 2026 年 11 月 30 日在 GCE 的 n2-standard-8（Ubuntu 24.04）上测的。</p>
 <p>Almide 是 0.70.1 的发布二进制，用 <code>almide build --release</code> 构建。Almide 在背后调用的 rustc 也是 1.100.1。Rust 是 rustc 1.100.1，<code>Box</code> 的代码用 <code>rustc -O -C codegen-units=1</code> 构建。MoonBit 是 moonc v1.0.0-rc1，用 <code>moon build --release</code>。Wasm 这 3 种都用同一个 Wasmtime 51.0.0 运行。表 1 是预先编译之后再运行的时间，表 3 是把 Wasm 交给 <code>wasmtime run</code>、让它当场转成机器码的时间。</p>
 <p>MoonBit 的 Wasm 是 <code>moon build --target wasm --release</code> 的输出。面向 wasm-gc（<code>--target wasm-gc</code>）的输出从外部借用的函数只有 <code>spectest.print_char</code> 这 1 个，不是 WASI。Node.js 上的比较是 2026 年 12 月 1 日在 M4 Pro 的 Mac（macOS 26.3）上用 Node.js 26.13.1 测的。测的是从读入 Wasm 到运行结束的时间，一边调换顺序一边测 15 次取中位数。测了 2 次，Almide 是 62.1 和 61.5 毫秒，MoonBit 的 wasm-gc 是 85.8 和 83.8 毫秒，MoonBit 的 <code>--target wasm</code> 是 176.9 和 177.5 毫秒。用同样的测法，Hello World 这 3 种都是 23 到 24 毫秒。</p>
 <p>表 1 和表 3 是一边调换顺序一边运行 22 次的中位数。把 Wasm 当场转成机器码的运行和预先编译的运行，中位数分别是：Almide 92.6 和 99.0 毫秒，Rust 466.7 和 455.9 毫秒，MoonBit 501.3 和 497.4 毫秒。表 2、表 4、表 5 是 15 次的中位数取 2 次。所有语言和写法的输出都一致。</p>
 <p>对齐 CPU 选项的测量，是 2026 年 12 月 1 日在另一台 n2-standard-8 的 VM 上测的。把 <code>almide build --print-release-rustflags</code> 输出的选项（<code>-C target-cpu=x86-64-v3</code> 和给 LLVM 的 2 个选项）连同链接时优化一起传给了 Rust。15 次的中位数取 2 次，Almide 是 0.110 和 0.098 秒，<code>Box</code> 的 Rust 不加选项是 0.351 和 0.344 秒，加上选项是 0.333 和 0.337 秒。排进 <code>Vec</code> 的写法从 0.105 和 0.106 秒变成 0.104 和 0.107 秒，bumpalo 从 0.110 和 0.119 秒变成 0.114 和 0.111 秒。表 1 到表 5 的 Rust 没有加这些选项。</p>
+<p>表 5 的最后 2 行是 2026 年 12 月 5 日在另一台 n2-standard-8 的 VM 上测的（Almide 0.70.1，rustc 1.100.1，15 次的中位数取 2 次）。正文里 <code>Box</code> 的 Rust（<code>Node(Box&lt;Tree&gt;, Box&lt;Tree&gt;)</code>）把叶子也 1 个 1 个放进 <code>Box</code> 来分配。把 2 个子节点放进同 1 个 <code>Box</code> 的写法是 <code>Node(Box&lt;(Tree, Tree)&gt;)</code>。用 <code>rustc -O -C codegen-units=1</code> 构建，叶子也分配的写法是 0.327 和 0.294 秒，放进同 1 个 <code>Box</code> 的写法是 0.161 和 0.164 秒。加上链接时优化和 CPU 的选项，分别是 0.266 和 0.268 秒、0.148 和 0.147 秒。在同一次运行里，Almide 是 0.095 和 0.094 秒，排进 <code>Vec</code> 的写法是 0.098 和 0.098 秒，bumpalo 是 0.097 和 0.096 秒。</p>
+<p>换了分配器的 Rust，是在 <code>cargo build --release</code> 上加 <code>opt-level = 3</code>、<code>codegen-units = 1</code>、<code>lto = "fat"</code> 构建的。用 mimalloc 0.1.52，放进同 1 个 <code>Box</code> 的写法是 0.085 和 0.086 秒，叶子也分配的写法是 0.150 和 0.150 秒。用 jemalloc（tikv-jemallocator 0.6.1），分别是 0.140 和 0.137 秒、0.267 和 0.267 秒。Almide 输出的 Rust 没有换分配器。</p>
 <p>M4 Pro 的 Mac 的数字（arena 分配器的 Rust 35 毫秒，Almide 40 毫秒）是 11 月 15 日用 almide 0.69.0 测的记录。</p>
 <p>“也许能带走的东西”里的 Rust 代码就是表 5 的测量所用的代码，文章里只改了换行。</p>
 <p><code>ALMIDE_REGION_DEBUG=1</code> 的输出在 2026 年 12 月 1 日用 almide 0.70.1 重新取了一遍，确认出现的是同样的行。</p>
