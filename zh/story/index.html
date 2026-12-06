@@ -19,7 +19,8 @@
 <link rel="preload" href="../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
 <script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
 <script src="../../site.js?v=20261111c" defer></script>
-<link rel="stylesheet" href="../../style.css?v=20261203e">
+<script src="../../story.js?v=20261206a" defer></script>
+<link rel="stylesheet" href="../../style.css?v=20261206a">
 </head>
 <body id="top" class="story-page">
 
@@ -37,261 +38,544 @@
 
 <main id="main-content">
 
-<div class="hero-bg">
-<div class="wide">
-  <div class="hero">
-    <div class="hero-copy">
-    <p class="eyebrow">Almide · 迄今为止的故事</p>
-    <h1>274 天，从 <em>10,000 行</em>到 780,000 行。</h1>
-    <p class="sub">README 说我要做什么，实际发布了什么，途中又舍弃了什么。<strong>全部取自仓库自身的历史。</strong></p>
-    </div>
-    <div class="hero-evidence">
-    <div class="panel-heading"><span>ALMIDE</span><span>编程语言 / 开源</span></div>
-    <div class="facts">
-      <div><b>274</b><span>天，从首次提交的 2026 年 3 月 7 日到 12 月 5 日</span></div>
-      <div><b>19,003</b><span>次提交，分布在这 274 天中的 257 天</span></div>
-      <div><b>283</b><span>次发布，首次发布在开始两天后</span></div>
-      <div><b>77×</b><span>Rust 代码的增长，从 10,128 行到 776,997 行</span></div>
-    </div>
-    </div>
+<div class="deck-shell">
+<div class="deck-bar">
+  <div class="deck-bar-in">
+    <nav class="deck-rail" aria-label="幻灯片列表"><a href="#s-cover" title="274 天，从 10,000 行到 780,000 行。"><span>01</span></a><a href="#s-size" title="各个里程碑时，仓库中的 Rust 代码行数"><span>02</span></a><a href="#s-prologue" title="一门让 AI 用最少 token 写代码的语言。"><span>03</span></a><a href="#s-ch1" title="一天发布四个版本。"><span>04</span></a><a href="#s-ch2" title="先加进来，再舍弃。"><span>05</span></a><a href="#s-ch3" title="把它做成工具。"><span>06</span></a><a href="#s-ch4" title="奠定核心的四天。"><span>07</span></a><a href="#s-ch5" title="绝不输出错误的字节。"><span>08</span></a><a href="#s-ch6" title="开始怀疑测量本身。"><span>09</span></a><a href="#s-ch7" title="重新设计语言表面。"><span>10</span></a><a href="#s-ch8" title="翻了一倍。"><span>11</span></a><a href="#s-next" title="后续内容，在 Advent Calendar 里。"><span>12</span></a><a href="#s-readme" title="README 曾如何描述它"><span>13</span></a><a href="#s-hours" title="每天多少小时。"><span>14</span></a><a href="#s-commits" title="各月平均每日提交次数"><span>15</span></a><a href="#s-hard" title="代价最大的部分。"><span>16</span></a></nav>
+    <p class="deck-hint">按 ← → 键，或左右滑动翻页</p>
+    <div class="deck-ctl" hidden><span class="deck-count" aria-hidden="true"></span><button type="button" class="deck-prev" aria-label="上一页"><span aria-hidden="true">←</span></button><button type="button" class="deck-next" aria-label="下一页"><span aria-hidden="true">→</span></button></div>
   </div>
 </div>
+<div class="deck" tabindex="0" role="region" aria-label="迄今为止的故事（幻灯片）">
+
+<section class="slide cover" id="s-cover" aria-label="封面">
+  <div class="slide-in">
+    <div class="hero">
+      <div class="hero-copy">
+      <p class="eyebrow">Almide · 迄今为止的故事</p>
+      <h1>274 天，从 <em>10,000 行</em>到 780,000 行。</h1>
+      <p class="sub">README 说我要做什么，实际发布了什么，途中又舍弃了什么。<strong>全部取自仓库自身的历史。</strong></p>
+      </div>
+      <div class="hero-evidence">
+      <div class="panel-heading"><span>ALMIDE</span><span>编程语言 / 开源</span></div>
+      <div class="facts">
+        <div><b>274</b><span>天，从首次提交的 2026 年 3 月 7 日到 12 月 5 日</span></div>
+        <div><b>19,003</b><span>次提交，分布在这 274 天中的 257 天</span></div>
+        <div><b>283</b><span>次发布，首次发布在开始两天后</span></div>
+        <div><b>77×</b><span>Rust 代码的增长，从 10,128 行到 776,997 行</span></div>
+      </div>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases"><b>全部发布</b><span>283</span></a></li>
+          <li><a href="https://github.com/almide/almide/commits/develop/"><b>提交历史</b><span>19,003</span></a></li>
+          <li><a href="https://github.com/almide/almide"><b>仓库</b><span>github.com/almide/almide</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="next" href="#s-size">开始阅读 <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide fig" id="s-size" aria-label="各个里程碑时，仓库中的 Rust 代码行数">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>02</b>规模</p>
+      <h2>各个里程碑时，仓库中的 Rust 代码行数</h2>
+      <div class="slide-body">
+        <div class="diagram plot" tabindex="0" aria-describedby="diagram-hint-1" role="region" aria-label="可横向滚动的图表">
+                <p class="diagram-hint" id="diagram-hint-1">↔ 左右滑动或横向滚动，查看完整图表。</p>
+                <svg viewBox="0 0 960 362" xmlns="http://www.w3.org/2000/svg">
+                <line class="grid" stroke="#8a969244" x1="70" y1="300.0" x2="900" y2="300.0"/>
+                <text class="axis" x="60" y="304.0" text-anchor="end">0</text>
+                <line class="grid" stroke="#8a969244" x1="70" y1="267.5" x2="900" y2="267.5"/>
+                <text class="axis" x="60" y="271.5" text-anchor="end">100k</text>
+                <line class="grid" stroke="#8a969244" x1="70" y1="235.0" x2="900" y2="235.0"/>
+                <text class="axis" x="60" y="239.0" text-anchor="end">200k</text>
+                <line class="grid" stroke="#8a969244" x1="70" y1="202.5" x2="900" y2="202.5"/>
+                <text class="axis" x="60" y="206.5" text-anchor="end">300k</text>
+                <line class="grid" stroke="#8a969244" x1="70" y1="170.0" x2="900" y2="170.0"/>
+                <text class="axis" x="60" y="174.0" text-anchor="end">400k</text>
+                <line class="grid" stroke="#8a969244" x1="70" y1="137.5" x2="900" y2="137.5"/>
+                <text class="axis" x="60" y="141.5" text-anchor="end">500k</text>
+                <line class="grid" stroke="#8a969244" x1="70" y1="105.0" x2="900" y2="105.0"/>
+                <text class="axis" x="60" y="109.0" text-anchor="end">600k</text>
+                <line class="grid" stroke="#8a969244" x1="70" y1="72.5" x2="900" y2="72.5"/>
+                <text class="axis" x="60" y="76.5" text-anchor="end">700k</text>
+                <line class="grid" stroke="#8a969244" x1="70" y1="40.0" x2="900" y2="40.0"/>
+                <text class="axis" x="60" y="44.0" text-anchor="end">800k</text>
+                <text class="axis" x="70.0" y="322" text-anchor="middle">3 月</text>
+                <text class="axis" x="146.0" y="322" text-anchor="middle">4 月</text>
+                <text class="axis" x="237.2" y="322" text-anchor="middle">5 月</text>
+                <text class="axis" x="331.5" y="322" text-anchor="middle">6 月</text>
+                <text class="axis" x="422.7" y="322" text-anchor="middle">7 月</text>
+                <text class="axis" x="516.9" y="322" text-anchor="middle">8 月</text>
+                <text class="axis" x="611.2" y="322" text-anchor="middle">9 月</text>
+                <text class="axis" x="702.4" y="322" text-anchor="middle">10 月</text>
+                <text class="axis" x="796.6" y="322" text-anchor="middle">11 月</text>
+                <text class="axis" x="887.8" y="322" text-anchor="middle">12 月</text>
+                <polygon class="area" fill="#0a6e82" fill-opacity="0.1" stroke="none" points="70,300 76.1,296.7 82.2,294.8 139.9,275.8 298.0,262.6 468.3,222.3 510.8,227.8 605.1,197.5 814.9,84.6 900.0,47.5 900.0,300"/>
+                <polyline class="line" fill="none" stroke="#0a6e82" stroke-width="2.25" points="76.1,296.7 82.2,294.8 139.9,275.8 298.0,262.6 468.3,222.3 510.8,227.8 605.1,197.5 814.9,84.6 900.0,47.5"/>
+                <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="76.1" cy="296.7" r="4"/>
+                <text class="lab" x="70.1" y="342.2" text-anchor="start">v0.1.0 · 10,128</text>
+                <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="82.2" cy="294.8" r="4"/>
+                <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="139.9" cy="275.8" r="4"/>
+                <text class="lab" x="147.9" y="263.8" text-anchor="start">v0.10.0 · 74,363</text>
+                <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="298.0" cy="262.6" r="4"/>
+                <text class="lab" x="298.0" y="248.6" text-anchor="middle">v0.20.0 · 115,143</text>
+                <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="468.3" cy="222.3" r="4"/>
+                <text class="lab" x="460.3" y="208.3" text-anchor="end">v0.30.0 · 239,200</text>
+                <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="510.8" cy="227.8" r="4"/>
+                <text class="lab" x="520.8" y="249.8" text-anchor="start">v0.40.0 · 222,211</text>
+                <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="605.1" cy="197.5" r="4"/>
+                <text class="lab" x="595.1" y="185.5" text-anchor="end">v0.60.0 · 315,364</text>
+                <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="814.9" cy="84.6" r="4"/>
+                <text class="lab" x="802.9" y="78.6" text-anchor="end">v0.69.1 · 662,638</text>
+                <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="900.0" cy="47.5" r="4"/>
+                <text class="lab" x="900.0" y="33.5" text-anchor="end">现在 · 776,997</text>
+                </svg>
+            </div>
+        <p class="cap">统计仓库中的所有 .rs 文件，包含注释和空行。7 月下旬曾下降一次，因为标准库被改写为 Almide。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.1.0"><b>v0.1.0</b><span>10,128 行</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.10.0"><b>v0.10.0</b><span>74,363 行</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.20.0"><b>v0.20.0</b><span>115,143 行</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.30.0"><b>v0.30.0</b><span>239,200 行</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.40.0"><b>v0.40.0</b><span>222,211 行</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.60.0"><b>v0.60.0</b><span>315,364 行</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.69.1"><b>v0.69.1</b><span>662,638 行</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-cover"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-prologue">下一页<span class="to"> — 一门让 AI 用最少 token 写代码的语言。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-prologue" aria-label="一门让 AI 用最少 token 写代码的语言。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>03</b>序章 — 3 月 7 日至 9 日</p>
+      <h2>一门让 AI 用最少 token 写代码的语言。</h2>
+      <div class="slide-body">
+        <p class="">首次提交在 3 月 7 日。两天、143 次提交之后，v0.1.0 发布了。当时 README 写道：</p>
+        <p class="quote"><q>Almide 是一门让 AI 直接、高效地编写代码的语言。设计目标是让大语言模型用最少的 token、最少的思考表达意图。</q></p>
+        <p class="">当时只有 10,000 行 Rust：词法分析器、解析器、类型检查器、格式化工具，以及 Rust 和 TypeScript 两种输出。没有证明，没有检查器。目标是让代码容易写。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.1.0"><b>v0.1.0</b><span>首次发布</span></a></li>
+          <li><a href="https://github.com/almide/almide/blob/v0.1.0/README.md"><b>README · v0.1.0</b><span>当时的 README</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-size"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-ch1">下一页<span class="to"> — 一天发布四个版本。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-ch1" aria-label="一天发布四个版本。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>04</b>第一章 — 3 月 9 日至 14 日</p>
+      <h2>一天发布四个版本。</h2>
+      <div class="slide-body">
+        <p class="">v0.2.0、v0.2.1、v0.2.2 和 v0.3.0 都在 v0.1.0 发布的同一天发布。第二天加入了泛型和元组。3 月 11 日的 v0.5.0 引入借用推断，第一次显露出这门语言如今的方向。</p>
+        <p class="">那一周形成了两个习惯。v0.5.7 的标题是 <q>MiniGit 在 40 次试验中全部通过</q>：我开始统计模型写出的程序究竟能不能通过。而 v0.5.13 开始跨模型对语法进行 A/B 测试。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.2.0"><b>v0.2.0</b><span>模块系统 v2 与内置标准库</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.3.0"><b>v0.3.0</b><span>npm 包目标</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.4.0"><b>v0.4.0</b><span>泛型</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.5.0"><b>v0.5.0</b><span>借用推断</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.5.7"><b>v0.5.7</b><span>MiniGit 在 40 次试验中全部通过</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.5.13"><b>v0.5.13</b><span>开始跨模型对语法进行 A/B 测试</span></a></li>
+          <li><a href="https://github.com/almide/almide/tree/develop/research/grammar-lab"><b>research/grammar-lab</b><span>比较语法方案的实验所在</span></a></li>
+          <li><a href="../advent/2026/day02/"><b>Advent Calendar 第 2 天</b><span>测了一下“AI 容易写的语言”，结果每种语言都接近满分</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-prologue"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-ch2">下一页<span class="to"> — 先加进来，再舍弃。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-ch2" aria-label="先加进来，再舍弃。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>05</b>第二章 — 3 月 17 日至 30 日</p>
+      <h2>先加进来，再舍弃。</h2>
+      <div class="slide-body">
+        <p class="">连续两周，几乎每个版本都在删除东西。<code>++</code> 被 <code>+</code> 取代。uuid 和 crypto 离开了标准库。JavaScript 输出并入 TypeScript。<code>do</code> 块被移除。newtype 被别名取代。隐式转换也被删除。</p>
+        <p class="">然后到了 v0.9.5：<q>wasm 目标实现完整标准库功能对等，TypeScript 目标被移除。</q>输出从 Rust 和 TypeScript 变成三种，又回到两种，最终留下原生代码和 WebAssembly。双目标并不是原定计划，而是三周尝试后留下的结果。</p>
+        <p class="">到 3 月 30 日的 v0.10.0，代码已达 74,000 行。三周增长七倍，已经超出一个人能从头到尾读完的规模。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.7.0"><b>v0.7.0</b><span>++ 被 + 取代</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.8.0"><b>v0.8.0</b><span>uuid 和 crypto 离开标准库</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.9.0"><b>v0.9.0</b><span>JavaScript 输出并入 TypeScript</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.9.1"><b>v0.9.1</b><span>do 块被移除</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.9.3"><b>v0.9.3</b><span>newtype 被别名取代</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.9.4"><b>v0.9.4</b><span>隐式转换被删除</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.9.5"><b>v0.9.5</b><span>wasm 目标覆盖完整标准库，TypeScript 目标被移除</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.10.0"><b>v0.10.0</b><span>每个模块声明自己的 import</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-ch1"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-ch3">下一页<span class="to"> — 把它做成工具。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-ch3" aria-label="把它做成工具。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>06</b>第三章 — 4 月至 5 月 21 日</p>
+      <h2>把它做成工具。</h2>
+      <div class="slide-body">
+        <p class="">节奏慢了下来。4 月平均每天 30 次提交，不到 3 月的一半。4 月 22 日至 5 月 1 日完全没有提交，是整个 274 天里唯一持续三天及以上的空档。</p>
+        <p class="">这期间发布的内容面向实际使用者：编译器拆分为九个 crate，不再需要 Rust 的安装器，根据记录的模型失败案例持续调整诊断信息的循环，以及 v0.14.6，<q>LLM 优先版本</q>，带来可直接复制粘贴的修复和 <code>almide fix</code>。随后又有了 REPL 和编辑器服务。</p>
+        <p class="">也走过一些岔路。LLVM 后端被移出主线。GPU shader 目标发布了。所有值类型都加入了写时复制，<code>mut</code> 成了关键字。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.11.0"><b>v0.11.0</b><span>编译器拆分为九个 crate</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.13.0"><b>v0.13.0</b><span>不再需要 Rust 的安装器</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.14.6"><b>v0.14.6</b><span>LLM 优先版本</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.16.1"><b>v0.16.1</b><span>LLVM 后端被移出主线</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.16.4"><b>v0.16.4</b><span>GPU shader 目标</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.17.0"><b>v0.17.0</b><span>所有值类型都加入写时复制</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.18.0"><b>v0.18.0</b><span>mut 成为关键字</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.19.0"><b>v0.19.0</b><span>REPL 和编辑器服务</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-ch2"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-ch4">下一页<span class="to"> — 奠定核心的四天。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-ch4" aria-label="奠定核心的四天。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>07</b>第四章 — 5 月 22 日至 6 月 10 日</p>
+      <h2>奠定核心的四天。</h2>
+      <div class="slide-body">
+        <p class="">5 月 23 日：wasm 性能达到与 Rust wasm 相当的水平。5 月 24 日：<q>336 字节的 Hello world</q>。5 月 25 日：引入 Perceus，无需注解、无需 GC 的内存管理。5 月 26 日：用 Lean 4 证明每次分配都会被释放。</p>
+        <p class="">速度、体积、内存、证明，连续四天。第一份证明出现在第 80 天。</p>
+        <p class="">接着是 6 月 8 日和 9 日。v0.26 在这两天发布了 22 个补丁版本，每修复一个跨模块 bug 就发布一次。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.23.3"><b>v0.23.3</b><span>wasm 性能达到与 Rust wasm 相当的水平</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.23.4"><b>v0.23.4</b><span>336 字节的 Hello world</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.23.9"><b>v0.23.9</b><span>Perceus：无需注解、无需 GC 的内存管理</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.23.10"><b>v0.23.10</b><span>用 Lean 4 证明每次分配都会被释放</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases?q=v0.26"><b>v0.26 的发布</b><span>那两天的补丁版本</span></a></li>
+          <li><a href="../advent/2026/day03/"><b>Advent Calendar 第 3 天</b><span>Hello World 只有 325 字节的 Wasm 编译器</span></a></li>
+          <li><a href="../advent/2026/day04/"><b>Advent Calendar 第 4 天</b><span>向 wasm-opt 学习，试着把 Wasm 二进制瘦身到 325 字节</span></a></li>
+          <li><a href="../advent/2026/day05/"><b>Advent Calendar 第 5 天</b><span>一行所有权都不写的二叉树，跑得和用 arena 分配器写的 Rust 一样快</span></a></li>
+          <li><a href="../advent/2026/day06/"><b>Advent Calendar 第 6 天</b><span>只要知道函数是纯的，整棵树就能一次释放：RegionWindow</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-ch3"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-ch5">下一页<span class="to"> — 绝不输出错误的字节。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-ch5" aria-label="绝不输出错误的字节。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>08</b>第五章 — 7 月 5 日至 20 日</p>
+      <h2>绝不输出错误的字节。</h2>
+      <div class="slide-body">
+        <p class="">25 天没有发布次版本。然后是 v0.28.0：<q>v1 trust-spine 发布，可选择启用经过验证的 wasm 代码生成，绝不输出错误的字节。</q>目标从生成正确的输出，转向拒绝生成无法检查的输出。</p>
+        <p class="">十天后，它成为默认路径。再过一天，v0.30.0 的标题写着：<q>修复 0.29.0 悄悄产生的错误值。</q>它成了默认路径，却在悄悄出错，而发布标题直接承认了这一点。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.28.0"><b>v0.28.0</b><span>可选择启用的、经过验证的 wasm 代码生成</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.29.0"><b>v0.29.0</b><span>经过验证的输出成为默认路径</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.30.0"><b>v0.30.0</b><span>修复 0.29.0 悄悄产生的错误值</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-ch4"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-ch6">下一页<span class="to"> — 开始怀疑测量本身。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-ch6" aria-label="开始怀疑测量本身。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>09</b>第六章 — 7 月 24 日至 8 月 1 日</p>
+      <h2>开始怀疑测量本身。</h2>
+      <div class="slide-body">
+        <p class="">九天里发布十七个次版本。标题说明了一切：</p>
+        <p class="quote"><q>一个测错了程序的质量门禁</q> · <q>绿灯不能再说谎：重新启用十六个实际上没有检查任何内容的门禁</q> · <q>一个什么都没安装的 CI 步骤报告成功</q> · <q>撤回三项测量结果</q> · <q>收回 4.4 倍的性能提升</q></p>
+        <p class="">检查显示绿灯，却没有检查任何东西。性能提升源于测量错误。这些问题被逐一发现，并公开撤回相关结论。这也是唯一一段代码量缩小的时期。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.35.0"><b>v0.35.0</b><span>一个测错了程序的质量门禁</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.40.0"><b>v0.40.0</b><span>重新启用十六个没有检查任何内容的门禁</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.44.0"><b>v0.44.0</b><span>一个什么都没安装的 CI 步骤报告成功</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.46.0"><b>v0.46.0</b><span>撤回三项测量结果</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.49.0"><b>v0.49.0</b><span>收回 4.4 倍的性能提升</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-ch5"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-ch7">下一页<span class="to"> — 重新设计语言表面。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-ch7" aria-label="重新设计语言表面。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>10</b>第七章 — 8 月 2 日至 30 日</p>
+      <h2>重新设计语言表面。</h2>
+      <div class="slide-body">
+        <p class="">内部稳定后，作者直接接触的部分被重新设计。错误传播从隐式变为显式：自动 <code>?</code> 在同一天被弃用并移除。整个 <code>try_</code> 函数家族被删除。v0.60.0 的标题只有三个英文单词：<q>结构部分正式发布。</q></p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.54.0"><b>v0.54.0</b><span>自动 ? 被弃用</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.55.0"><b>v0.55.0</b><span>自动 ? 被移除</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.56.0"><b>v0.56.0</b><span>try_ 函数家族被删除</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.60.0"><b>v0.60.0</b><span>结构部分正式发布</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-ch6"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-ch8">下一页<span class="to"> — 翻了一倍。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-ch8" aria-label="翻了一倍。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>11</b>第八章 — 9 月至 11 月 7 日</p>
+      <h2>翻了一倍。</h2>
+      <div class="slide-body">
+        <p class="">从 v0.60.0 到 v0.69.1，Rust 代码从 315,000 行增长到 663,000 行。证明从 10,000 行增长到 24,000 行。Rust 测试从 30,000 行增长到 125,000 行。每日提交从 8 月的 58 次增长到 10 月的 148 次。</p>
+        <p class="">README 的第一句话也变了：</p>
+        <p class="quote"><q>Almide 是一门面向 AI 编写和修改代码的静态类型语言。它并不声称模型总能写对，而是要在模型写错时，让编译器在编写阶段指出问题，并给出修复方式。</q></p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.60.0"><b>v0.60.0</b><span>Rust 代码 315,000 行</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.69.1"><b>v0.69.1</b><span>Rust 代码 663,000 行</span></a></li>
+          <li><a href="https://github.com/almide/almide/blob/v0.69.0/README.md"><b>README · v0.69.0</b><span>第一句话改变之后的 README</span></a></li>
+          <li><a href="../advent/2026/day01/"><b>Advent Calendar 第 1 天</b><span>为了做一门可以放心交给 AI 的语言，我写了 Almide</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-ch7"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-next">下一页<span class="to"> — 后续内容，在 Advent Calendar 里。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-next" aria-label="后续内容，在 Advent Calendar 里。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>12</b>接下来 — 12 月 1 日至 25 日</p>
+      <h2>后续内容，在 Advent Calendar 里。</h2>
+      <div class="slide-body">
+        <p class="">12 月 1 日至 25 日，每天一篇。单数日运行给你看，双数日解说前一天的原理。</p>
+        <p style="margin-top:34px"><a class="btn ghost" href="../advent/2026/">Almide Advent Calendar 2026</a></p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <p class="slide-pager"><a class="prev" href="#s-ch8"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-readme">下一页<span class="to"> — README 曾如何描述它</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-readme" aria-label="README 曾如何描述它">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>13</b>README</p>
+      <h2>README 曾如何描述它</h2>
+      <div class="slide-body">
+        <div class="props two">
+              <div class="prop"><code>3 月</code><div class="stops">一门让 AI 用最少 token 写代码的语言</div></div>
+              <div class="prop"><code>3 月至 10 月</code><div class="stops">一门为 AI 生成代码优化的语言</div></div>
+              <div class="prop"><code>11 月</code><div class="stops">一门能指出 AI 错误的语言</div></div>
+            </div>
+        <p class="big">它起初想让代码更容易写，后来转向在代码出错时将其拦住。途中被舍弃、撤回或停用的东西，几乎都发生在这个转变过程中。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/blob/v0.1.0/README.md"><b>README · v0.1.0</b><span>3 月</span></a></li>
+          <li><a href="https://github.com/almide/almide/blob/v0.10.0/README.md"><b>README · v0.10.0</b><span>3 月至 10 月</span></a></li>
+          <li><a href="https://github.com/almide/almide/blob/v0.69.0/README.md"><b>README · v0.69.0</b><span>11 月</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-next"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-hours">下一页<span class="to"> — 每天多少小时。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-hours" aria-label="每天多少小时。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>14</b>投入的时间</p>
+      <h2>每天多少小时。</h2>
+      <div class="slide-body">
+        <p>提交时间能回答一部分。平均而言，在有提交的日子里，一天中有 13.7 个不同小时至少出现过一次提交。到了 10 月和 11 月，这个数字超过了 17。</p>
+        <p>那不是我的工作时长。有 44 天的提交分布在一天中的 20 个或更多小时，凌晨 3 点到 5 点之间共有 863 次提交。没有人能这样工作。是智能体在我睡觉时继续运行。这些数字反映的是工作持续运行了多久，而我没有记录自己在桌前坐了多久。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/commits/develop/"><b>提交历史</b><span>19,003</span></a></li>
+          <li><a href="https://github.com/almide/almide/graphs/commit-activity"><b>提交活动</b><span>GitHub 上按周的图表</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-readme"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-commits">下一页<span class="to"> — 各月平均每日提交次数</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide fig" id="s-commits" aria-label="各月平均每日提交次数">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>15</b>投入的时间</p>
+      <h2>各月平均每日提交次数</h2>
+      <div class="slide-body">
+        <div class="diagram plot" tabindex="0" aria-describedby="diagram-hint-2" role="region" aria-label="可横向滚动的图表">
+                <p class="diagram-hint" id="diagram-hint-2">↔ 左右滑动或横向滚动，查看完整图表。</p>
+                <svg viewBox="0 0 960 250" xmlns="http://www.w3.org/2000/svg">
+                <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="60" y="132.1" width="70" height="67.9" rx="5"/>
+                <text class="lab" x="95.0" y="124.1" text-anchor="middle">69</text>
+                <text class="axis" x="95.0" y="220" text-anchor="middle">3 月</text>
+                <text class="axis dim" x="95.0" y="238" text-anchor="middle">13.0h</text>
+                <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="148" y="171.1" width="70" height="28.9" rx="5"/>
+                <text class="lab" x="183.0" y="163.1" text-anchor="middle">30</text>
+                <text class="axis" x="183.0" y="220" text-anchor="middle">4 月</text>
+                <text class="axis dim" x="183.0" y="238" text-anchor="middle">8.6h</text>
+                <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="236" y="176.7" width="70" height="23.3" rx="5"/>
+                <text class="lab" x="271.0" y="168.7" text-anchor="middle">24</text>
+                <text class="axis" x="271.0" y="220" text-anchor="middle">5 月</text>
+                <text class="axis dim" x="271.0" y="238" text-anchor="middle">8.5h</text>
+                <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="324" y="150.4" width="70" height="49.6" rx="5"/>
+                <text class="lab" x="359.0" y="142.4" text-anchor="middle">51</text>
+                <text class="axis" x="359.0" y="220" text-anchor="middle">6 月</text>
+                <text class="axis dim" x="359.0" y="238" text-anchor="middle">15.4h</text>
+                <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="412" y="146.0" width="70" height="54.0" rx="5"/>
+                <text class="lab" x="447.0" y="138.0" text-anchor="middle">55</text>
+                <text class="axis" x="447.0" y="220" text-anchor="middle">7 月</text>
+                <text class="axis dim" x="447.0" y="238" text-anchor="middle">12.9h</text>
+                <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="500" y="143.4" width="70" height="56.6" rx="5"/>
+                <text class="lab" x="535.0" y="135.4" text-anchor="middle">58</text>
+                <text class="axis" x="535.0" y="220" text-anchor="middle">8 月</text>
+                <text class="axis dim" x="535.0" y="238" text-anchor="middle">14.1h</text>
+                <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="588" y="113.7" width="70" height="86.3" rx="5"/>
+                <text class="lab" x="623.0" y="105.7" text-anchor="middle">88</text>
+                <text class="axis" x="623.0" y="220" text-anchor="middle">9 月</text>
+                <text class="axis dim" x="623.0" y="238" text-anchor="middle">13.7h</text>
+                <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="676" y="54.7" width="70" height="145.3" rx="5"/>
+                <text class="lab" x="711.0" y="46.7" text-anchor="middle">148</text>
+                <text class="axis" x="711.0" y="220" text-anchor="middle">10 月</text>
+                <text class="axis dim" x="711.0" y="238" text-anchor="middle">18.5h</text>
+                <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="764" y="73.7" width="70" height="126.3" rx="5"/>
+                <text class="lab" x="799.0" y="65.7" text-anchor="middle">129</text>
+                <text class="axis" x="799.0" y="220" text-anchor="middle">11 月</text>
+                <text class="axis dim" x="799.0" y="238" text-anchor="middle">17.3h</text>
+                <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="852" y="172.8" width="70" height="27.2" rx="5"/>
+                <text class="lab" x="887.0" y="164.8" text-anchor="middle">28</text>
+                <text class="axis" x="887.0" y="220" text-anchor="middle">12 月</text>
+                <text class="axis dim" x="887.0" y="238" text-anchor="middle">6.2h</text>
+                </svg>
+            </div>
+        <p class="cap">每个月下方：一天中至少有一次提交的小时数的平均值。</p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/commits/develop/"><b>提交历史</b><span>19,003</span></a></li>
+          <li><a href="https://github.com/almide/almide/graphs/commit-activity"><b>提交活动</b><span>GitHub 上按周的图表</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-hours"><span aria-hidden="true">←</span> 上一页</a><a class="next" href="#s-hard">下一页<span class="to"> — 代价最大的部分。</span> <span aria-hidden="true">→</span></a></p>
+    </div>
+  </div>
+</section>
+
+<section class="slide text" id="s-hard" aria-label="代价最大的部分。">
+  <div class="slide-in">
+    <div class="slide-main">
+      <p class="num"><b>16</b>困难之处</p>
+      <h2>代价最大的部分。</h2>
+      <div class="slide-body">
+        <ul class="plain hard">
+          <li><b>舍弃能用的代码。</b>TypeScript 目标、JavaScript 目标、LLVM 后端和第一个 wasm 生成器，都曾正常工作，也都被移除了。</li>
+          <li><b>两天发布 22 个补丁版本。</b>每一个都修复了某个使用者可能遇到的 bug。</li>
+          <li><b>把会悄悄出错的实现设为默认。</b>然后在第二天的发布标题里写明这一点。</li>
+          <li><b>发现绿灯毫无意义。</b>十六项不做检查就通过的检查，以及一个什么都没安装就报告成功的 CI 步骤。</li>
+          <li><b>收回 4.4 倍的性能提升。</b>因为错的是测量，不是代码。</li>
+          <li><b>两个月翻倍。</b>超过了我能读完的规模，而这正是如今整个设计试图解决的问题。</li>
+        </ul>
+        <p style="margin-top:34px"><a class="btn ghost" href="../">返回首页</a></p>
+      </div>
+    </div>
+    <div class="slide-foot">
+      <div class="slide-links">
+        <p class="slide-links-h">相关链接</p>
+        <ul>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.9.5"><b>v0.9.5</b><span>wasm 目标覆盖完整标准库，TypeScript 目标被移除</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.16.1"><b>v0.16.1</b><span>LLVM 后端被移出主线</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.33.0"><b>v0.33.0</b><span>第一个 wasm 生成器退役</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases?q=v0.26"><b>v0.26 的发布</b><span>那两天的补丁版本</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.30.0"><b>v0.30.0</b><span>修复 0.29.0 悄悄产生的错误值</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.40.0"><b>v0.40.0</b><span>重新启用十六个没有检查任何内容的门禁</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.44.0"><b>v0.44.0</b><span>一个什么都没安装的 CI 步骤报告成功</span></a></li>
+          <li><a href="https://github.com/almide/almide/releases/tag/v0.49.0"><b>v0.49.0</b><span>收回 4.4 倍的性能提升</span></a></li>
+        </ul>
+      </div>
+      <p class="slide-pager"><a class="prev" href="#s-commits"><span aria-hidden="true">←</span> 上一页</a></p>
+    </div>
+  </div>
+</section>
+
 </div>
-
-<section>
-  <div class="wide">
-    <h3 class="subhead" style="margin-top:0">各个里程碑时，仓库中的 Rust 代码行数</h3>
-    <div class="diagram plot" tabindex="0" aria-describedby="diagram-hint-1" role="region" aria-label="可横向滚动的图表">
-        <p class="diagram-hint" id="diagram-hint-1">↔ 左右滑动或横向滚动，查看完整图表。</p>
-        <svg viewBox="0 0 960 362" xmlns="http://www.w3.org/2000/svg">
-        <line class="grid" stroke="#8a969244" x1="70" y1="300.0" x2="900" y2="300.0"/>
-        <text class="axis" x="60" y="304.0" text-anchor="end">0</text>
-        <line class="grid" stroke="#8a969244" x1="70" y1="267.5" x2="900" y2="267.5"/>
-        <text class="axis" x="60" y="271.5" text-anchor="end">100k</text>
-        <line class="grid" stroke="#8a969244" x1="70" y1="235.0" x2="900" y2="235.0"/>
-        <text class="axis" x="60" y="239.0" text-anchor="end">200k</text>
-        <line class="grid" stroke="#8a969244" x1="70" y1="202.5" x2="900" y2="202.5"/>
-        <text class="axis" x="60" y="206.5" text-anchor="end">300k</text>
-        <line class="grid" stroke="#8a969244" x1="70" y1="170.0" x2="900" y2="170.0"/>
-        <text class="axis" x="60" y="174.0" text-anchor="end">400k</text>
-        <line class="grid" stroke="#8a969244" x1="70" y1="137.5" x2="900" y2="137.5"/>
-        <text class="axis" x="60" y="141.5" text-anchor="end">500k</text>
-        <line class="grid" stroke="#8a969244" x1="70" y1="105.0" x2="900" y2="105.0"/>
-        <text class="axis" x="60" y="109.0" text-anchor="end">600k</text>
-        <line class="grid" stroke="#8a969244" x1="70" y1="72.5" x2="900" y2="72.5"/>
-        <text class="axis" x="60" y="76.5" text-anchor="end">700k</text>
-        <line class="grid" stroke="#8a969244" x1="70" y1="40.0" x2="900" y2="40.0"/>
-        <text class="axis" x="60" y="44.0" text-anchor="end">800k</text>
-        <text class="axis" x="70.0" y="322" text-anchor="middle">3 月</text>
-        <text class="axis" x="146.0" y="322" text-anchor="middle">4 月</text>
-        <text class="axis" x="237.2" y="322" text-anchor="middle">5 月</text>
-        <text class="axis" x="331.5" y="322" text-anchor="middle">6 月</text>
-        <text class="axis" x="422.7" y="322" text-anchor="middle">7 月</text>
-        <text class="axis" x="516.9" y="322" text-anchor="middle">8 月</text>
-        <text class="axis" x="611.2" y="322" text-anchor="middle">9 月</text>
-        <text class="axis" x="702.4" y="322" text-anchor="middle">10 月</text>
-        <text class="axis" x="796.6" y="322" text-anchor="middle">11 月</text>
-        <text class="axis" x="887.8" y="322" text-anchor="middle">12 月</text>
-        <polygon class="area" fill="#0a6e82" fill-opacity="0.1" stroke="none" points="70,300 76.1,296.7 82.2,294.8 139.9,275.8 298.0,262.6 468.3,222.3 510.8,227.8 605.1,197.5 814.9,84.6 900.0,47.5 900.0,300"/>
-        <polyline class="line" fill="none" stroke="#0a6e82" stroke-width="2.25" points="76.1,296.7 82.2,294.8 139.9,275.8 298.0,262.6 468.3,222.3 510.8,227.8 605.1,197.5 814.9,84.6 900.0,47.5"/>
-        <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="76.1" cy="296.7" r="4"/>
-        <text class="lab" x="70.1" y="342.2" text-anchor="start">v0.1.0 · 10,128</text>
-        <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="82.2" cy="294.8" r="4"/>
-        <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="139.9" cy="275.8" r="4"/>
-        <text class="lab" x="147.9" y="263.8" text-anchor="start">v0.10.0 · 74,363</text>
-        <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="298.0" cy="262.6" r="4"/>
-        <text class="lab" x="298.0" y="248.6" text-anchor="middle">v0.20.0 · 115,143</text>
-        <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="468.3" cy="222.3" r="4"/>
-        <text class="lab" x="460.3" y="208.3" text-anchor="end">v0.30.0 · 239,200</text>
-        <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="510.8" cy="227.8" r="4"/>
-        <text class="lab" x="520.8" y="249.8" text-anchor="start">v0.40.0 · 222,211</text>
-        <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="605.1" cy="197.5" r="4"/>
-        <text class="lab" x="595.1" y="185.5" text-anchor="end">v0.60.0 · 315,364</text>
-        <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="814.9" cy="84.6" r="4"/>
-        <text class="lab" x="802.9" y="78.6" text-anchor="end">v0.69.1 · 662,638</text>
-        <circle class="pt" fill="#ffffff" stroke="#0a6e82" stroke-width="2" cx="900.0" cy="47.5" r="4"/>
-        <text class="lab" x="900.0" y="33.5" text-anchor="end">现在 · 776,997</text>
-        </svg>
-    </div>
-    <p class="cap" style="margin-top:14px">统计仓库中的所有 .rs 文件，包含注释和空行。7 月下旬曾下降一次，因为标准库被改写为 Almide。</p>
-  </div>
-</section>
-
-<section class="chapter">
-  <div class="wrap">
-    <p class="num">序章 — 3 月 7 日至 9 日</p>
-    <h2>一门让 AI 用最少 token 写代码的语言。</h2>
-    <p class="">首次提交在 3 月 7 日。两天、143 次提交之后，v0.1.0 发布了。当时 README 写道：</p>
-    <p class="quote"><q>Almide 是一门让 AI 直接、高效地编写代码的语言。设计目标是让大语言模型用最少的 token、最少的思考表达意图。</q></p>
-    <p class="">当时只有 10,000 行 Rust：词法分析器、解析器、类型检查器、格式化工具，以及 Rust 和 TypeScript 两种输出。没有证明，没有检查器。目标是让代码容易写。</p>
-  </div>
-</section>
-<section class="chapter">
-  <div class="wrap">
-    <p class="num">第一章 — 3 月 9 日至 14 日</p>
-    <h2>一天发布四个版本。</h2>
-    <p class="">v0.2.0、v0.2.1、v0.2.2 和 v0.3.0 都在 v0.1.0 发布的同一天发布。第二天加入了泛型和元组。3 月 11 日的 v0.5.0 引入借用推断，第一次显露出这门语言如今的方向。</p>
-    <p class="">那一周形成了两个习惯。v0.5.7 的标题是 <q>MiniGit 在 40 次试验中全部通过</q>：我开始统计模型写出的程序究竟能不能通过。而 v0.5.13 开始跨模型对语法进行 A/B 测试。</p>
-  </div>
-</section>
-<section class="chapter">
-  <div class="wrap">
-    <p class="num">第二章 — 3 月 17 日至 30 日</p>
-    <h2>先加进来，再舍弃。</h2>
-    <p class="">连续两周，几乎每个版本都在删除东西。<code>++</code> 被 <code>+</code> 取代。uuid 和 crypto 离开了标准库。JavaScript 输出并入 TypeScript。<code>do</code> 块被移除。newtype 被别名取代。隐式转换也被删除。</p>
-    <p class="">然后到了 v0.9.5：<q>wasm 目标实现完整标准库功能对等，TypeScript 目标被移除。</q>输出从 Rust 和 TypeScript 变成三种，又回到两种，最终留下原生代码和 WebAssembly。双目标并不是原定计划，而是三周尝试后留下的结果。</p>
-    <p class="">到 3 月 30 日的 v0.10.0，代码已达 74,000 行。三周增长七倍，已经超出一个人能从头到尾读完的规模。</p>
-  </div>
-</section>
-<section class="chapter">
-  <div class="wrap">
-    <p class="num">第三章 — 4 月至 5 月 21 日</p>
-    <h2>把它做成工具。</h2>
-    <p class="">节奏慢了下来。4 月平均每天 30 次提交，不到 3 月的一半。4 月 22 日至 5 月 1 日完全没有提交，是整个 274 天里唯一持续三天及以上的空档。</p>
-    <p class="">这期间发布的内容面向实际使用者：编译器拆分为九个 crate，不再需要 Rust 的安装器，根据记录的模型失败案例持续调整诊断信息的循环，以及 v0.14.6，<q>LLM 优先版本</q>，带来可直接复制粘贴的修复和 <code>almide fix</code>。随后又有了 REPL 和编辑器服务。</p>
-    <p class="">也走过一些岔路。LLVM 后端被移出主线。GPU shader 目标发布了。所有值类型都加入了写时复制，<code>mut</code> 成了关键字。</p>
-  </div>
-</section>
-<section class="chapter">
-  <div class="wrap">
-    <p class="num">第四章 — 5 月 22 日至 6 月 10 日</p>
-    <h2>奠定核心的四天。</h2>
-    <p class="">5 月 23 日：wasm 性能达到与 Rust wasm 相当的水平。5 月 24 日：<q>336 字节的 Hello world</q>。5 月 25 日：引入 Perceus，无需注解、无需 GC 的内存管理。5 月 26 日：用 Lean 4 证明每次分配都会被释放。</p>
-    <p class="">速度、体积、内存、证明，连续四天。第一份证明出现在第 80 天。</p>
-    <p class="">接着是 6 月 8 日和 9 日。v0.26 在这两天发布了 22 个补丁版本，每修复一个跨模块 bug 就发布一次。</p>
-  </div>
-</section>
-<section class="chapter">
-  <div class="wrap">
-    <p class="num">第五章 — 7 月 5 日至 20 日</p>
-    <h2>绝不输出错误的字节。</h2>
-    <p class="">25 天没有发布次版本。然后是 v0.28.0：<q>v1 trust-spine 发布，可选择启用经过验证的 wasm 代码生成，绝不输出错误的字节。</q>目标从生成正确的输出，转向拒绝生成无法检查的输出。</p>
-    <p class="">十天后，它成为默认路径。再过一天，v0.30.0 的标题写着：<q>修复 0.29.0 悄悄产生的错误值。</q>它成了默认路径，却在悄悄出错，而发布标题直接承认了这一点。</p>
-  </div>
-</section>
-<section class="chapter">
-  <div class="wrap">
-    <p class="num">第六章 — 7 月 24 日至 8 月 1 日</p>
-    <h2>开始怀疑测量本身。</h2>
-    <p class="">九天里发布十七个次版本。标题说明了一切：</p>
-    <p class="quote"><q>一个测错了程序的质量门禁</q> · <q>绿灯不能再说谎：重新启用十六个实际上没有检查任何内容的门禁</q> · <q>一个什么都没安装的 CI 步骤报告成功</q> · <q>撤回三项测量结果</q> · <q>收回 4.4 倍的性能提升</q></p>
-    <p class="">检查显示绿灯，却没有检查任何东西。性能提升源于测量错误。这些问题被逐一发现，并公开撤回相关结论。这也是唯一一段代码量缩小的时期。</p>
-  </div>
-</section>
-<section class="chapter">
-  <div class="wrap">
-    <p class="num">第七章 — 8 月 2 日至 30 日</p>
-    <h2>重新设计语言表面。</h2>
-    <p class="">内部稳定后，作者直接接触的部分被重新设计。错误传播从隐式变为显式：自动 <code>?</code> 在同一天被弃用并移除。整个 <code>try_</code> 函数家族被删除。v0.60.0 的标题只有三个英文单词：<q>结构部分正式发布。</q></p>
-  </div>
-</section>
-<section class="chapter">
-  <div class="wrap">
-    <p class="num">第八章 — 9 月至 11 月 7 日</p>
-    <h2>翻了一倍。</h2>
-    <p class="">从 v0.60.0 到 v0.69.1，Rust 代码从 315,000 行增长到 663,000 行。证明从 10,000 行增长到 24,000 行。Rust 测试从 30,000 行增长到 125,000 行。每日提交从 8 月的 58 次增长到 10 月的 148 次。</p>
-    <p class="">README 的第一句话也变了：</p>
-    <p class="quote"><q>Almide 是一门面向 AI 编写和修改代码的静态类型语言。它并不声称模型总能写对，而是要在模型写错时，让编译器在编写阶段指出问题，并给出修复方式。</q></p>
-  </div>
-</section>
-<section class="chapter">
-  <div class="wrap">
-    <p class="num">接下来 — 12 月 1 日至 25 日</p>
-    <h2>后续内容，在 Advent Calendar 里。</h2>
-    <p class="">12 月 1 日至 25 日，每天一篇。单数日运行给你看，双数日解说前一天的原理。</p>
-    <p style="margin-top:34px"><a class="btn ghost" href="../advent/2026/">Almide Advent Calendar 2026</a></p>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <h2>README 曾如何描述它</h2>
-  </div>
-  <div class="wide">
-    <div class="props two">
-      <div class="prop"><code>3 月</code><div class="stops">一门让 AI 用最少 token 写代码的语言</div></div>
-      <div class="prop"><code>3 月至 10 月</code><div class="stops">一门为 AI 生成代码优化的语言</div></div>
-      <div class="prop"><code>11 月</code><div class="stops">一门能指出 AI 错误的语言</div></div>
-    </div>
-  </div>
-  <div class="wrap">
-    <p class="big" style="margin-top:26px">它起初想让代码更容易写，后来转向在代码出错时将其拦住。途中被舍弃、撤回或停用的东西，几乎都发生在这个转变过程中。</p>
-  </div>
-</section>
-
-<section>
-  <div class="wrap">
-    <p class="num">投入的时间</p>
-    <h2>每天多少小时。</h2>
-    <p>提交时间能回答一部分。平均而言，在有提交的日子里，一天中有 13.7 个不同小时至少出现过一次提交。到了 10 月和 11 月，这个数字超过了 17。</p>
-    <p>那不是我的工作时长。有 44 天的提交分布在一天中的 20 个或更多小时，凌晨 3 点到 5 点之间共有 863 次提交。没有人能这样工作。是智能体在我睡觉时继续运行。这些数字反映的是工作持续运行了多久，而我没有记录自己在桌前坐了多久。</p>
-  </div>
-  <div class="wide">
-    <h3 class="subhead">各月平均每日提交次数</h3>
-    <div class="diagram plot" tabindex="0" aria-describedby="diagram-hint-2" role="region" aria-label="可横向滚动的图表">
-        <p class="diagram-hint" id="diagram-hint-2">↔ 左右滑动或横向滚动，查看完整图表。</p>
-        <svg viewBox="0 0 960 250" xmlns="http://www.w3.org/2000/svg">
-        <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="60" y="132.1" width="70" height="67.9" rx="5"/>
-        <text class="lab" x="95.0" y="124.1" text-anchor="middle">69</text>
-        <text class="axis" x="95.0" y="220" text-anchor="middle">3 月</text>
-        <text class="axis dim" x="95.0" y="238" text-anchor="middle">13.0h</text>
-        <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="148" y="171.1" width="70" height="28.9" rx="5"/>
-        <text class="lab" x="183.0" y="163.1" text-anchor="middle">30</text>
-        <text class="axis" x="183.0" y="220" text-anchor="middle">4 月</text>
-        <text class="axis dim" x="183.0" y="238" text-anchor="middle">8.6h</text>
-        <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="236" y="176.7" width="70" height="23.3" rx="5"/>
-        <text class="lab" x="271.0" y="168.7" text-anchor="middle">24</text>
-        <text class="axis" x="271.0" y="220" text-anchor="middle">5 月</text>
-        <text class="axis dim" x="271.0" y="238" text-anchor="middle">8.5h</text>
-        <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="324" y="150.4" width="70" height="49.6" rx="5"/>
-        <text class="lab" x="359.0" y="142.4" text-anchor="middle">51</text>
-        <text class="axis" x="359.0" y="220" text-anchor="middle">6 月</text>
-        <text class="axis dim" x="359.0" y="238" text-anchor="middle">15.4h</text>
-        <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="412" y="146.0" width="70" height="54.0" rx="5"/>
-        <text class="lab" x="447.0" y="138.0" text-anchor="middle">55</text>
-        <text class="axis" x="447.0" y="220" text-anchor="middle">7 月</text>
-        <text class="axis dim" x="447.0" y="238" text-anchor="middle">12.9h</text>
-        <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="500" y="143.4" width="70" height="56.6" rx="5"/>
-        <text class="lab" x="535.0" y="135.4" text-anchor="middle">58</text>
-        <text class="axis" x="535.0" y="220" text-anchor="middle">8 月</text>
-        <text class="axis dim" x="535.0" y="238" text-anchor="middle">14.1h</text>
-        <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="588" y="113.7" width="70" height="86.3" rx="5"/>
-        <text class="lab" x="623.0" y="105.7" text-anchor="middle">88</text>
-        <text class="axis" x="623.0" y="220" text-anchor="middle">9 月</text>
-        <text class="axis dim" x="623.0" y="238" text-anchor="middle">13.7h</text>
-        <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="676" y="54.7" width="70" height="145.3" rx="5"/>
-        <text class="lab" x="711.0" y="46.7" text-anchor="middle">148</text>
-        <text class="axis" x="711.0" y="220" text-anchor="middle">10 月</text>
-        <text class="axis dim" x="711.0" y="238" text-anchor="middle">18.5h</text>
-        <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="764" y="73.7" width="70" height="126.3" rx="5"/>
-        <text class="lab" x="799.0" y="65.7" text-anchor="middle">129</text>
-        <text class="axis" x="799.0" y="220" text-anchor="middle">11 月</text>
-        <text class="axis dim" x="799.0" y="238" text-anchor="middle">17.3h</text>
-        <rect class="bar" fill="#0a6e82" fill-opacity="0.75" x="852" y="172.8" width="70" height="27.2" rx="5"/>
-        <text class="lab" x="887.0" y="164.8" text-anchor="middle">28</text>
-        <text class="axis" x="887.0" y="220" text-anchor="middle">12 月</text>
-        <text class="axis dim" x="887.0" y="238" text-anchor="middle">6.2h</text>
-        </svg>
-    </div>
-    <p class="cap" style="margin-top:14px">每个月下方：一天中至少有一次提交的小时数的平均值。</p>
-  </div>
-</section>
-
-<section style="border-bottom:0">
-  <div class="wrap">
-    <p class="num">困难之处</p>
-    <h2>代价最大的部分。</h2>
-    <ul class="plain hard">
-      <li><b>舍弃能用的代码。</b>TypeScript 目标、JavaScript 目标、LLVM 后端和第一个 wasm 生成器，都曾正常工作，也都被移除了。</li>
-      <li><b>两天发布 22 个补丁版本。</b>每一个都修复了某个使用者可能遇到的 bug。</li>
-      <li><b>把会悄悄出错的实现设为默认。</b>然后在第二天的发布标题里写明这一点。</li>
-      <li><b>发现绿灯毫无意义。</b>十六项不做检查就通过的检查，以及一个什么都没安装就报告成功的 CI 步骤。</li>
-      <li><b>收回 4.4 倍的性能提升。</b>因为错的是测量，不是代码。</li>
-      <li><b>两个月翻倍。</b>超过了我能读完的规模，而这正是如今整个设计试图解决的问题。</li>
-    </ul>
-    <p style="margin-top:34px"><a class="btn ghost" href="../">返回首页</a></p>
-  </div>
-</section>
+</div>
 
 </main>
 

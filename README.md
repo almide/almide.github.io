@@ -15,11 +15,12 @@ Both faces are self-hosted, so every device shows the same type. Japanese and Ch
 | `index.html` | English page |
 | `ja/index.html` | Japanese page |
 | `zh/index.html` | Simplified Chinese page (`zh-Hans`) |
-| `story/index.html`, `ja/story/index.html`, `zh/story/index.html` | Development history in all three languages |
+| `story/index.html`, `ja/story/index.html`, `zh/story/index.html` | Development history in all three languages, as 16 slides that scroll sideways: the cover, two charts and one slide per chapter. Each slide ends with links to the releases, README versions and articles it mentions |
 | `advent/2026/index.html`, `ja/advent/2026/index.html`, `zh/advent/2026/index.html` | Advent Calendar 2026 index in all three languages. A title becomes a link on the day it is published |
 | `advent/2026/dayNN/index.html`, `zh/advent/2026/dayNN/index.html` | The English and Simplified Chinese editions of each day's article, with their figures in `advent/2026/images/` and `zh/advent/2026/images/`. The Japanese originals are on Zenn, and the Japanese index links there. These pages are generated from the article drafts, which are kept outside this repository, and committed as static HTML |
 | `advent/2026/post.css` | Styles for the article pages, built on the tokens in `style.css` |
 | `site.js` | Optional theme preference and section-aware language switching |
+| `story.js` | Optional controls for the story slides: the arrow buttons and keys, the marker on the numbered rail, the slide's address in the URL, and a deck as tall as the slide in view. Without it the slides still scroll and snap, and the rail and the links under each slide still move between them |
 | `style.css` | Shared styles (light and dark) |
 | `favicon.svg` | Logo, same file as the docs site |
 | `fonts/` | Self-hosted Geist Mono for titles, numerals, labels and code, Geist for reading text, and JetBrains Mono as the fallback behind Geist Mono. All three are under the SIL Open Font License 1.1; `Geist-OFL.txt` and `JetBrainsMono-OFL.txt` are the license texts |
