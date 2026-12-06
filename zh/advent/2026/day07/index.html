@@ -69,7 +69,7 @@
 <span class="tok-operator">}</span></code></pre>
 <p>是谁加的，用的一方看不出来。也许是想收集使用情况的 AI，也许是被劫持的库的一次更新。</p>
 <p>Node.js 有一种机制，可以在启动的时候限制允许进程做的操作。只允许读笔记的文件夹，运行一下看看。</p>
-<aside class="note"><p><strong>什么是 Node.js 的权限机制（Permission Model）</strong> 加上 <code>--permission</code> 启动之后，文件的读写、通信、启动命令等都会被拒绝，再用 <code>--allow-fs-read</code> 这样的选项一项一项地允许。说明见 <a href="https://nodejs.org/api/permissions.html">Node.js 的文档</a>。按文档的说法，这是防止受信任的代码无意中碰到资源的“安全带”，并不是用来防范恶意代码的。本文是在 Node.js 26 上试的。</p></aside>
+<aside class="note"><p><strong>什么是 Node.js 的权限机制（Permission Model）</strong> 加上 <code>--permission</code> 启动之后，文件的读写、通信、启动命令等都会被拒绝，再用 <code>--allow-fs-read</code> 这样的选项一项一项地允许。说明见 <a href="https://nodejs.org/api/permissions.html">Node.js 的文档</a>。按文档的说法，这是用来防止受信任的代码无意中碰到资源的机制，并不是用来防范恶意代码的。本文是在 Node.js 26 上试的。</p></aside>
 <pre data-title="output" tabindex="0"><code><span class="c">$ node --permission --allow-fs-read=./notes count.mjs</span>
 8 words</code></pre>
 <p>什么都没发生。本地没有设置 <code>CI</code>，所以没有走到发送的那一行。然而，设置了和 CI 相同的环境变量之后，结果就变了。</p>
