@@ -15,7 +15,7 @@ Both faces are self-hosted, so every device shows the same type. Japanese and Ch
 | `index.html` | English page |
 | `ja/index.html` | Japanese page |
 | `zh/index.html` | Simplified Chinese page (`zh-Hans`) |
-| `story/index.html`, `ja/story/index.html`, `zh/story/index.html` | Development history in all three languages, as 16 slides that scroll sideways: the cover, two charts and one slide per chapter. Each slide ends with links to the releases, README versions and articles it mentions |
+| `story/index.html`, `ja/story/index.html`, `zh/story/index.html` | Development history in all three languages, as 15 slides that scroll sideways: the cover, two charts and one slide per chapter. Each slide ends with links to the releases, README versions and articles it mentions. The pointer to the Advent Calendar sits under the slides, whichever one is in view |
 | `advent/2026/index.html`, `ja/advent/2026/index.html`, `zh/advent/2026/index.html` | Advent Calendar 2026 index in all three languages. A title becomes a link on the day it is published |
 | `advent/2026/dayNN/index.html`, `zh/advent/2026/dayNN/index.html` | The English and Simplified Chinese editions of each day's article, with their figures in `advent/2026/images/` and `zh/advent/2026/images/`. The Japanese originals are on Zenn, and the Japanese index links there. These pages are generated from the article drafts, which are kept outside this repository, and committed as static HTML |
 | `advent/2026/post.css` | Styles for the article pages, built on the tokens in `style.css` |

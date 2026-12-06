@@ -402,6 +402,8 @@ p:not(.quote) q::after { content: "\201D"; }
 .slide.fig .cap { max-width: 60em; margin: 0; }
 .slide.cover .hero { padding: 0; }
 .slide.cover .hero-evidence { margin-top: clamp(40px, 5vw, 80px); }
+.slide.after .slide-in { min-height: 0; padding-block: clamp(48px, 6vw, 88px); }
+.slide.after h2, html:lang(ja) .slide.after h2, html:lang(zh) .slide.after h2 { font-size: clamp(23px, 2.6vw, 36px); }
 .slide-foot { margin-top: auto; padding-top: clamp(36px, 4.4vw, 64px); }
 .slide-links { display: grid; grid-template-columns: 172px minmax(0, 1fr); border-top: 1px solid var(--ink); }
 .slide-links-h { margin: 0; padding: 16px 20px 0 0; color: var(--muted); font: 500 10.5px/1.7 var(--mono); letter-spacing: var(--label); text-transform: uppercase; }
