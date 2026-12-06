@@ -1,0 +1,266 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Once a function is known to be pure, its trees can be freed all at once: RegionWindow — Almide</title>
+<meta name="description" content="Building one depth-19 binary tree uses about 16 MiB of heap in Almide&#x27;s Wasm, yet after 12 trees the top of the heap has moved only 128 bytes. How the compiler drops a tree by writing one address back, when it chooses to, and how far the checks reach.">
+<meta property="og:title" content="Once a function is known to be pure, its trees can be freed all at once: RegionWindow">
+<meta property="og:description" content="Building one depth-19 binary tree uses about 16 MiB of heap in Almide&#x27;s Wasm, yet after 12 trees the top of the heap has moved only 128 bytes. How the compiler drops a tree by writing one address back, when it chooses to, and how far the checks reach.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day06/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day06/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day06">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day06/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day06/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day06/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs</a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day06/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day06" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day06/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 6 · December 6, 2026</span></p>
+    <h1>Once a function is known to be pure, its trees can be freed all at once: RegionWindow</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 6 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed language built on the premise that AI writes the code. It produces WebAssembly (Wasm from here on) and native executables from the same source. In this calendar, odd days cover the big picture and the story, and even days cover records of what I tried and deeper dives. Today is an even day: reading the Wasm that was emitted, I write why yesterday's binary tree ran in a time level with Rust written with an arena allocator.</p>
+<p>Building one binary tree of depth 19 makes Almide's Wasm use about 16 MiB of heap. Yet after building 12 of them and counting them all, the top of the heap has moved only 128 bytes from where it was before the start.</p>
+<p>A function that walks the tree and frees its nodes one at a time is not in this Wasm. Each tree is dropped just by writing one address back. When memory is allocated and when it is freed is not written in the code. The compiler decides.</p>
+<p>Dropping everything together is fast. But if something still points at a tree that was dropped, things break. So the compiler chooses this way of dropping only when it can tell that the function that builds the tree and the function that counts it are pure.</p>
+<p>I go through what the dropping consists of, the conditions for choosing it, and how far the checks reach, in that order. After that I also write about how this optimization had become a little over four times slower while passing every check. At the end I have put together what you can take away even if you never use Almide.</p>
+<aside class="note"><p><strong>The heap and the top of the heap</strong> The heap is the region of memory a program allocates and uses while it runs. Almide's Wasm holds one address that says "everything from here on is unused", and new memory is cut off by moving that address forward. In this post I call that address the top of the heap. It also keeps, separately, a list for reusing memory that has been freed.</p></aside>
+<h2 id="sec-1">Without dropping them together, the nodes are freed one at a time</h2>
+<p>This is the binary tree program from yesterday. This is all of it.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">type</span> <span class="tok-type">Tree</span> <span class="tok-operator">=</span> <span class="tok-type">Leaf</span> <span class="tok-operator">|</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-type">Tree</span><span class="tok-operator">,</span> <span class="tok-type">Tree</span><span class="tok-operator">)</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Tree</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">depth</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-type">Leaf</span> <span class="tok-keyword">else</span> <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-variable">depth</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">))</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">:</span> <span class="tok-type">Tree</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-variable">t</span> <span class="tok-operator">{</span>
+  <span class="tok-type">Leaf</span> <span class="tok-operator">=&gt;</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+  <span class="tok-type">Node</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">,</span> <span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">l</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">r</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">var</span> <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+  <span class="tok-keyword">var</span> <span class="tok-variable">i</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+  <span class="tok-keyword">while</span> <span class="tok-variable">i</span> <span class="tok-operator">&lt;</span> <span class="tok-number">12</span> <span class="tok-operator">{</span>
+    <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-variable">total</span> <span class="tok-operator">+</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-function">make</span><span class="tok-operator">(</span><span class="tok-number">19</span><span class="tok-operator">))</span>
+    <span class="tok-variable">i</span> <span class="tok-operator">=</span> <span class="tok-variable">i</span> <span class="tok-operator">+</span> <span class="tok-number">1</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">total</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>A <code>Tree</code> is either a leaf (<code>Leaf</code>) or a node with two children (<code>Node</code>). <code>make</code> takes a depth and builds a tree, and <code>check</code> counts the leaves and nodes. <code>main</code> builds a depth-19 tree and counts it, 12 times over, and prints the total, <code>12582900</code>. No instruction to allocate memory, and none to free it.</p>
+<p>The thing to look at is <code>check(make(19))</code>. The moment <code>check</code> returns the count, the whole tree is no longer needed.</p>
+<p>Today's optimization can be turned off with the environment variable <code>ALMIDE_REGION_OFF=1</code>. First I build with it off and read the inside of the loop in the Wasm. This is the text format, and the annotations are mine.</p>
+<pre data-title="wat" tabindex="0"><code>i64.const 19
+call 10        <span class="c">;; make(19)</span>
+local.tee 55   <span class="c">;; keep the tree's address</span>
+call 11        <span class="c">;; check(tree)</span>
+local.get 55
+call 13        <span class="c">;; free the tree</span>
+i64.add</code></pre>
+<p>Function 13 is one the compiler generated. It lowers the count of references pointing at a node by one, and when that reaches 0 it calls itself on the left and right children and finally frees the node. One tree allocates about 520,000 nodes. It visits and frees them one at a time.</p>
+<h2 id="sec-2">Built the ordinary way, it comes down to writing one address back</h2>
+<p>Build the same source the ordinary way and the loop changes to this.</p>
+<pre data-title="wat" tabindex="0"><code>i32.const 60
+call 4                <span class="c">;; set up a 60-byte save area</span>
+local.set 7
+local.get 7
+global.get 0          <span class="c">;; the address of the top of the heap</span>
+i32.store offset=12   <span class="c">;; goes into the save area</span>
+<span class="c">;; (omitted: the free-block list is copied into the save area and emptied)</span>
+i64.const 19
+call 6                <span class="c">;; make(19)</span>
+local.tee 55
+call 7                <span class="c">;; check(tree)</span>
+<span class="c">;; (omitted: the peak usage is recorded and the list is put back)</span>
+local.get 7
+i32.load offset=12
+global.set 0          <span class="c">;; put the top of the heap back to the original address</span>
+local.get 7
+call 5                <span class="c">;; free the save area</span>
+i64.add</code></pre>
+<p>The call that frees the tree is gone. The function that frees it is no longer in the output either.</p>
+<p>Global variable 0 is the top of the heap. This code saves that address before building the tree and writes it back once the count is done. The moment it is written back, the nodes cut off in between all go back to being unused together. Figure 1 draws this.</p>
+<figure><a href="../images/almide-advent-2026-day06-window.en.png"><img src="../images/almide-advent-2026-day06-window.en.png" alt="The first row is the heap before the tree is built: the address of the top is saved. The second row is while the tree is built and counted: one tree&#x27;s nodes, about 520,000 of them and about 16 MiB, have been cut off and the top has moved forward. The third row is after the count is done: the saved address is written back to the top, and the place where the nodes were goes back to counting as unused. After 12 trees, the top has moved only 128 bytes from where it was before the start." loading="lazy"></a><figcaption>Figure 1: The heap before the tree is built, while it is built and counted, and after the count is done. Not drawn to scale.</figcaption></figure>
+<p>This span, from saving the address to writing it back, is the RegionWindow of the title. It is the name used inside the compiler: the region is "a section of memory that can be dropped together", and the window is "the extent of the expression over which that section is alive".</p>
+<aside class="note"><p><strong>What it is called elsewhere</strong> Dropping by saving a position and writing it back is known elsewhere as mark / release. Research on having the compiler decide that span automatically is region inference. Tofte and Talpin started it, and <a href="https://github.com/melsman/mlkit">ML Kit</a>, a compiler for Standard ML, implements it. A span decided by the inference is inserted into the code as a region that lives only for the duration of an expression (<code>letregion</code>). Of all that, what the Almide compiler finds is only the shape <code>check(make(19))</code>. The original paper is <a href="https://doi.org/10.1006/inco.1996.2613">Region-Based Memory Management</a>.</p></aside>
+<p>I measured the effect (Table 1). The native executable has the same optimization, and the same environment variable turns it off.</p>
+<p class="tcap"><strong>Table 1: A build with this optimization and a build with it off</strong> (Almide 0.70.1. Times are the median of 15 runs; native and Wasm were measured on different machines)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>Built the ordinary way</th><th>Optimization off</th></tr></thead><tbody><tr><td>Native run time</td><td><strong>0.095 seconds</strong></td><td>0.486 seconds</td></tr><tr><td>Wasm run time</td><td><strong>62.0 milliseconds</strong></td><td>116.8 milliseconds</td></tr><tr><td>Wasm size</td><td><strong>1,763 bytes</strong></td><td>2,376 bytes</td></tr><tr><td>Number of functions in the Wasm</td><td><strong>13</strong></td><td>20</td></tr></tbody></table></div>
+<p>Natively the time came to about a fifth. The Wasm also gets smaller, because the function that frees the tree and its helpers are no longer needed.</p>
+<p>Writing an address back is a blunt operation, though. If something still points at a node made in that span, it ends up reading memory that was dropped.</p>
+<h2 id="sec-3">Dropping together is chosen only for shapes where the tree is known not to leak out</h2>
+<p>So the compiler chooses this way of dropping only when it can tell that the values made in that span do not leak out. It looks at two things: the bodies of the functions and the shape of the call.</p>
+<h3>The functions are pure</h3>
+<p>Pure here means something narrower than the usual "has no side effects". It means the body of the function is made only of the following fixed set of parts.</p>
+<ul><li>Number, boolean and string literals, operators, and local variables and assignments to them</li><li><code>if</code>, <code>match</code>, blocks, <code>while</code>, <code>for</code> over a range, and <code>break</code> and <code>continue</code></li><li>Building values such as tuples, records, <code>Option</code> and <code>Result</code>, and <code>Node(…)</code>, and taking their contents out</li><li>Calls to other functions judged pure, and the functions of the <code>int</code>, <code>float</code>, <code>math</code> and <code>bool</code> modules</li></ul>
+<p>If there is even one thing other than these, the function is treated as not pure. I/O, reading or writing a top-level variable, the functions of the <code>string</code> and <code>list</code> modules, and lambdas are all outside the set. A function declared as doing I/O (<code>effect fn</code>), a generic function, and a function with a <code>mut</code> parameter are removed from the candidates before the body is looked at.</p>
+<p><code>make</code> calls itself. So the compiler first assumes every function is pure, then removes the functions that contain a part outside the set and the functions that call them. The functions that remain are pure.</p>
+<h3>The call has the shape <code>check(make(19))</code></h3>
+<p>But having pure functions is not enough to be dropped together. There are three conditions.</p>
+<ul><li>The outer function is pure and returns a number, a boolean or <code>Unit</code></li><li>The tree passed to the outer function is built on the spot by a call to a pure function</li><li>Every other argument, including those of the inner function, is a number or a boolean</li></ul>
+<p>The first closes the exit. If what comes back is a number, no part of the tree can be carried out. The other two close the entrance, so that a tree built outside the span does not get in.</p>
+<p>The result of the judgment can be seen at build time.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ ALMIDE_REGION_DEBUG=1 almide build btrees.almd --target wasm -o btrees.wasm</span>
+[region] pure fns: check make
+[region] window at call #1</code></pre>
+<p><code>pure fns</code> lists the functions judged pure, and <code>window at call #1</code> is the mark that says "drop everything together at this call". (Repeats of the same line are omitted.)</p>
+<p>With the same tree, I tried breaking the shape a little at a time (Table 2).</p>
+<p class="tcap"><strong>Table 2: The judgment when the code is written differently</strong> (Almide 0.70.1, <code>--target wasm</code>)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>How it is written</th><th>Functions judged pure</th><th>How the tree is dropped</th></tr></thead><tbody><tr><td><code>check(make(19))</code></td><td>check make</td><td>dropped together</td></tr><tr><td><code>let t = make(19)</code>, then <code>check(t) + check(t)</code></td><td>check make</td><td>freed one at a time</td></tr><tr><td><code>println</code> called inside <code>check</code></td><td>make</td><td>freed one at a time</td></tr><tr><td><code>let m = mirror(make(19))</code>. <code>mirror</code> returns a tree with left and right swapped</td><td>check make mirror</td><td>freed one at a time</td></tr></tbody></table></div>
+<p>A program that cannot be dropped together is not an error either. It is simply built the ordinary way, counting references per node and freeing them one at a time.</p>
+<h2 id="sec-4">Natively, a copy of the tree type is made and its contents are read with <code>unsafe</code></h2>
+<p>A native executable is made by having the compiler write out Rust code and hand it to rustc. The same thing is done there. The types it applies to are narrower than for Wasm: today, only those made, like <code>Tree</code>, of nothing but numbers and types of the same form. Reading the Rust that <code>almide build</code> wrote out partway through the build, the <code>check(make(19))</code> in the loop had turned into a call to the following function.</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">almd___rgn_window_0</span><span class="tok-operator">(</span><span class="tok-variable">v0</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-variable">i64</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">v3</span> <span class="tok-operator">=</span> <span class="tok-function">almide_region_save</span><span class="tok-operator">();</span>
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> <span class="tok-variable">v1</span><span class="tok-operator">:</span> <span class="tok-type">AlmdRec1</span> <span class="tok-operator">=</span> <span class="tok-function">almd___rgn_make</span><span class="tok-operator">(</span><span class="tok-variable">v0</span><span class="tok-operator">);</span>
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> <span class="tok-variable">v2</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span> <span class="tok-operator">=</span> <span class="tok-function">almd___rgn_check</span><span class="tok-operator">(&amp;</span><span class="tok-variable">v1</span><span class="tok-operator">);</span>
+    <span class="tok-function">almide_region_restore</span><span class="tok-operator">(</span><span class="tok-variable">v3</span><span class="tok-operator">);</span>
+    <span class="tok-variable">v2</span>
+<span class="tok-operator">}</span></code></pre>
+<p>(A <code>drop(v1)</code> line that does nothing and the comment lines are omitted.)</p>
+<p><code>almide_region_save</code> saves the current position of the region used for allocating together (the arena). <code>almide_region_restore</code> goes back to that position. <code>almd___rgn_make</code> and <code>almd___rgn_check</code> are copies of <code>make</code> and <code>check</code>, and a copy had been made of the tree type too.</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-comment">/// variant `__rgn_Tree`</span>
+<span class="tok-operator">#[</span><span class="tok-function">derive</span><span class="tok-operator">(</span><span class="tok-type">Clone</span><span class="tok-operator">,</span> <span class="tok-type">Copy</span><span class="tok-operator">)]</span>
+<span class="tok-keyword">enum</span> <span class="tok-type">AlmdRec1</span> <span class="tok-operator">{</span>
+    <span class="tok-type">C0</span><span class="tok-operator">,</span>
+    <span class="tok-type">C1</span><span class="tok-operator">(</span><span class="tok-type">AlmideRgn</span><span class="tok-operator">&lt;</span><span class="tok-type">AlmdRec1</span><span class="tok-operator">&gt;,</span> <span class="tok-type">AlmideRgn</span><span class="tok-operator">&lt;</span><span class="tok-type">AlmdRec1</span><span class="tok-operator">&gt;),</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The copied type does not hold its children in <code>Box</code>. It holds them as a value that only points at an address inside the arena (<code>AlmideRgn</code>). It can be passed just by copying, and there is nothing to do to free it. The part that reads the contents of an <code>AlmideRgn</code> looks like this.</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">deref</span><span class="tok-operator">(&amp;</span><span class="tok-keyword">self</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-operator">&amp;</span><span class="tok-type">T</span> <span class="tok-operator">{</span> <span class="tok-keyword">unsafe</span> <span class="tok-operator">{</span> <span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-number">0</span><span class="tok-operator">.</span><span class="tok-function">as_ref</span><span class="tok-operator">()</span> <span class="tok-operator">}</span> <span class="tok-operator">}</span></code></pre>
+<aside class="note"><p><strong>What is <code>unsafe</code>?</strong> The Rust compiler lets through only code whose memory safety it can check for itself. An operation it cannot check (reading what a raw pointer points to, for example) can be written only inside a range marked <code>unsafe</code>. It does not mean dangerous code; it is a mark that says "the side that wrote this vouches that it is correct". Rust itself is built the same way: the standard library's <code>Vec</code>, and <code>Waker</code>, which supports asynchronous processing, are written with <code>unsafe</code> inside and show only a safe way of using them to the outside. It is described in <a href="https://doc.rust-lang.org/book/ch20-01-unsafe-rust.html">The Rust Programming Language</a>.</p></aside>
+<p><code>AlmideRgn</code> only holds an address (<code>NonNull</code>) and has no lifetime. So Rust's borrow checker cannot track whether what it points to is still alive. What vouches that it is alive is the compiler's purity judgment.</p>
+<p>So what happens if the judgment is wrong? Memory is read after the position has been put back. Until that place is reused for the next tree the old values are still there, so it does not crash and the old values simply come back. After it is reused, other data is read as a node. That is what Rust calls undefined behaviour (a state in which the compiler does not guarantee what happens). When I created that state on purpose, the program read an invalid address and terminated abnormally.</p>
+<p>So I prepared a checked build that stops on the spot if an address is read after the position has been put back. It is 30% slower on the binary tree and 52% slower on another tree program, so it is not in the builds that are distributed. Instead, the tests that run automatically on every change (CI) run the whole set of language specification tests with this build.</p>
+<p>I also ran the emitted code under Miri. It reported no undefined behaviour. How the region that holds the nodes is built, and the conditions of the Miri run, are in "Measurement conditions" at the end.</p>
+<aside class="note"><p><strong>What is Miri?</strong> A tool that executes a Rust program one step at a time in its intermediate representation and, when undefined behaviour occurs (reading freed memory, reading out of bounds, and so on), stops on the spot and reports it. It is developed by the Rust project. It examines only the executions that actually ran, so no report means "none was found in that execution". It is described in <a href="https://github.com/rust-lang/miri">the Miri repository</a>.</p></aside>
+<h2 id="sec-5">All 28 certificates are accepted, but the purity judgment is not proved yet</h2>
+<p>The Wasm also goes through the check shown on day 3: the compiler emits a record of what it did (a certificate), and a program separate from the compiler (the checker) checks it.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide verify btrees.almd</span>
+<span class="g">ACCEPT</span>  ownership        make
+<span class="g">ACCEPT</span>  ownership        check
+<span class="g">ACCEPT</span>  ownership        main
+almide-verify 0.2.0: 28 witness(es), 28 accepted, 0 rejected, 0 uncertified -&gt; <span class="g">CERTIFIED</span></code></pre>
+<p>(These are 4 of the 32 lines. A witness is one certificate.)</p>
+<p>The certificate for <code>main</code> is accepted too. When I did the same thing with an earlier version (0.69.0), this was different. At the place where it drops together, <code>main</code> does not free the tree one node at a time, so it cannot emit a certificate saying "freed". It wrote no lie: it reported "no certificate" for <code>main</code>, and the overall verdict was INCOMPLETE.</p>
+<p>A later change made it possible to write the write-back of the address at the end of the span into the certificate as a kind of freeing. The checker confirms, against the bytes of the output, that the write-back stated in the certificate is really inside that span of the actual Wasm. The property that a write-back which frees only the blocks cut off in its own span frees every block cut off in that span is proved in Rocq (a tool that checks proofs by machine). This proof, though, is about a model that mirrors how the Wasm behaves at run time. The native Rust code is not covered by it.</p>
+<p>That the purity judgment is correct is not proved yet. The repository's <a href="https://github.com/almide/almide/blob/v0.70.1/docs/contracts/proven-vs-trusted.md">table of what is proved and what is trusted</a> also classes it among the things trusted provisionally.</p>
+<h2 id="sec-6">Every check passed, and it had become a little over four times slower</h2>
+<p>This optimization once stopped applying natively. A new path in the compiler was building the nodes one at a time with <code>Box</code>.</p>
+<p>The binary tree's time became a little over four times as long. And yet every CI check passed. Turning the optimization off did not change the time, which means it had not been applying even before it was turned off. I noticed because I measured again side by side with other languages.</p>
+<p>After fixing it, I added one rule to the checks. Today's program is measured in the same run as another program that builds almost the same number of nodes, and it fails if today's program takes more than 15% longer.</p>
+<h2 id="sec-7">What you can take away even if you never use Almide</h2>
+<p>Getting slower while every test still passes happens in any program that has a cache or an optimization. That is because a mechanism for making things faster does not change the answer when it breaks. To notice, you write one test that compares the time of a run done the ordinary way with the time of a run with that mechanism turned off.</p>
+<p>Let's look at it with a small Python program (<code>cache.py</code>). It calls a heavy computation, <code>heavy</code>, 2,000 times and prints the sum of the answers and the time it took.</p>
+<pre data-title="python" tabindex="0"><code>import functools, sys, time
+
+def heavy(n, at=None):              # stand-in for heavy work; at: time to log
+    return sum(i * i for i in range(n))
+
+if "--no-cache" not in sys.argv:    # --no-cache turns the cache off
+    heavy = functools.cache(heavy)  # same args: returns the remembered answer
+
+start = time.perf_counter()
+total = 0
+for i in range(2000):               # 2,000 calls; n takes only 10 values
+    n = 20000 + i % 10
+    if "--with-time" in sys.argv:   # --with-time passes the time as well
+        total += heavy(n, time.time())
+    else:
+        total += heavy(n)
+print(f"answer {total}  time {time.perf_counter() - start:.3f} s")</code></pre>
+<p><code>n</code> takes only 10 different values, so with the cache the computation is done only 10 times. Run with <code>--no-cache</code>, it turns the cache off and computes all 2,000 times.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 cache.py</span>
+answer 5336534300108000  time 0.004 s
+<span class="c">$ python3 cache.py --no-cache</span>
+answer 5336534300108000  time 0.766 s</code></pre>
+<p>The cache is working, so the run done the ordinary way finishes far sooner.</p>
+<p>Next, run it with <code>--with-time</code>. The idea is that the program was changed to pass the current time to <code>heavy</code> as well, so that it can be logged.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 cache.py --with-time</span>
+answer 5336534300108000  time 0.784 s
+<span class="c">$ python3 cache.py --with-time --no-cache</span>
+answer 5336534300108000  time 0.774 s</code></pre>
+<p>The answer is the same all four times. But once the current time is passed, turning the cache off does not change how long it takes. The current time is different on every call, so no two calls have the same arguments any more, and the cache never hits even once. A test that checks the answer cannot notice this.</p>
+<p>To make it a test, you check that "the time of a run done the ordinary way is less than half the time with <code>--no-cache</code>". At the point where the program is changed to pass the current time, this test fails. It is not set in seconds, as "within so many seconds", because the seconds change when the machine changes. An example of the test is in "Measurement conditions" at the end.</p>
+<p>What happened with Almide's binary tree was the same thing: turning the optimization off did not change the time. Almide's CI has a check of the same shape too, and after the fix I put today's program under it as well. It fails if the time of the build with the optimization off does not reach 1.3 times that of the ordinary build. The real thing is in <a href="https://github.com/almide/almide/blob/v0.70.1/scripts/check-perf-ratio.sh"><code>scripts/check-perf-ratio.sh</code></a> in the repository.</p>
+<h2 id="sec-8">Write what is trusted in the same place as the speed number</h2>
+<p>The optimization that drops a tree all at once is, if written by hand in Rust, the work of putting lifetime annotations on an arena allocator or rewriting the tree so that nodes are referred to by index. Almide does it with nothing made to be written. But the purity judgment underneath it is, even now, only watched by the checked build. It has not been replaced by a proof. The <code>unsafe</code> code that implements the region holding the nodes together is not proved either; it is only checked by tests and Miri. If I put out the number 0.095 seconds, I think that belongs in the same post too.</p>
+<p>Tomorrow I write about stopping, before the build, code added by AI that tries to send a file out. It is stopped even when that code sits in a branch that never runs.</p>
+<details><summary>Measurement conditions (for anyone who wants to check the numbers or measure again)</summary>
+<p>The Wasm size and number of functions, the heap numbers, the loop's instruction sequence, the <code>almide verify</code> output and the judgments in Table 2 were taken on November 30, 2026 with <code>almide 0.70.1 (release, 64c6611ad)</code>. The machine is an M4 Pro Mac (macOS 26.3). The heap numbers are the values of two addresses the Wasm shows to the outside (the top of the heap, and the furthest position it has reached), read before and after the run. One tree cuts off 524,287 nodes, which was 16,777,312 bytes. The loop's instruction sequence is the Wasm bytes turned into text by a short script, and the number of functions includes the two imports.</p>
+<p>The native times in Table 1 were measured on November 30 on a GCE n2-standard-8 (Ubuntu 24.04, Rust 1.100.1). They are the median of 15 runs of what <code>almide build --release</code> built. It is the same measurement as day 5's tables: the two values taken were 0.095 and 0.095 seconds, and 0.486 and 0.465 seconds with the optimization off. Measured again on December 1 on another VM, they were 0.101 and 0.517 seconds. The build with the optimization off is given <code>ALMIDE_REGION_OFF=1</code> and <code>--allow-switch ALMIDE_REGION_OFF</code>.</p>
+<p>The Wasm times in Table 1 were measured on December 1 with Node.js 26.13.1 on the same Mac. The build is <code>--target wasm</code>. They are the median of 15 measurements, with the order rotated, of the time from loading the Wasm to the end of the run, and include Node.js's start-up time.</p>
+<p>The native Rust code was taken from the <code>main.rs</code> that <code>almide build --release</code> wrote out into its working folder on a GCE VM on December 1. The Rust that <code>almide btrees.almd --target rust</code> prints comes from a path that has been there longer, and its names and form differ a little.</p>
+<p>That no certificate came out for <code>main</code> and the overall verdict was INCOMPLETE is a record taken on November 15 with 0.69.0. Between 0.69.0 and 0.70.1 there are 0.69.1 and 0.70.0. The change that made it possible to write the write-back into the certificate went in on November 25.</p>
+<p>The 30% and 52% for the checked build are a measurement record kept in the compiler's source.</p>
+<p>"A little over four times" is the ratio of 505.4 milliseconds before the fix to 114.2 milliseconds after it, measured on November 5 on a GCE n2-standard-8. Both are the median of 11 runs, with Almide being 0.69.0, then in development, built with <code>almide build --release</code>. When it was measured the day before side by side with Rust and MoonBit, it took 63.6 milliseconds on a different machine. "Turning the optimization off did not change the time" refers to the fact that, with the compiler before the fix, the time of the build with the optimization off was 0.995 times that of the ordinary build. It is a record in <code>scripts/perf-ratio-baseline.txt</code> in the repository. The limit of 15% (1.15 as a ratio of times) and the 1.3 times required of the build with the optimization off are written in <code>scripts/check-perf-ratio.sh</code>. The two programs compared are one that builds 24 trees of depth 19 and one that builds 12 trees of depth 20.</p>
+<p>A native executable holds one region for laying nodes out together (the arena in the text) per thread. The region starts as a 64 KiB block of memory, and each time it runs short a block twice the size of the previous one is added (up to 64 MiB). A block once allocated is neither freed nor moved until the thread ends. That is why an address from after the position was put back still points at allocated memory. <code>AlmideRgn</code> holds a raw pointer, so it is neither <code>Send</code> nor <code>Sync</code>. <code>deref</code> has the form of a safe function. In Rust written by hand it would be an <code>unsafe fn</code>, but the only thing that writes out code using this type is the compiler, so it has this form. The <code>almd___rgn_window_0</code> in the text has no mechanism for putting the position back when there is a panic partway through. In that case the region's position just stays advanced, and memory that was put back is not read.</p>
+<p>The emitted Rust was run under Miri on December 5. A program shrunk to a tree depth of 12 and 3 repetitions was written out, together with the runtime's source, as one crate and run with <code>cargo miri run</code> on nightly-2026-08-01. Neither Stacked Borrows nor Tree Borrows reported undefined behaviour, and the output was the correct <code>24573</code>. However, the code for this region uses a cast from an integer back to a pointer in one place, so it cannot be run with <code>-Zmiri-strict-provenance</code>. What I used was a version of 0.70.0 still in development that I had at hand (250fb6dc3). Within the compiler, the source of the code for this region and of the part that writes out the code that saves the position and puts it back is the same as in 0.70.1.</p>
+<p>I also made, from the emitted code, a program that deliberately reads an <code>AlmideRgn</code> value after the position has been put back. Before the place is reused it returns the old value, and Miri reports nothing either. After it is overwritten with a value of another type, Miri reports undefined behaviour (a dangling reference), and the executable built with optimization ended with SIGSEGV.</p>
+<p>The example of the test from the take-away section is <code>check.py</code>. It runs <code>cache.py</code> five times each with the arguments it was given as they are and with <code>--no-cache</code> added, and compares the medians of the times. If the time of the run done the ordinary way is less than half, it ends with exit code 0, and otherwise with 1.</p>
+<pre data-title="python" tabindex="0"><code>import statistics, subprocess, sys
+
+def seconds(*flags):                   # median of 5 cache.py runs
+    runs = []
+    for _ in range(5):
+        out = subprocess.run([sys.executable, "cache.py", *flags],
+                             capture_output=True, text=True, check=True).stdout
+        runs.append(float(out.split()[3]))
+    return statistics.median(runs)
+
+flags = sys.argv[1:]
+usual, off = seconds(*flags), seconds(*flags, "--no-cache")
+print(f"ordinary {usual:.3f} s  cache off {off:.3f} s")
+sys.exit(0 if usual &lt; off / 2 else 1)  # not under half: not working</code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 check.py; echo $?</span>
+ordinary 0.004 s  cache off 0.775 s
+0
+<span class="c">$ python3 check.py --with-time; echo $?</span>
+ordinary 0.766 s  cache off 0.775 s
+1</code></pre>
+<p>These were run on December 6 with Python 3.14.6 on the same Mac. Running each of the four commands in the text three times, the one with no arguments took 0.004 seconds all three times, and the other three took 0.766 to 0.784 seconds.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day05/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day06">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
