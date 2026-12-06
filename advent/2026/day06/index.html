@@ -176,63 +176,42 @@ almide-verify 0.2.0: 28 witness(es), 28 accepted, 0 rejected, 0 uncertified -&gt
 <p>That the purity judgment is correct is not proved yet. The repository's <a href="https://github.com/almide/almide/blob/v0.70.1/docs/contracts/proven-vs-trusted.md">table of what is proved and what is trusted</a> also classes it among the things trusted provisionally.</p>
 <h2 id="sec-6">Every check passed, and it had become a little over four times slower</h2>
 <p>This optimization once stopped applying natively. A new path in the compiler was building the nodes one at a time with <code>Box</code>.</p>
-<p>The binary tree's time became a little over four times as long. And yet every CI check passed. Turning the optimization off did not change the time (a ratio of 0.995), which means it had not been applying even before it was turned off. I noticed because I measured again side by side with other languages.</p>
-<p>After fixing it, I added one rule to the checks. Two programs that build almost the same number of nodes are measured in the same run, and it fails if the ratio of their times goes above 1.15.</p>
+<p>The binary tree's time became a little over four times as long. And yet every CI check passed. Turning the optimization off did not change the time, which means it had not been applying even before it was turned off. I noticed because I measured again side by side with other languages.</p>
+<p>After fixing it, I added one rule to the checks. Today's program is measured in the same run as another program that builds almost the same number of nodes, and it fails if today's program takes more than 15% longer.</p>
 <h2 id="sec-7">What you can take away even if you never use Almide</h2>
-<p>Today's story is about one program, a binary tree, and one compiler. But the accident where every test passes and only the optimization stops working happens in any program that has a cache. I reproduce it in Python. This is <code>app.py</code>.</p>
-<pre data-title="python" tabindex="0"><code>import functools, os
-from dataclasses import dataclass
+<p>Getting slower while every test still passes happens in any program that has a cache or an optimization. That is because a mechanism for making things faster does not change the answer when it breaks. To notice, you write one test that compares the time of a run done the ordinary way with the time of a run with that mechanism turned off.</p>
+<p>Let's look at it with a small Python program (<code>cache.py</code>). It calls a heavy computation, <code>heavy</code>, 2,000 times and prints the sum of the answers and the time it took.</p>
+<pre data-title="python" tabindex="0"><code>import functools, sys, time
 
-@dataclass(frozen=True)
-class Query:
-    n: int
+def heavy(n, at=None):              # stand-in for heavy work; at: time to log
+    return sum(i * i for i in range(n))
 
-def heavy(q):                              # stands in for a heavy computation
-    return sum(i * i for i in range(q.n))
+if "--no-cache" not in sys.argv:    # --no-cache turns the cache off
+    heavy = functools.cache(heavy)  # same args: returns the remembered answer
 
-if not os.environ.get("CACHE_OFF"):        # CACHE_OFF=1 turns the cache off
-    heavy = functools.lru_cache(maxsize=None)(heavy)
-
-print(sum(heavy(Query(20000 + i % 10)) for i in range(2000)))</code></pre>
-<p>It calls the heavy computation 2,000 times, but there are only 10 different arguments, so if the cache works the computation is done only 10 times. With the environment variable <code>CACHE_OFF=1</code>, it computes every time without going through the cache. It is a switch that turns the optimization off, the same as Almide's <code>ALMIDE_REGION_OFF=1</code>.</p>
-<p>With this switch, a check that compares the time of a run with it on and a run with it off can be written. This is <code>onoff.py</code>.</p>
-<pre data-title="python" tabindex="0"><code>import os, statistics, subprocess, sys, time
-
-def seconds(env):
-    start = time.perf_counter()
-    subprocess.run([sys.executable, sys.argv[1]], env={**os.environ, **env}, stdout=subprocess.DEVNULL, check=True)
-    return time.perf_counter() - start
-
-on, off = [], []
-for _ in range(5):                         # alternate on and off runs
-    on.append(seconds({}))
-    off.append(seconds({"CACHE_OFF": "1"}))
-ratio = statistics.median(on) / statistics.median(off)
-print(f"on {statistics.median(on):.3f} s  off {statistics.median(off):.3f} s  ratio {ratio:.2f}")
-sys.exit(0 if ratio &lt; 0.5 else 1)          # off is no slower: not working</code></pre>
-<pre data-title="output" tabindex="0"><code><span class="c">$ python3 app.py</span>
-5336534300108000
-<span class="c">$ python3 onoff.py app.py; echo $?</span>
-on 0.024 s  off 0.791 s  ratio 0.03
-0</code></pre>
-<p>The run with the cache on finishes in 0.03 times the time of the run with it off. If the ratio is below 0.5, it passes.</p>
-<p>Now suppose the time of the query was added to the key so that it could be logged. Call the changed version <code>app_changed.py</code>.</p>
-<pre data-title="diff" tabindex="0"><code>-import functools, os
-+import functools, os, time
-
- class Query:
-     n: int
-+    at: float
-
--print(sum(heavy(Query(20000 + i % 10)) for i in range(2000)))
-+print(sum(heavy(Query(20000 + i % 10, time.time())) for i in range(2000)))</code></pre>
-<pre data-title="output" tabindex="0"><code><span class="c">$ python3 app_changed.py</span>
-5336534300108000
-<span class="c">$ python3 onoff.py app_changed.py; echo $?</span>
-on 0.795 s  off 0.793 s  ratio 1.00
-1</code></pre>
-<p>The output is the same as before the change, so every test that looks at the answer passes. But the time is different on every call, so the cache never hits even once. What tells you so is the ratio of 1.00: the time is the same with it on or off. It is the same shape as Almide's binary tree, where turning the optimization off did not change the time (a ratio of 0.995).</p>
-<p>The limit is set as a ratio rather than in seconds because the seconds change when the machine changes. Almide's CI, for the same reason, watches the ratio of the times of two programs that build almost the same number of nodes. The real thing is <a href="https://github.com/almide/almide/blob/v0.70.1/scripts/check-perf-ratio.sh"><code>scripts/check-perf-ratio.sh</code></a> in the repository.</p>
+start = time.perf_counter()
+total = 0
+for i in range(2000):               # 2,000 calls; n takes only 10 values
+    n = 20000 + i % 10
+    if "--with-time" in sys.argv:   # --with-time passes the time as well
+        total += heavy(n, time.time())
+    else:
+        total += heavy(n)
+print(f"answer {total}  time {time.perf_counter() - start:.3f} s")</code></pre>
+<p><code>n</code> takes only 10 different values, so with the cache the computation is done only 10 times. Run with <code>--no-cache</code>, it turns the cache off and computes all 2,000 times.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 cache.py</span>
+answer 5336534300108000  time 0.004 s
+<span class="c">$ python3 cache.py --no-cache</span>
+answer 5336534300108000  time 0.766 s</code></pre>
+<p>The cache is working, so the run done the ordinary way finishes far sooner.</p>
+<p>Next, run it with <code>--with-time</code>. The idea is that the program was changed to pass the current time to <code>heavy</code> as well, so that it can be logged.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 cache.py --with-time</span>
+answer 5336534300108000  time 0.784 s
+<span class="c">$ python3 cache.py --with-time --no-cache</span>
+answer 5336534300108000  time 0.774 s</code></pre>
+<p>The answer is the same all four times. But once the current time is passed, turning the cache off does not change how long it takes. The current time is different on every call, so no two calls have the same arguments any more, and the cache never hits even once. A test that checks the answer cannot notice this.</p>
+<p>To make it a test, you check that "the time of a run done the ordinary way is less than half the time with <code>--no-cache</code>". At the point where the program is changed to pass the current time, this test fails. It is not set in seconds, as "within so many seconds", because the seconds change when the machine changes. An example of the test is in "Measurement conditions" at the end.</p>
+<p>What happened with Almide's binary tree was the same thing: turning the optimization off did not change the time. Almide's CI has a check of the same shape too, and after the fix I put today's program under it as well. It fails if the time of the build with the optimization off does not reach 1.3 times that of the ordinary build. The real thing is in <a href="https://github.com/almide/almide/blob/v0.70.1/scripts/check-perf-ratio.sh"><code>scripts/check-perf-ratio.sh</code></a> in the repository.</p>
 <h2 id="sec-8">Write what is trusted in the same place as the speed number</h2>
 <p>The optimization that drops a tree all at once is, if written by hand in Rust, the work of putting lifetime annotations on an arena allocator or rewriting the tree so that nodes are referred to by index. Almide does it with nothing made to be written. But the purity judgment underneath it is, even now, only watched by the checked build. It has not been replaced by a proof. The <code>unsafe</code> code that implements the region holding the nodes together is not proved either; it is only checked by tests and Miri. If I put out the number 0.095 seconds, I think that belongs in the same post too.</p>
 <p>Tomorrow I write about stopping, before the build, code added by AI that tries to send a file out. It is stopped even when that code sits in a branch that never runs.</p>
@@ -243,11 +222,32 @@ on 0.795 s  off 0.793 s  ratio 1.00
 <p>The native Rust code was taken from the <code>main.rs</code> that <code>almide build --release</code> wrote out into its working folder on a GCE VM on December 1. The Rust that <code>almide btrees.almd --target rust</code> prints comes from a path that has been there longer, and its names and form differ a little.</p>
 <p>That no certificate came out for <code>main</code> and the overall verdict was INCOMPLETE is a record taken on November 15 with 0.69.0. Between 0.69.0 and 0.70.1 there are 0.69.1 and 0.70.0. The change that made it possible to write the write-back into the certificate went in on November 25.</p>
 <p>The 30% and 52% for the checked build are a measurement record kept in the compiler's source.</p>
-<p>"A little over four times" is the ratio of 505.4 milliseconds before the fix to 114.2 milliseconds after it, measured on November 5 on a GCE n2-standard-8. Both are the median of 11 runs, with Almide being 0.69.0, then in development, built with <code>almide build --release</code>. When it was measured the day before side by side with Rust and MoonBit, it took 63.6 milliseconds on a different machine. The ratio's limit of 1.15 is written in <code>scripts/check-perf-ratio.sh</code> in the repository. The two programs compared are one that builds 24 trees of depth 19 and one that builds 12 trees of depth 20.</p>
+<p>"A little over four times" is the ratio of 505.4 milliseconds before the fix to 114.2 milliseconds after it, measured on November 5 on a GCE n2-standard-8. Both are the median of 11 runs, with Almide being 0.69.0, then in development, built with <code>almide build --release</code>. When it was measured the day before side by side with Rust and MoonBit, it took 63.6 milliseconds on a different machine. "Turning the optimization off did not change the time" refers to the fact that, with the compiler before the fix, the time of the build with the optimization off was 0.995 times that of the ordinary build. It is a record in <code>scripts/perf-ratio-baseline.txt</code> in the repository. The limit of 15% (1.15 as a ratio of times) and the 1.3 times required of the build with the optimization off are written in <code>scripts/check-perf-ratio.sh</code>. The two programs compared are one that builds 24 trees of depth 19 and one that builds 12 trees of depth 20.</p>
 <p>A native executable holds one region for laying nodes out together (the arena in the text) per thread. The region starts as a 64 KiB block of memory, and each time it runs short a block twice the size of the previous one is added (up to 64 MiB). A block once allocated is neither freed nor moved until the thread ends. That is why an address from after the position was put back still points at allocated memory. <code>AlmideRgn</code> holds a raw pointer, so it is neither <code>Send</code> nor <code>Sync</code>. <code>deref</code> has the form of a safe function. In Rust written by hand it would be an <code>unsafe fn</code>, but the only thing that writes out code using this type is the compiler, so it has this form. The <code>almd___rgn_window_0</code> in the text has no mechanism for putting the position back when there is a panic partway through. In that case the region's position just stays advanced, and memory that was put back is not read.</p>
 <p>The emitted Rust was run under Miri on December 5. A program shrunk to a tree depth of 12 and 3 repetitions was written out, together with the runtime's source, as one crate and run with <code>cargo miri run</code> on nightly-2026-08-01. Neither Stacked Borrows nor Tree Borrows reported undefined behaviour, and the output was the correct <code>24573</code>. However, the code for this region uses a cast from an integer back to a pointer in one place, so it cannot be run with <code>-Zmiri-strict-provenance</code>. What I used was a version of 0.70.0 still in development that I had at hand (250fb6dc3). Within the compiler, the source of the code for this region and of the part that writes out the code that saves the position and puts it back is the same as in 0.70.1.</p>
 <p>I also made, from the emitted code, a program that deliberately reads an <code>AlmideRgn</code> value after the position has been put back. Before the place is reused it returns the old value, and Miri reports nothing either. After it is overwritten with a value of another type, Miri reports undefined behaviour (a dangling reference), and the executable built with optimization ended with SIGSEGV.</p>
-<p>The Python example in the take-away section was run on December 3 with Python 3.14.6 on the same Mac. Running <code>onoff.py</code> three times each, the ratio was 0.03 all three times before the change and 1.00, 1.01 and 1.00 after it. The run with the cache off takes 0.791 to 0.796 seconds.</p>
+<p>The example of the test from the take-away section is <code>check.py</code>. It runs <code>cache.py</code> five times each with the arguments it was given as they are and with <code>--no-cache</code> added, and compares the medians of the times. If the time of the run done the ordinary way is less than half, it ends with exit code 0, and otherwise with 1.</p>
+<pre data-title="python" tabindex="0"><code>import statistics, subprocess, sys
+
+def seconds(*flags):                   # median of 5 cache.py runs
+    runs = []
+    for _ in range(5):
+        out = subprocess.run([sys.executable, "cache.py", *flags],
+                             capture_output=True, text=True, check=True).stdout
+        runs.append(float(out.split()[3]))
+    return statistics.median(runs)
+
+flags = sys.argv[1:]
+usual, off = seconds(*flags), seconds(*flags, "--no-cache")
+print(f"ordinary {usual:.3f} s  cache off {off:.3f} s")
+sys.exit(0 if usual &lt; off / 2 else 1)  # not under half: not working</code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 check.py; echo $?</span>
+ordinary 0.004 s  cache off 0.775 s
+0
+<span class="c">$ python3 check.py --with-time; echo $?</span>
+ordinary 0.766 s  cache off 0.775 s
+1</code></pre>
+<p>These were run on December 6 with Python 3.14.6 on the same Mac. Running each of the four commands in the text three times, the one with no arguments took 0.004 seconds all three times, and the other three took 0.766 to 0.784 seconds.</p>
 </details>
 <p class="postnav"><a class="btn ghost" href="../day05/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
 </div>

@@ -176,63 +176,42 @@ almide-verify 0.2.0: 28 witness(es), 28 accepted, 0 rejected, 0 uncertified -&gt
 <p>纯函数的判定是正确的，这一点还没有证明。在仓库的<a href="https://github.com/almide/almide/blob/v0.70.1/docs/contracts/proven-vs-trusted.md">证明了什么、信任着什么的表</a>里，它也被归在暂时信任的东西里。</p>
 <h2 id="sec-6">检查全部通过，却慢了 4 倍多</h2>
 <p>这个优化在原生上曾经有一次不起作用了。原因是编译器的一条新路径在用 <code>Box</code> 一个一个地建节点。</p>
-<p>二叉树的时间变成了 4 倍多。然而 CI 的检查全部通过了。关掉优化时间也不变（比值 0.995），也就是说在关掉之前它就没有起作用。之所以能发现，是因为和其他语言并排重新测了一遍。</p>
-<p>修好之后，给检查加了 1 条规则。在同一次运行里测 2 个建出几乎同样数量节点的程序，时间的比值超过 1.15 就算失败。</p>
+<p>二叉树的时间变成了 4 倍多。然而 CI 的检查全部通过了。关掉优化时间也不变，也就是说在关掉之前它就没有起作用。之所以能发现，是因为和其他语言并排重新测了一遍。</p>
+<p>修好之后，给检查加了 1 条规则。把今天的程序和另一个建出几乎同样数量节点的程序放在同一次运行里测，今天的程序花的时间要是长出 15% 以上，就算失败。</p>
 <h2 id="sec-7">不用 Almide 的人，也许能带走的东西</h2>
-<p>今天讲的是二叉树这 1 个题材和 1 个编译器的事。不过，“测试全部通过，只有优化不起作用了”这种事故，凡是带缓存的程序都会发生。用 Python 来重现一下。这是 <code>app.py</code>。</p>
-<pre data-title="python" tabindex="0"><code>import functools, os
-from dataclasses import dataclass
+<p>测试全部通过、速度却变慢了，这种事凡是带缓存或优化的程序都会发生。因为用来提速的机制即使坏了，答案也不会变。要想发现，就先写好 1 个测试，比较按普通方式运行的时间和关掉那个机制运行的时间。</p>
+<p>用一个小的 Python 程序来看一下（<code>cache.py</code>）。它把繁重的计算 <code>heavy</code> 调用 2,000 次，输出答案的总和以及花掉的时间。</p>
+<pre data-title="python" tabindex="0"><code>import functools, sys, time
 
-@dataclass(frozen=True)
-class Query:
-    n: int
+def heavy(n, at=None):              # 代替繁重的计算。at 是写日志用的时刻
+    return sum(i * i for i in range(n))
 
-def heavy(q):                              # 代替繁重的计算
-    return sum(i * i for i in range(q.n))
+if "--no-cache" not in sys.argv:    # 加上 --no-cache 就关掉缓存
+    heavy = functools.cache(heavy)  # 用同样的参数调用时，返回记住的答案
 
-if not os.environ.get("CACHE_OFF"):        # CACHE_OFF=1 时关掉缓存
-    heavy = functools.lru_cache(maxsize=None)(heavy)
-
-print(sum(heavy(Query(20000 + i % 10)) for i in range(2000)))</code></pre>
-<p>繁重的计算要调用 2,000 次，但参数只有 10 种，所以缓存起作用的话，计算 10 次就够了。加上环境变量 <code>CACHE_OFF=1</code>，就不经过缓存、每次都计算。它和 Almide 的 <code>ALMIDE_REGION_OFF=1</code> 一样，是关掉优化的开关。</p>
-<p>有了这个开关，就能写出比较“开着的运行”和“关掉的运行”的时间的检查。这是 <code>onoff.py</code>。</p>
-<pre data-title="python" tabindex="0"><code>import os, statistics, subprocess, sys, time
-
-def seconds(env):
-    start = time.perf_counter()
-    subprocess.run([sys.executable, sys.argv[1]], env={**os.environ, **env}, stdout=subprocess.DEVNULL, check=True)
-    return time.perf_counter() - start
-
-on, off = [], []
-for _ in range(5):                         # 开着的运行和关掉的运行交替着测
-    on.append(seconds({}))
-    off.append(seconds({"CACHE_OFF": "1"}))
-ratio = statistics.median(on) / statistics.median(off)
-print(f"on {statistics.median(on):.3f} s  off {statistics.median(off):.3f} s  ratio {ratio:.2f}")
-sys.exit(0 if ratio &lt; 0.5 else 1)          # 关掉也不变慢的话，就是没有起作用</code></pre>
-<pre data-title="output" tabindex="0"><code><span class="c">$ python3 app.py</span>
-5336534300108000
-<span class="c">$ python3 onoff.py app.py; echo $?</span>
-on 0.024 s  off 0.791 s  ratio 0.03
-0</code></pre>
-<p>开着缓存的运行，用关掉的运行的 0.03 倍的时间就结束了。比值小于 0.5 就算合格。</p>
-<p>现在假设为了输出日志，把查询的时刻加进了键里。改过的版本叫 <code>app_changed.py</code>。</p>
-<pre data-title="diff" tabindex="0"><code>-import functools, os
-+import functools, os, time
-
- class Query:
-     n: int
-+    at: float
-
--print(sum(heavy(Query(20000 + i % 10)) for i in range(2000)))
-+print(sum(heavy(Query(20000 + i % 10, time.time())) for i in range(2000)))</code></pre>
-<pre data-title="output" tabindex="0"><code><span class="c">$ python3 app_changed.py</span>
-5336534300108000
-<span class="c">$ python3 onoff.py app_changed.py; echo $?</span>
-on 0.795 s  off 0.793 s  ratio 1.00
-1</code></pre>
-<p>输出和改之前一样，所以看答案的测试全部通过。可是时刻每次都不一样，所以缓存 1 次都没有命中。告诉我们这一点的，就是“开着和关掉时间一样”的比值 1.00。这和 Almide 的二叉树上关掉优化时间也不变（比值 0.995）是同一种形状。</p>
-<p>上限不用秒数而用比值来定，是因为机器一换秒数就会变。Almide 的 CI 也出于同样的理由，盯着 2 个建出几乎同样数量节点的程序的时间比值。实物是仓库里的 <a href="https://github.com/almide/almide/blob/v0.70.1/scripts/check-perf-ratio.sh"><code>scripts/check-perf-ratio.sh</code></a>。</p>
+start = time.perf_counter()
+total = 0
+for i in range(2000):               # 调用 2,000 次。n 只有 10 种
+    n = 20000 + i % 10
+    if "--with-time" in sys.argv:   # 加上 --with-time 就把时刻也传进去
+        total += heavy(n, time.time())
+    else:
+        total += heavy(n)
+print(f"答案 {total}  时间 {time.perf_counter() - start:.3f} 秒")</code></pre>
+<p><code>n</code> 只有 10 种，所以有缓存的话计算 10 次就够了。加上 <code>--no-cache</code> 运行，就会关掉缓存，2,000 次全都计算。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 cache.py</span>
+答案 5336534300108000  时间 0.004 秒
+<span class="c">$ python3 cache.py --no-cache</span>
+答案 5336534300108000  时间 0.766 秒</code></pre>
+<p>因为缓存在起作用，按普通方式运行的那次结束得快得多。</p>
+<p>接下来加上 <code>--with-time</code> 运行。设想的是：为了输出到日志，改成了把时刻也传给 <code>heavy</code>。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 cache.py --with-time</span>
+答案 5336534300108000  时间 0.784 秒
+<span class="c">$ python3 cache.py --with-time --no-cache</span>
+答案 5336534300108000  时间 0.774 秒</code></pre>
+<p>4 次的答案都一样。但是，一旦传了时刻，关掉缓存时间也不变。因为时刻每次调用都不一样，就不会再用同样的参数调用了，缓存 1 次都不会命中。确认答案的测试发现不了这一点。</p>
+<p>要做成测试的话，就确认“按普通方式运行的时间，比加上 <code>--no-cache</code> 的时间的一半还短”。在改成传时刻的那一步，这个测试就会失败。不用“多少秒以内”这样的秒数来定，是因为机器一换秒数就会变。测试的例子放在了最后的“测量的条件”里。</p>
+<p>Almide 的二叉树上发生的也是同一件事：关掉优化时间也不变。Almide 的 CI 里也有同样形状的检查，修好之后把今天的程序也纳入了对象。关掉优化的构建的时间，要是达不到普通构建的 1.3 倍，就算失败。实物在仓库的 <a href="https://github.com/almide/almide/blob/v0.70.1/scripts/check-perf-ratio.sh"><code>scripts/check-perf-ratio.sh</code></a> 里。</p>
 <h2 id="sec-8">在写速度数字的同一个地方，写下所信任的部分</h2>
 <p>把树一次丢弃的优化，如果在 Rust 里手工来写，就是给 arena 分配器加上生命周期的标注，或者把节点改写成用索引来指的形式的工作。Almide 什么都不让写就做了这件事。但是，作为它基础的纯函数判定，现在也只是靠带检查的构建盯着。它还没有被证明取代。实现“把节点放在一起的区域”的 <code>unsafe</code> 代码也没有做证明，只是用测试和 Miri 来确认。既然拿出 0.095 秒这个数字，我认为这件事也应该写在同一篇文章里。</p>
 <p>明天写的是：AI 加进来的代码想把文件发送到外面，要在构建之前把它拦下。即使这个处理位于不会被执行的分支里，也会被拦下。</p>
@@ -243,11 +222,32 @@ on 0.795 s  off 0.793 s  ratio 1.00
 <p>原生的 Rust 代码，取自 12 月 1 日在 GCE 的 VM 上 <code>almide build --release</code> 写到工作目录里的 <code>main.rs</code>。<code>almide btrees.almd --target rust</code> 输出的 Rust 来自一条以前就有的路径，名字和形式稍有不同。</p>
 <p><code>main</code> 的证书没有出、整体的判定是 INCOMPLETE，这是 11 月 15 日用 0.69.0 取的记录。0.69.0 和 0.70.1 之间有 0.69.1 和 0.70.0。让写回可以写进证书的变更是 11 月 25 日加入的。</p>
 <p>带检查的构建的 30% 和 52%，是留在编译器源代码里的测量记录。</p>
-<p>“4 倍多”是 11 月 5 日在 GCE 的 n2-standard-8 上测的、修之前的 505.4 毫秒和修之后的 114.2 毫秒的比值。两者都是 11 次的中位数，Almide 是当时还在开发中的 0.69.0，用 <code>almide build --release</code> 构建。前一天和 Rust、MoonBit 并排测的时候，在另一台机器上是 63.6 毫秒。比值的上限 1.15 写在仓库的 <code>scripts/check-perf-ratio.sh</code> 里。比较的 2 个程序，一个建 24 棵深度 19 的树，一个建 12 棵深度 20 的树。</p>
+<p>“4 倍多”是 11 月 5 日在 GCE 的 n2-standard-8 上测的、修之前的 505.4 毫秒和修之后的 114.2 毫秒的比值。两者都是 11 次的中位数，Almide 是当时还在开发中的 0.69.0，用 <code>almide build --release</code> 构建。前一天和 Rust、MoonBit 并排测的时候，在另一台机器上是 63.6 毫秒。“关掉优化时间也不变”指的是：用修之前的编译器，关掉优化的构建的时间是普通构建的 0.995 倍。这是仓库的 <code>scripts/perf-ratio-baseline.txt</code> 里的记录。上限的 15%（按时间的比值是 1.15），以及对关掉优化的构建所要求的 1.3 倍，写在 <code>scripts/check-perf-ratio.sh</code> 里。比较的 2 个程序，一个建 24 棵深度 19 的树，一个建 12 棵深度 20 的树。</p>
 <p>原生可执行文件为每个线程持有 1 个把节点放在一起的区域（正文里的 arena）。区域从一块 64 KiB 的内存开始，每次不够用时就加一块前一块 2 倍大小的内存（上限是 64 MiB）。分配过的内存块，在线程结束之前既不释放也不移动。位置恢复之后的地址仍然指着已分配的内存，就是这个原因。<code>AlmideRgn</code> 持有裸指针，所以既不是 <code>Send</code> 也不是 <code>Sync</code>。<code>deref</code> 是安全函数的形式。手写的 Rust 的话这里应该写成 <code>unsafe fn</code>，但写出使用这个类型的代码的只有编译器，所以用了这个形式。正文里的 <code>almd___rgn_window_0</code> 没有在中途 panic 时恢复位置的机制。那种情况下只是区域的位置保持推进后的状态，不会读到已经归还的内存。</p>
 <p>写出的 Rust 是 12 月 5 日用 Miri 跑的。把树的深度缩到 12、重复缩到 3 次的程序，连同运行时的源代码一起写成 1 个 crate，用 nightly-2026-08-01 的 <code>cargo miri run</code> 运行。Stacked Borrows 和 Tree Borrows 下都没有未定义行为的报告，输出是正确的 <code>24573</code>。不过，这个区域的代码有 1 处用了把整数转回指针的类型转换，所以加上 <code>-Zmiri-strict-provenance</code> 就无法运行。用的是手头的、还在开发中的 0.70.0 版本（250fb6dc3）。在编译器里，这个区域的代码、以及写出“记下位置再恢复”的代码的那部分的源代码，和 0.70.1 相同。</p>
 <p>还以写出的代码为基础，做了一个在位置恢复之后故意读取 <code>AlmideRgn</code> 的值的程序。在那块地方被重复使用之前，它返回旧的值，Miri 也什么都不报告。用另一种类型的值覆盖之后，Miri 报告了未定义行为（悬垂引用），开了优化构建的可执行文件以 SIGSEGV 结束。</p>
-<p>“也许能带走的东西”里的 Python 例子是 12 月 3 日在同一台 Mac 上用 Python 3.14.6 跑的。<code>onoff.py</code> 各运行 3 次，比值在改之前 3 次都是 0.03，改之后是 1.00、1.01、1.00。关掉缓存的运行是 0.791 到 0.796 秒。</p>
+<p>“也许能带走的东西”里的测试的例子就是 <code>check.py</code>。它把 <code>cache.py</code> 按传进来的参数原样运行、以及再加上 <code>--no-cache</code> 运行，各 5 次，比较时间的中位数。按普通方式运行的时间比一半还短，就以退出码 0 结束，否则以 1 结束。</p>
+<pre data-title="python" tabindex="0"><code>import statistics, subprocess, sys
+
+def seconds(*flags):                   # cache.py 运行 5 次的中位数
+    runs = []
+    for _ in range(5):
+        out = subprocess.run([sys.executable, "cache.py", *flags],
+                             capture_output=True, text=True, check=True).stdout
+        runs.append(float(out.split()[3]))
+    return statistics.median(runs)
+
+flags = sys.argv[1:]
+usual, off = seconds(*flags), seconds(*flags, "--no-cache")
+print(f"普通 {usual:.3f} 秒  关掉缓存 {off:.3f} 秒")
+sys.exit(0 if usual &lt; off / 2 else 1)  # 不比一半短，就是没起作用</code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 check.py; echo $?</span>
+普通 0.004 秒  关掉缓存 0.775 秒
+0
+<span class="c">$ python3 check.py --with-time; echo $?</span>
+普通 0.766 秒  关掉缓存 0.775 秒
+1</code></pre>
+<p>运行是在 12 月 6 日，用的是同一台 Mac 上的 Python 3.14.6。正文里的 4 条命令各执行了 3 次，不带参数的时候 3 次都是 0.004 秒，其余 3 条是 0.766 到 0.784 秒。</p>
 </details>
 <p class="postnav"><a class="btn ghost" href="../day05/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
 </div>
