@@ -23,6 +23,6 @@ const path = (l: Lang) => l === 'ja' ? a.original : `${adventPath(l)}day${String
     <ArticleHead day={day} when={a.when} title={a.title} back={{ href: adventPath(lang), label: calendar }} />
     <ArticleBody html={a.body} sections={a.sections} contents={t.contents} />
   </main>
-  <ArticleNav label={calendar} previous={days[day - 2]} next={days[day]} text={t} href={adventPath(lang)} />
+  <ArticleNav label={calendar} previous={days.slice(0, day - 1).findLast(d => d.href)} next={days.slice(day).find(d => d.href) ?? days[day]} text={t} href={adventPath(lang)} />
   <SiteFooter {...h.footer} note={plain(a.footer)} links={[{ href: a.original, label: '日本語（Zenn）' }, ...h.footer.links]} />
 </Page>

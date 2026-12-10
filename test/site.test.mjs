@@ -56,6 +56,16 @@ test('every Advent article is published with its whole text', async () => {
   for (const dir of ['', 'ja/', 'zh/']) for (const name of ['advent/2026/', 'story/']) assert.doesNotMatch(html.get(`${dir}${name}index.html`), /&amp;(#x?[0-9a-f]+|lt|gt|quot|amp|apos);/i, `${dir}${name}: an entity is escaped twice`);
   assert.ok(count >= 14);
 });
+test('an Advent article links to the nearest published days', () => {
+  for (const dir of ['advent/2026/', 'zh/advent/2026/']) {
+    const days = all.filter(file => file.startsWith(dir) && /day\d\d\/index\.html$/.test(file)).sort();
+    days.forEach((file, i) => {
+      const after = html.get(file).split('</article>').pop();
+      const links = [...after.matchAll(/href="([^"]*day\d\d\/)"/g)].map(x => x[1]);
+      assert.deepEqual(links, [days[i - 1], days[i + 1]].filter(Boolean).map(x => '/' + x.replace('index.html', '')), file);
+    });
+  }
+});
 test('the workshop is not published', () => {
   assert.deepEqual(all.filter(file => file.startsWith('workshop/')), []);
 });
