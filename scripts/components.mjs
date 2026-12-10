@@ -76,7 +76,7 @@ export function problems(files) {
   for (const name of Object.keys(adopted)) if (!byName.has(name)) out.push(`${name}: adopted, but there is no such component`);
   for (const page of files.keys()) {
     if (!/^pages\/.*\.(astro|ts|md|mdx)$/.test(page) || page.startsWith('pages/workshop/')) continue;
-    for (const used of [page, ...reach(files, page)]) if (/import\.meta\.glob|from\s*['"](?!\.|node:|astro)[^'"]*components/.test(files.get(used) ?? '')) out.push(`${page}: ${used} loads files in a way the check cannot follow`);
+    for (const used of [page, ...reach(files, page)]) if (/import\.meta\.glob(?![^;]*\/advent\/2026\/day\*\/index\.html)|import\.meta\.glob[^;]*components|from\s*['"](?!\.|node:|astro)[^'"]*components/.test(files.get(used) ?? '')) out.push(`${page}: ${used} loads files in a way the check cannot follow`);
     for (const used of reach(files, page)) {
       const p = part(used);
       if (p && !(p.name in adopted)) out.push(`${page}: a published page uses the draft ${p.name}`);

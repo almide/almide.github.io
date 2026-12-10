@@ -1,0 +1,28 @@
+---
+import Page from '../../../../../layouts/Page.astro';
+import SiteHeader from '../../../../../components/organisms/SiteHeader.astro';
+import SiteFooter from '../../../../../components/organisms/SiteFooter.astro';
+import ArticleHead from '../../../../../components/organisms/ArticleHead.astro';
+import ArticleBody from '../../../../../components/organisms/ArticleBody.astro';
+import ArticleNav from '../../../../../components/organisms/ArticleNav.astro';
+import { home } from '../../../../../content/home';
+import { advent } from '../../../../../content/advent';
+import { adventArticle, adventCalendar, adventPath, articlePaths, plain } from '../../../../../lib/advent';
+import type { Lang } from '../../../../../lib/lang';
+export const getStaticPaths = articlePaths;
+const { lang, day } = Astro.props;
+const h = home[lang];
+const t = advent[lang];
+const a = adventArticle(lang, day);
+const { title: calendar, days } = adventCalendar(lang);
+const path = (l: Lang) => l === 'ja' ? a.original : `${adventPath(l)}day${String(day).padStart(2, '0')}/`;
+---
+<Page lang={lang} title={a.page} description={a.description} skip={h.skip} path={path} type="article" share={a.title}>
+  <SiteHeader lang={lang} links={h.links} nav={h.nav} language={h.language} theme={h.theme} localeHref={path} />
+  <main id="main">
+    <ArticleHead day={day} when={a.when} title={a.title} back={{ href: adventPath(lang), label: calendar }} />
+    <ArticleBody html={a.body} sections={a.sections} contents={t.contents} />
+  </main>
+  <ArticleNav label={calendar} previous={days[day - 2]} next={days[day]} text={t} href={adventPath(lang)} />
+  <SiteFooter {...h.footer} note={plain(a.footer)} links={[{ href: a.original, label: '日本語（Zenn）' }, ...h.footer.links]} />
+</Page>

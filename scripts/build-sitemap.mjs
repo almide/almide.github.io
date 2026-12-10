@@ -21,12 +21,12 @@ async function pages(dir = '') {
 
 async function built() {
   const base = new URL('src/pages/[...lang]/', root);
-  const found = (await readdir(base, { recursive: true })).filter(file => /(^|\/)index\.astro$/.test(file));
+  const found = (await readdir(base, { recursive: true })).filter(file => /(^|\/)index\.astro$/.test(file) && !file.includes('['));
   return found.flatMap(file => ['', 'ja/', 'zh/'].map(prefix => prefix + file.replace(/index\.astro$/, '')));
 }
 
 export async function sitemapUrls() {
-  return [...await pages(), ...await built()].sort().map(path => origin + path);
+  return [...new Set([...await pages(), ...await built()])].sort().map(path => origin + path);
 }
 
 export function sitemapXml(urls) {

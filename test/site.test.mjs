@@ -6,7 +6,7 @@ const dist = new URL('../dist/', import.meta.url);
 const read = file => readFile(new URL(file, dist), 'utf8');
 const all = (await readdir(dist, { recursive: true })).filter(file => /(^|\/)index\.html$/.test(file));
 const html = new Map(await Promise.all(all.map(async file => [file, await read(file)])));
-const main = ['', 'story/'].flatMap(page => ['', 'ja/', 'zh/'].map(lang => `${lang}${page}index.html`));
+const main = ['', 'story/', 'advent/2026/'].flatMap(page => ['', 'ja/', 'zh/'].map(lang => `${lang}${page}index.html`));
 const language = file => file.startsWith('zh/') ? 'zh-Hans' : file.startsWith('ja/') ? 'ja' : 'en';
 
 for (const file of main) {
@@ -39,6 +39,21 @@ for (const [file, source] of html) {
     }
   });
 }
+test('every Advent article is published with its whole text', async () => {
+  const root = new URL('../', import.meta.url);
+  let count = 0;
+  for (const dir of ['advent/2026/', 'zh/advent/2026/']) for (const day of (await readdir(new URL(dir, root))).filter(name => /^day\d\d$/.test(name))) {
+    const file = `${dir}${day}/index.html`;
+    const source = await readFile(new URL(file, root), 'utf8');
+    const page = html.get(file);
+    assert.ok(page.includes(source.match(/<div class="wrap post">\n?([\s\S]*?)<p class="postnav">/)[1]), `${file}: the text is changed`);
+    const text = markup => markup.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    assert.equal(text(page.match(/<h1\b[\s\S]*?<\/h1>/)[0]), text(source.match(/<h1\b[\s\S]*?<\/h1>/)[0]), file);
+    for (const name of ['canonical', 'alternate']) assert.deepEqual([...page.matchAll(new RegExp(`rel="${name}"[^>]*href="([^"]+)"`, 'g'))].map(m => m[1]).sort(), [...source.matchAll(new RegExp(`rel="${name}"[^>]*href="([^"]+)"`, 'g'))].map(m => m[1]).sort(), `${file}: ${name}`);
+    count += 1;
+  }
+  assert.ok(count >= 14);
+});
 test('the workshop is not published', () => {
   assert.deepEqual(all.filter(file => file.startsWith('workshop/')), []);
 });

@@ -8,8 +8,8 @@ Built with Astro from the components in `src/`, and published by the `Verify and
 |---|---|
 | `src/pages/[...lang]/` | The pages built from components, each in English, Japanese and Simplified Chinese |
 | `src/pages/workshop/` | The component catalog and pages still being worked on. Never published |
-| `advent/2026/`, `ja/advent/2026/`, `zh/advent/2026/` | Advent Calendar 2026: the index in all three languages, and each day's article in English and Chinese with its images. The Japanese originals are on Zenn. These are committed as static HTML, generated from drafts kept outside this repository, and published as they are. The story page reads its list of published days from these index pages |
-| `style.css`, `site.js` | Used by the static Advent pages only |
+| `advent/2026/`, `ja/advent/2026/`, `zh/advent/2026/` | The text of Advent Calendar 2026: the calendar in all three languages, and each day's article in English and Chinese with its images. The Japanese originals are on Zenn. A generator kept outside this repository writes these files. `src/lib/advent.ts` reads them and the components give them their look, so a new day needs nothing but its files. The build stops if it cannot read one, and a test checks that every article is published with its whole text |
+| `style.css`, `site.js`, `advent/2026/post.css` | The earlier look. The generated Advent files still name them, but no published page uses them |
 | `fonts/` | Self-hosted Geist, Geist Mono and JetBrains Mono, under the SIL Open Font License 1.1 |
 | `scripts/assemble.mjs` | Puts the static files beside the built pages in `dist/` and leaves the workshop out. It stops if the two would write the same file |
 | `googlec725350222bbc818.html` | Proves ownership of the site to Google Search Console. Removing it drops the verification |

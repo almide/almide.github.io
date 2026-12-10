@@ -1,0 +1,11 @@
+---
+import C from './ArticleNav.astro';
+import { adventArticle, adventCalendar, adventDays, adventPath } from '../../lib/advent';
+import { advent } from '../../content/advent';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const on = lang === 'ja' ? 'en' : lang;
+const days = adventDays(lang);
+---
+<C label={advent[lang].all} previous={days[5]} next={days[7]} text={advent[lang]} href={adventPath(lang)} />

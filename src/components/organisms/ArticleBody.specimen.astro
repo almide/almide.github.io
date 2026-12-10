@@ -1,0 +1,11 @@
+---
+import C from './ArticleBody.astro';
+import { adventArticle, adventCalendar, adventDays, adventPath } from '../../lib/advent';
+import { advent } from '../../content/advent';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const on = lang === 'ja' ? 'en' : lang;
+const a = adventArticle(on, 6);
+---
+<C html={a.body.slice(0, a.body.indexOf('<h2 id="sec-3"')).replace(/ id="/g, ' data-id="')} sections={a.sections} contents={advent[on].contents} />

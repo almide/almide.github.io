@@ -1,0 +1,10 @@
+---
+import C from './AdventCalendar.astro';
+import { adventArticle, adventCalendar, adventDays, adventPath } from '../../lib/advent';
+import { advent } from '../../content/advent';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const on = lang === 'ja' ? 'en' : lang;
+---
+<C {...adventCalendar(lang)} latest={advent[lang].latest} />

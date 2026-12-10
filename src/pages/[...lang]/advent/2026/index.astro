@@ -1,0 +1,19 @@
+---
+import Page from '../../../../layouts/Page.astro';
+import SiteHeader from '../../../../components/organisms/SiteHeader.astro';
+import SiteFooter from '../../../../components/organisms/SiteFooter.astro';
+import AdventCalendar from '../../../../components/organisms/AdventCalendar.astro';
+import { home } from '../../../../content/home';
+import { advent } from '../../../../content/advent';
+import { adventCalendar, adventPath } from '../../../../lib/advent';
+import { langPaths } from '../../../../lib/lang';
+export const getStaticPaths = langPaths;
+const { lang } = Astro.props;
+const h = home[lang];
+const c = adventCalendar(lang);
+---
+<Page lang={lang} title={c.page} description={c.description} skip={h.skip} path={adventPath}>
+  <SiteHeader lang={lang} links={h.links} nav={h.nav} language={h.language} theme={h.theme} localeHref={adventPath} />
+  <main id="main"><AdventCalendar {...c} latest={advent[lang].latest} /></main>
+  <SiteFooter {...h.footer} note={c.footer} />
+</Page>
