@@ -11,7 +11,8 @@ import WrongAnswer from '../components/organisms/WrongAnswer.astro';
 import EmptyChecks from '../components/organisms/EmptyChecks.astro';
 import NightHours from '../components/organisms/NightHours.astro';
 import LastCut from '../components/organisms/LastCut.astro';
-import StorySources from '../components/organisms/StorySources.astro';
+import AdventDoor from '../components/organisms/AdventDoor.astro';
+import { adventDays, adventPath } from '../lib/advent';
 import { home } from '../content/home';
 import { story, day, order } from '../content/story';
 import { type Lang, pathFor } from '../lib/lang';
@@ -35,10 +36,10 @@ const t = story[lang];
     </StoryDeck>
   </main>
   </div>
-  <StorySources title={t.sources} groups={order.map(k => ({ title: t[k].title, links: t[k].sources }))} />
+  <AdventDoor text={t.advent} href={adventPath(lang)} days={adventDays(lang)} />
   <SiteFooter {...h.footer} links={h.links} note={t.footer} />
 </Page>
 <style>
-  .stage { display: flex; flex-direction: column; height: 100svh; min-height: 440px; }
+  .stage { display: flex; flex-direction: column; height: calc(100svh - 22px); min-height: 440px; }
   main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 </style>

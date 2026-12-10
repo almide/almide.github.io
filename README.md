@@ -9,7 +9,7 @@ Built with Astro from the components in `src/`, and published by the `Verify and
 | `src/pages/[...lang]/` | The pages built from components, each in English, Japanese and Simplified Chinese |
 | `src/pages/workshop/` | The component catalog and pages still being worked on. Never published |
 | `story/`, `ja/story/`, `zh/story/` | The development history, still the earlier static pages. Its replacement is in the workshop |
-| `advent/2026/`, `ja/advent/2026/`, `zh/advent/2026/` | Advent Calendar 2026: the index in all three languages, and each day's article in English and Chinese with its images. The Japanese originals are on Zenn. These are committed as static HTML, generated from drafts kept outside this repository, and published as they are |
+| `advent/2026/`, `ja/advent/2026/`, `zh/advent/2026/` | Advent Calendar 2026: the index in all three languages, and each day's article in English and Chinese with its images. The Japanese originals are on Zenn. These are committed as static HTML, generated from drafts kept outside this repository, and published as they are. The story page reads its list of published days from these index pages |
 | `style.css`, `site.js`, `story.js` | Used by the static story and Advent pages only |
 | `fonts/` | Self-hosted Geist, Geist Mono and JetBrains Mono, under the SIL Open Font License 1.1 |
 | `scripts/assemble.mjs` | Puts the static files beside the built pages in `dist/` and leaves the workshop out. It stops if the two would write the same file |

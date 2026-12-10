@@ -4,9 +4,9 @@ import ja from './story.ja';
 import zh from './story.zh';
 
 type Link = { href: string; label: string };
-type Slide = { tab: string; when: string; title: string; lead: string; sources: Link[] };
+type Slide = { tab: string; when: string; title: string; lead: string };
 export type Story = {
-  title: string; description: string; region: string; tabs: string; prev: string; next: string; sources: string; count: string;
+  title: string; description: string; region: string; tabs: string; prev: string; next: string; count: string;
   cover: Slide & { stats: { value: string; label: string }[] };
   cuts: Slide & { items: { name: string; version: string }[]; left: string; kept: string[] };
   core: Slide & { days: { date: string; what: string; value: string; note: string }[] };
@@ -14,6 +14,7 @@ export type Story = {
   green: Slide & { passed: string; cases: { name: string; truth: string }[] };
   night: Slide & { value: string; label: string; axis: string; chart: string };
   now: Slide & { before: string; after: string; actions: Link[] };
+  advent: { title: string; lead: string; open: string; latest: string };
   footer: string;
 };
 export const order = ['cover', 'cuts', 'core', 'wrong', 'green', 'night', 'now'] as const;

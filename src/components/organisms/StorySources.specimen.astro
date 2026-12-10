@@ -1,8 +1,0 @@
----
-import C from './StorySources.astro';
-import { story, order } from '../../content/story';
-import type { Lang } from '../../lib/lang';
-interface Props { lang: Lang }
-const t = story[Astro.props.lang];
----
-<C title={t.sources} groups={order.map(k => ({ title: t[k].title, links: t[k].sources }))} />
