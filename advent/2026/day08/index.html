@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A pre-release audit found seven holes: how we protected module dependencies — Almide</title>
+<meta name="description" content="The trust check read one dependency line as github.com/almide and let it through. git read the same line as another host and went to connect there. All seven holes had this shape, so Almide now reads the line once and no longer calls git.">
+<meta property="og:title" content="A pre-release audit found seven holes: how we protected module dependencies">
+<meta property="og:description" content="The trust check read one dependency line as github.com/almide and let it through. git read the same line as another host and went to connect there. All seven holes had this shape, so Almide now reads the line once and no longer calls git.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day08/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day08/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day08">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day08/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day08/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day08/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day08/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day08" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day08/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 8 · December 8, 2026</span></p>
+    <h1>A pre-release audit found seven holes: how we protected module dependencies</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 8 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>The trust check read one dependency line in a config file as "belongs to <code>github.com/almide</code>" and let it through. But git read the same line as a different host, and went to connect there.</p>
+<p>It is a hole I found in Almide, a language I am building, in the audit before releasing 0.70.0. The check is not broken. git is not broken either. Two programs read the same line separately, and they read it differently. That is all.</p>
+<p>The audit turned up seven holes around dependencies in all. Lined up, all seven had this shape.</p>
+<p>So I dropped the idea of adding seven checks. I made the line be read only once, and I stopped calling the git command as well.</p>
+<p>Almide is built on the premise that AI writes the code. When AI writes it, it is also AI that adds the dependency line. A person does not check that line character by character. Whatever line gets written, what was checked and what actually runs have to be the same thing.</p>
+<p>I write about where the readings split, what it means to read once, how to fetch without git, and how to check the contents that arrive. At the end I tried the same thing with Go, Cargo, npm, pnpm and uv. Three of the five could not fetch a git dependency on a machine without git.</p>
+<h2 id="sec-1">The check and git read the same line as different hosts</h2>
+<p>Before the fix, Almide took the URL out of the config file, ran the trust check on it, and passed the same text straight to the git command. Two programs read the text (Figure 1).</p>
+<figure><a href="../images/almide-advent-2026-day08-two-readers.en.png"><img src="../images/almide-advent-2026-day08-two-readers.en.png" alt="Two readers for the same line, git = &quot;https://other.invalid?@github.com/almide/yaml&quot;. git, a separate program, takes what comes before the question mark as the host, other.invalid, and goes to connect to another host. The trust check takes what comes after the at sign as the owner, github.com/almide, and lets it pass" loading="lazy"></a><figcaption>Figure 1: Before the fix (0.69.1), two places read the same line separately</figcaption></figure>
+<p>The other six differ only in what is being read. The name of a tag was read as a name in the config file, and as a path when a folder was made. A fetched file looked like a file inside the package in the listing, but following the link led to a file outside it. Packages with the same name used by two libraries were treated as one thing even when they came from different sources.</p>
+<p>If it were only the URL hole, adding one check that refuses <code>?</code> would close it. But as long as there are two places that read, the next disagreement happens on some other character.</p>
+<h2 id="sec-2">Read it once</h2>
+<p>Today's Almide reads a dependency line only once. The result of reading is not text but a value split into the scheme (https or ssh), the host, the port and the path. The trust check, the place it connects to and the cache location are all made from this value (Figure 2). No code reads the original text again.</p>
+<figure><a href="../images/almide-advent-2026-day08-one-reader.en.png"><img src="../images/almide-advent-2026-day08-one-reader.en.png" alt="The line git = &quot;https://github.com/almide/yaml&quot; is read in one place only and becomes a typed value: scheme https, host github.com, path parts almide / yaml. The trust check, the URL to fetch and the cache location are all made from that value. Forms that cannot be such a value are refused on reading" loading="lazy"></a><figcaption>Figure 2: The current version (0.70.1) reads once, and makes all three from that value</figcaption></figure>
+<p>This way, what was checked and what is connected to have no way to disagree. A form that can be read two ways is refused at the point where it would become a value. The line from before now gives this.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: almide.toml:6: dependency `x`: the git source `https://other.invalid?@github.com/almide/yaml` is refused: it holds a `?` or `#` (a query or fragment), so the host git contacts cannot be read from its text</code></pre>
+<p>(This is the output of Almide 0.70.1. One hint line is omitted.)</p>
+<p>A password or token written into the URL is refused in the same place.</p>
+<h2 id="sec-3">Fetch without calling the git command</h2>
+<p>Even if my own code reads the text only once, passing that text to the git command means git reads it once more. So I wrote the part that fetches https dependencies inside Almide myself. It is about 1,300 lines of Rust.</p>
+<p>I emptied <code>PATH</code> so that git could not be found, and had the version before the fix and the current one fetch the same dependency.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide check src/main.almd        # 0.69.1</span>
+Failed to run git: No such file or directory (os error 2)
+
+<span class="c">$ almide check src/main.almd        # 0.70.1</span>
+Fetching yaml from https://github.com/almide/yaml (6c1fd88721ea)
+No errors found</code></pre>
+<p>(Excerpted from the output.)</p>
+<p>Only when an ssh URL is written does it start the <code>ssh</code> command. I put a fake <code>ssh</code> in place and looked at what it was handed.</p>
+<pre data-title="output" tabindex="0"><code>ssh was started with:
+  [-o] [SendEnv=GIT_PROTOCOL] [-l] [git] [--] [github.com] [git-upload-pack 'almide/yaml']</code></pre>
+<p>(The arguments are put together on one line.)</p>
+<p>The host and the path are both made from the value above. This is the only place that starts an outside program, and a test checks that it does not take text as it is.</p>
+<p>Writing it yourself does not make it safe. When I looked into 12 package managers before the design, implementations that call no outside command had reports of the same kind of problem too. What made the difference was that whatever reaches the connection or the arguments is made from a typed value.</p>
+<h2 id="sec-4">The contents that arrive are checked every time they are used</h2>
+<p>Even when fetched from the right place, the contents may change afterwards. Besides the commit, the lock file keeps a hash of the whole contents.</p>
+<pre data-title="toml" tabindex="0"><code>yaml = { git = "https://github.com/almide/yaml", ref = "v0.2.1", commit = "6c1fd887…", sum = "h1:pPqCuu/Th7H/…" }</code></pre>
+<p>(The middle of the commit and the hash is omitted.)</p>
+<p>I added one line to a file of <code>yaml</code> in the local cache, and ran the check again.</p>
+<pre data-title="output" tabindex="0"><code>warning: the cached tree of dependency `yaml` (https://github.com/almide/yaml at 6c1fd88721ea) does not match its sum
+  note: the cache entry was changed after it was fetched; fetching it again
+Fetching yaml from https://github.com/almide/yaml (6c1fd88721ea)</code></pre>
+<p>(The hash values and the cache path are omitted.)</p>
+<p>The added line was gone, and the contents were back to the original.</p>
+<h2 id="sec-5">Swapping two config lines used to change the answer</h2>
+<p>Of the seven, the one hardest for a user to see is the hole with names. An app uses two libraries, and both of those use a library called <code>strutil</code>. But what one of them points at is a different thing that goes by the same name (Figure 3).</p>
+<figure><a href="../images/almide-advent-2026-day08-diamond-order.en.png"><img src="../images/almide-advent-2026-day08-diamond-order.en.png" alt="What happened in 0.69.1, before the fix, when the two lines in the app&#x27;s config file were swapped. With textkit listed first, the strutil in diamond/strutil is used for both libraries and the output is 1 headings. With mdkit listed first, the strutil in diamond/strutil-fork is used for both and the output is 2 headings. There is no error and no warning either way" loading="lazy"></a><figcaption>Figure 3: Swapping two lines of the config file in the version before the fix (0.69.1)</figcaption></figure>
+<p>Before the fix, the one listed first was used for both. Just swapping the two lines changes the number of headings from 1 to 2. There is no error and no warning.</p>
+<p>Packages are now told apart by source, not by name. It stops whichever order the lines are in, and shows where each one came from.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: two sources declare the package `strutil`
+  path diamond/strutil (required by notecount → textkit → strutil)
+  path diamond/strutil-fork (required by notecount → mdkit → strutil)
+  note: `import strutil` can name only one of them; almide never picks one over the other</code></pre>
+<p>(This is the output of Almide 0.70.1. One hint line is omitted.)</p>
+<h2 id="sec-6">What you can take away even if you never use Almide</h2>
+<p>How does the package manager you normally use treat git dependencies? I tried five of them with ordinary public packages (Table 1). Each result is from one run with the default settings.</p>
+<p class="tcap"><strong>Table 1: Results of fetching a git dependency with five package managers</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Package manager</th><th>Could it fetch on a machine without git?</th><th>What was left in the lock file</th></tr></thead><tbody><tr><td>Go 1.27</td><td>Yes (through the proxy)</td><td>Hash of the contents</td></tr><tr><td>Cargo 1.100</td><td>Yes</td><td>Commit</td></tr><tr><td>npm 11</td><td>No, it could not start git</td><td>Commit</td></tr><tr><td>pnpm 12</td><td>No, it could not start git</td><td>Commit, and the hash of the archive it fetched</td></tr><tr><td>uv 0.13</td><td>No, it could not start git</td><td>Commit</td></tr></tbody></table></div>
+<p>For dependencies fetched from a registry, all five had a hash of the contents in the lock file. When I changed a single character of it and installed again, all five stopped. With Cargo, npm and uv, switching to a git dependency left only the commit.</p>
+<p>If you want to review your own setup, there are two things to look at.</p>
+<ul><li>On CI, use the command that installs exactly what the lock file says. The ones I tried are <code>go mod download</code>, <code>cargo fetch --locked</code>, <code>npm ci</code>, <code>pnpm install --frozen-lockfile</code> and <code>uv sync --frozen</code></li><li>See whether a git dependency is mixed in. That line alone may have no hash of the contents in the lock file</li></ul>
+<p>Go also has a protection that Almide does not have yet. It compares a module fetched for the first time against a checksum database (<code>sum.golang.org</code>). Almide trusts the host the first time it goes to fetch.</p>
+<p>You can look for the same shape in your own code, outside package management too. After checking a URL or a path, does the code pass the original text, not the checked value, to the next step? If it does, there is a second reader there.</p>
+<h2 id="sec-7">Fewer readers rather than more checks</h2>
+<p>Closing the seven holes one at a time would have added seven checks. The eighth disagreement needs an eighth check. With a single reader, there is nobody to disagree with.</p>
+<p>Code that arrives from the right place does not necessarily behave. The mechanism that stops that code from touching files or the network is in <a href="https://almide.github.io/advent/2026/day07/">day 7</a>.</p>
+<details><summary>Measurement conditions (for anyone who wants to check the output or try it themselves)</summary>
+<p>The output was taken on December 3, 2026 on an M4 Pro Mac (macOS 26.3). The current version is <code>almide 0.70.1 (release, 64c6611ad)</code>, and the version before the fix is <code>almide 0.69.1 (release, 20809e12f)</code>, released on November 8, 2026. Both are the release binaries.</p>
+<p>The seven holes are issues #4809 to #4813, #4834 and #4838. Five were found in the November audit and the other two (tag names and package names) while designing the fix, and all were fixed by 0.70.0. The design record is ADR-0035. The ones I ran on 0.69.1 and confirmed to give the same result are five: the two about URLs, tag names, symbolic links and package names. The other two are from the issue records.</p>
+<p>For fetching without git, I set <code>PATH</code> to a single empty folder and had it fetch v0.2.1 of <code>github.com/almide/yaml</code>. The 1,300 lines are the total of the six files under <code>src/fetch/</code> in the v0.70.2 source. The test that looks at process launches is <code>tests/fetch_spawn_gate_test.rs</code>.</p>
+<p>The results in Table 1 were taken the same day on a GCE n2-standard-4 (Ubuntu 24.04). The versions are Go 1.27.4, cargo 1.100.1, npm 11.21.3 (Node.js 26.14.0), pnpm 12.26.0 and uv 0.13.12 (Python 3.12.3). For the git dependency I used <code>github.com/google/uuid</code> for Go, <code>dtolnay/itoa</code> for Cargo, <code>jonschlinkert/is-number</code> for npm and pnpm, and <code>pypa/sampleproject</code> for uv. The machine without git was made by moving <code>/usr/bin/git</code> to another name. With <code>GOPROXY=direct</code>, Go gave an error that git could not be found. The hash was changed on dependencies fetched from a registry, with the cache emptied. The records are in <code>bench/day08-module-security/others/</code>.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day07/">Previous day</a><a class="btn ghost" href="../">All 25 days</a><a class="btn ghost" href="../day09/">Next day</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day08">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
