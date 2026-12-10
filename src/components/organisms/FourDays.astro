@@ -6,15 +6,17 @@ const { days } = Astro.props;
   <p class="date">{d.date}</p><h3>{d.what}</h3><b>{d.value}</b><p>{d.note}</p>
 </li>)}</ol>
 <style>
-  ol { display: grid; gap: 6px; }
-  li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 18px; align-items: baseline; padding: 18px 20px; border-radius: var(--radius); background: var(--plate); color: var(--on); }
-  li > :not(b) { grid-column: 1; }
-  b { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: 600 34px/1 var(--sans); letter-spacing: -.045em; white-space: nowrap; }
-  h3 { font-size: 22px; }
-  p { font-size: 16px; line-height: 1.45; }
+  ol { display: grid; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 4px; height: 100%; max-height: 360px; }
+  li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: 10px; align-content: center; align-items: baseline; padding: 4px 16px; border-radius: var(--radius); background: var(--plate); color: var(--on); }
+  .date { grid-area: 1 / 2; font-size: 14px; }
+  h3 { grid-area: 1 / 1; font-size: 18px; }
+  li > p:last-child { grid-area: 2 / 1 / 3 / 3; font-size: 14px; line-height: 1.35; }
+  b { grid-area: 1 / 3 / 3 / 4; align-self: center; font: 600 clamp(24px, 7cqi, 34px)/1 var(--sans); letter-spacing: -.045em; white-space: nowrap; }
   @container (min-width: 820px) {
-    ol { grid-template-columns: repeat(4, 1fr); align-items: end; gap: 4px; }
-    li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: calc(210px + var(--step) * 50px); padding: 22px 24px; border-radius: 10px 10px 0 0; }
-    b { align-self: flex-start; margin-top: auto; font-size: clamp(44px, 5cqi, 62px); }
+    ol { grid-template: minmax(0, 1fr) / repeat(4, 1fr); align-items: end; gap: 4px; max-height: none; }
+    li { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; height: calc(64% + var(--step) * 12%); padding: clamp(12px, 3.4cqh, 26px) clamp(14px, 1.8cqi, 28px); border-radius: 10px 10px 0 0; }
+    .date, li > p:last-child { font-size: clamp(14px, min(1.25cqi, 3cqh), 18px); }
+    h3 { font-size: clamp(18px, min(1.8cqi, 4.4cqh), 28px); }
+    b { align-self: flex-start; margin-top: auto; font-size: clamp(32px, min(4.8cqi, 12cqh), 74px); }
   }
 </style>

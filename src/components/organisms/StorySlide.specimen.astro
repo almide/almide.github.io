@@ -5,4 +5,4 @@ import type { Lang } from '../../lib/lang';
 interface Props { lang: Lang; frame: string }
 const t = story[Astro.props.lang];
 ---
-<C id={`slide-${Astro.props.frame}`} slide={t.cuts} day={day.cuts} sources={t.sources} />
+<div style="height:420px"><C id={`slide-${Astro.props.frame}`} slide={t.cuts} day={day.cuts}><p>…</p></C></div>

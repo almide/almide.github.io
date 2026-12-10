@@ -32,7 +32,6 @@ const { tabs, text, day, when } = Astro.props;
     let now = -1;
     let frame = 0;
     let width = track.clientWidth;
-    const fit = () => { if (now >= 0) track.style.height = `${slides[now].firstElementChild!.scrollHeight}px`; };
     const show = (index: number, first = false) => {
       if (index === now) return;
       now = index;
@@ -46,10 +45,9 @@ const { tabs, text, day, when } = Astro.props;
       buttons[0].disabled = index === 0;
       buttons[1].disabled = index === slides.length - 1;
       slides.forEach((s, i) => { s.inert = i !== index; });
-      fit();
       if (!first) {
         try { history.replaceState(null, '', index ? `#${slides[index].id}` : location.pathname + location.search); } catch {}
-        if (shell.getBoundingClientRect().top < 0) shell.scrollIntoView({ behavior: 'instant', block: 'start' });
+        if (scrollY > 0) scrollTo({ top: 0, behavior: 'instant' });
       }
     };
     const go = (index: number, behavior: ScrollBehavior = calm.matches ? 'instant' : 'smooth') =>
@@ -70,23 +68,28 @@ const { tabs, text, day, when } = Astro.props;
       if (track.clientWidth === width) return;
       width = track.clientWidth;
       go(now, 'instant');
-      fit();
     }).observe(track);
-    document.fonts.ready.then(fit);
-    addEventListener('hashchange', () => { const i = fromHash(); if (i >= 0) go(i, 'instant'); });
+    addEventListener('hashchange', () => { const i = fromHash(); if (i >= 0) { go(i, 'instant'); scrollTo({ top: 0, behavior: 'instant' }); } });
     shell.querySelector<HTMLElement>('.buttons')!.hidden = false;
     shell.dataset.live = '';
     const start = Math.max(0, fromHash());
     show(start, true);
     go(start, 'instant');
+    if (fromHash() >= 0) {
+      history.scrollRestoration = 'manual';
+      const toTop = () => scrollTo({ top: 0, behavior: 'instant' });
+      toTop();
+      requestAnimationFrame(toTop);
+      addEventListener('load', toTop, { once: true });
+    }
   }
 </script>
 <style>
-  .top { background: var(--flood); color: var(--flood-ink); }
-  .top .sheet { padding-top: 18px; }
-  .bar { display: flex; align-items: center; gap: 20px; min-height: 60px; }
+  .deck { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+  .top { flex: none; background: var(--flood); color: var(--flood-ink); }
+  .bar { display: flex; align-items: center; gap: 20px; min-height: 52px; }
   nav { display: flex; flex: 1; gap: clamp(10px, 2.4cqi, 30px); overflow-x: auto; scrollbar-width: none; }
-  nav a { display: inline-flex; align-items: center; min-height: 60px; border-bottom: 3px solid transparent; color: var(--flood-muted); font-size: 16px; text-decoration: none; white-space: nowrap; }
+  nav a { display: inline-flex; align-items: center; min-height: 52px; border-bottom: 3px solid transparent; color: var(--flood-muted); font-size: 16px; text-decoration: none; white-space: nowrap; }
   nav a:hover { color: var(--flood-ink); }
   nav a:focus-visible { outline-offset: -3px; }
   nav a[aria-current] { color: var(--flood-ink); font-weight: 600; border-color: var(--plate-2); }
@@ -97,8 +100,7 @@ const { tabs, text, day, when } = Astro.props;
   button:hover:not(:disabled) { background: var(--flood-ink); color: var(--flood); }
   button:disabled { opacity: .4; cursor: default; }
   button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-  .track { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
-  [data-live] .track { align-items: flex-start; transition: height .25s; }
+  .track { container-type: size; display: flex; flex: 1; min-height: 0; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
   .track:focus-visible { outline-offset: -3px; }
   @container (max-width: 640px) { [data-live] nav { display: none; } [data-live] .count { display: block; } }
 </style>

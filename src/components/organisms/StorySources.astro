@@ -1,0 +1,21 @@
+---
+interface Props { title: string; groups: { title: string; links: { href: string; label: string }[] }[] }
+const { title, groups } = Astro.props;
+---
+<section>
+  <div class="sheet">
+    <h2>{title}</h2>
+    <dl>{groups.map(g => <div><dt>{g.title}</dt><dd>{g.links.map(l => <a href={l.href}>{l.label}</a>)}</dd></div>)}</dl>
+  </div>
+</section>
+<style>
+  section { border-top: 1px solid var(--line); }
+  .sheet { padding-block: var(--space-4); }
+  h2 { margin-bottom: var(--space-2); font-size: 26px; }
+  dl > div { display: grid; gap: 0 var(--space-3); padding: 8px 0; border-top: 1px solid var(--line); align-items: baseline; }
+  dt { font-size: 16px; font-weight: 600; line-height: 1.5; }
+  dd { display: flex; flex-wrap: wrap; gap: 0 22px; }
+  a { display: inline-flex; align-items: center; min-height: 44px; font-size: 16px; color: var(--muted); }
+  a:hover { color: var(--accent); }
+  @container (min-width: 820px) { dl > div { grid-template-columns: 5fr 7fr; } }
+</style>

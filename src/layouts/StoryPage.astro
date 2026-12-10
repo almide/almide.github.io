@@ -10,7 +10,8 @@ import FourDays from '../components/organisms/FourDays.astro';
 import WrongAnswer from '../components/organisms/WrongAnswer.astro';
 import EmptyChecks from '../components/organisms/EmptyChecks.astro';
 import NightHours from '../components/organisms/NightHours.astro';
-import ThreeSentences from '../components/organisms/ThreeSentences.astro';
+import LastCut from '../components/organisms/LastCut.astro';
+import StorySources from '../components/organisms/StorySources.astro';
 import { home } from '../content/home';
 import { story, day, order } from '../content/story';
 import { type Lang, pathFor } from '../lib/lang';
@@ -18,20 +19,26 @@ interface Props { lang: Lang; draft?: boolean; localeHref: (lang: Lang) => strin
 const { lang, draft, localeHref } = Astro.props;
 const h = home[lang];
 const t = story[lang];
-const common = { sources: t.sources };
 ---
 <Page lang={lang} title={t.title} description={t.description} draft={draft} skip={h.skip} path={l => pathFor(l, 'story/')}>
-  <SiteHeader lang={lang} links={h.links} nav={h.nav} language={h.language} theme={h.theme} localeHref={localeHref} />
+  <div class="stage">
+  <SiteHeader lang={lang} links={h.links} nav={h.nav} language={h.language} theme={h.theme} localeHref={localeHref} compact />
   <main id="main">
     <StoryDeck tabs={order.map(k => ({ id: k, label: t[k].tab }))} text={t} day={day.cover} when={t.cover.when}>
-      <StorySlide id="cover" slide={t.cover} day={day.cover} {...common} first><StoryCover stats={t.cover.stats} /></StorySlide>
-      <StorySlide id="cuts" slide={t.cuts} day={day.cuts} {...common}><CutList {...t.cuts} /></StorySlide>
-      <StorySlide id="core" slide={t.core} day={day.core} {...common}><FourDays days={t.core.days} /></StorySlide>
-      <StorySlide id="wrong" slide={t.wrong} day={day.wrong} {...common}><WrongAnswer text={t.wrong} /></StorySlide>
-      <StorySlide id="green" slide={t.green} day={day.green} {...common}><EmptyChecks {...t.green} /></StorySlide>
-      <StorySlide id="night" slide={t.night} day={day.night} {...common}><NightHours {...t.night} /></StorySlide>
-      <StorySlide id="now" slide={t.now} day={day.now} {...common}><ThreeSentences {...t.now} /></StorySlide>
+      <StorySlide id="cover" slide={t.cover} day={day.cover} first><StoryCover stats={t.cover.stats} /></StorySlide>
+      <StorySlide id="cuts" slide={t.cuts} day={day.cuts}><CutList {...t.cuts} /></StorySlide>
+      <StorySlide id="core" slide={t.core} day={day.core}><FourDays days={t.core.days} /></StorySlide>
+      <StorySlide id="wrong" slide={t.wrong} day={day.wrong}><WrongAnswer text={t.wrong} /></StorySlide>
+      <StorySlide id="green" slide={t.green} day={day.green}><EmptyChecks {...t.green} /></StorySlide>
+      <StorySlide id="night" slide={t.night} day={day.night}><NightHours {...t.night} /></StorySlide>
+      <StorySlide id="now" slide={t.now} day={day.now}><LastCut {...t.now} /></StorySlide>
     </StoryDeck>
   </main>
-  <SiteFooter {...h.footer} note={t.footer} />
+  </div>
+  <StorySources title={t.sources} groups={order.map(k => ({ title: t[k].title, links: t[k].sources }))} />
+  <SiteFooter {...h.footer} links={h.links} note={t.footer} />
 </Page>
+<style>
+  .stage { display: flex; flex-direction: column; height: 100svh; min-height: 440px; }
+  main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+</style>

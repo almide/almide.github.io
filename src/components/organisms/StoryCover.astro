@@ -4,6 +4,7 @@ interface Props { stats: { value: string; label: string }[] }
 ---
 <div>{Astro.props.stats.map(s => <Stat {...s} />)}</div>
 <style>
-  div { display: grid; gap: var(--space-3) var(--space-4); padding-top: var(--space-3); border-top: 2px solid var(--accent); }
-  @container (min-width: 640px) { div { grid-template-columns: repeat(3, 1fr); } }
+  div { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(12px, 3cqi, 40px); align-content: start; padding-top: clamp(12px, 4cqh, 32px); border-top: 2px solid var(--accent); }
+  div :global(b) { font-size: clamp(24px, min(6.4cqi, 11cqh), 76px); }
+  div :global(p) { font-size: clamp(13px, min(3.4cqi, 2.8cqh), 18px); line-height: 1.45; }
 </style>

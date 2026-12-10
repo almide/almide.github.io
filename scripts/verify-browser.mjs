@@ -35,11 +35,11 @@ try {
     const seen = await page.evaluate(() => ({
       scroll: document.documentElement.scrollWidth,
       bg: getComputedStyle(document.body).backgroundColor,
-      header: [...document.querySelectorAll('header:not(article header) a, header:not(article header) button:not([hidden])')].map(el => ({ text: el.textContent.trim(), ...el.getBoundingClientRect().toJSON() })),
+      header: [...document.querySelectorAll('header:not(article header) a, header:not(article header) button:not([hidden])')].map(el => ({ text: el.textContent.trim(), ...el.getBoundingClientRect().toJSON() })).filter(box => box.width > 0),
     }));
     assert.ok(seen.scroll <= width + 1, `${route} overflows at ${width}: ${seen.scroll}`);
     assert.equal(seen.bg, scheme === 'light' ? 'rgb(244, 246, 244)' : 'rgb(7, 12, 12)', `${route} ${scheme} ground`);
-    assert.ok(seen.header.length >= 8);
+    assert.ok(seen.header.length >= 5);
     for (const box of seen.header) {
       assert.ok(box.left >= -1 && box.right <= width + 1, `${route} ${width}: header item outside the screen: ${box.text}`);
       assert.ok(box.height >= 43, `${route} ${width}: header item too small to touch: ${box.text}`);
@@ -94,8 +94,31 @@ try {
       await page.goto(`${base}/story/${id === ids[0] ? '' : `#${id}`}`);
       await page.waitForTimeout(150);
       assert.equal(await at(), id, `link to ${id}`);
-      const cut = await page.evaluate(id => { const slide = document.getElementById(id).firstElementChild; return slide.scrollHeight - document.querySelector('[data-track]').clientHeight; }, id);
-      assert.ok(cut <= 1, `${id} is cut off by ${cut}px`);
+      assert.equal(await page.evaluate(() => scrollY), 0, `link to ${id} opens at the top`);
+    }
+    for (const [width, height] of [[1920, 950], [1440, 790], [1366, 650], [1280, 600], [1024, 700], [820, 1100], [768, 950], [430, 740], [390, 664], [375, 553], [360, 640]]) for (const prefix of ['', 'ja/', 'zh/']) {
+      const screen = await browser.newPage({ viewport: { width, height }, reducedMotion: 'reduce' });
+      await screen.goto(`${base}/${prefix}story/`);
+      await screen.evaluate(() => document.fonts.ready);
+      const cut = await screen.evaluate(() => {
+        const found = [];
+        const track = document.querySelector('[data-track]').getBoundingClientRect();
+        if (track.bottom > innerHeight + 1) found.push(`the deck ends ${Math.round(track.bottom - innerHeight)}px below the screen`);
+        for (const slide of document.querySelectorAll('[data-track] .slide')) {
+          const box = slide.getBoundingClientRect();
+          if (slide.scrollHeight > slide.clientHeight) found.push(`${slide.id} scrolls by ${slide.scrollHeight - slide.clientHeight}px`);
+          for (const el of slide.querySelectorAll('h1, h2, h3, p, b, li, a, s, code, figure, .exhibit div')) {
+            const at = el.getBoundingClientRect();
+            if (!at.width || el.closest('pre')) continue;
+            const holder = el.parentElement.closest('li, .exhibit div')?.getBoundingClientRect() ?? box;
+            if (at.bottom > holder.bottom + 1 || at.right > holder.right + 1 || at.top < holder.top - 1) found.push(`${slide.id}: ${el.tagName} "${el.textContent.trim().slice(0, 24)}" leaves its box`);
+          }
+          for (const pre of slide.querySelectorAll('pre')) if (pre.scrollHeight > pre.clientHeight + 1 || pre.scrollWidth > pre.clientWidth + 1) found.push(`${slide.id}: code is cut`);
+        }
+        return found;
+      });
+      assert.deepEqual(cut, [], `/${prefix}story/ at ${width}x${height}`);
+      await screen.close();
     }
   }
   console.log(`PASS: ${renders} renders; theme, language, skip link, no-script bit flip and story deck checks.`);

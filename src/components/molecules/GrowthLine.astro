@@ -10,7 +10,7 @@ const p = at(day);
   <i></i><span>{when}</span>
 </div>
 <style>
-  .line { position: relative; height: clamp(92px, 11cqi, 136px); margin-top: 22px; }
+  .line { position: relative; height: clamp(26px, 8svh, 92px); margin-top: 26px; }
   svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   path { fill: var(--flood-line); }
   .past { clip-path: inset(0 calc(100% - var(--x) * 1%) 0 0); transition: clip-path .5s ease-out; }
@@ -18,4 +18,5 @@ const p = at(day);
   i { position: absolute; left: calc(var(--x) * 1%); bottom: calc(var(--y) * 1%); width: 14px; height: 14px; margin: 0 0 -7px -7px; border: 3px solid var(--flood-ink); border-radius: 50%; background: var(--flood); transition: left .5s ease-out, bottom .5s ease-out; }
   span { position: absolute; bottom: calc(var(--y) * 1% + 10px); right: calc(100% - var(--x) * 1%); font: 600 16px/1.2 var(--sans); color: var(--flood-ink); white-space: nowrap; }
   [data-side="right"] span { right: auto; left: calc(var(--x) * 1%); }
+  @media (max-height: 620px) and (max-width: 640px) { .line { display: none; } }
 </style>

@@ -10,10 +10,10 @@ export type Story = {
   cover: Slide & { stats: { value: string; label: string }[] };
   cuts: Slide & { items: { name: string; version: string }[]; left: string; kept: string[] };
   core: Slide & { days: { date: string; what: string; value: string; note: string }[] };
-  wrong: Slide & { code: string; printed: string; expected: string; said: string; fixed: string; took: string };
-  green: Slide & { label: string; cases: string[] };
+  wrong: Slide & { code: string; printed: string; expected: string; said: string; fixed: string };
+  green: Slide & { passed: string; cases: { name: string; truth: string }[] };
   night: Slide & { value: string; label: string; axis: string; chart: string };
-  now: Slide & { sentences: { when: string; quote: string; means?: string }[]; actions: Link[] };
+  now: Slide & { before: string; after: string; actions: Link[] };
   footer: string;
 };
 export const order = ['cover', 'cuts', 'core', 'wrong', 'green', 'night', 'now'] as const;

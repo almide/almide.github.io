@@ -1,24 +1,31 @@
 ---
-import SectionHead from '../molecules/SectionHead.astro';
-import SourceLinks from '../molecules/SourceLinks.astro';
 import { at } from '../../lib/growth';
-interface Props { id: string; slide: { title: string; lead: string; when: string; sources: { href: string; label: string }[] }; day: number; sources: string; first?: boolean }
-const { id, slide, day, sources, first = false } = Astro.props;
+interface Props { id: string; slide: { title: string; lead: string; when: string }; day: number; first?: boolean }
+const { id, slide, day, first = false } = Astro.props;
 const p = at(day);
+const Title = first ? 'h1' : 'h2';
 ---
-<section id={id} class="slide" aria-label={slide.title} data-x={p.x.toFixed(2)} data-y={p.y.toFixed(2)} data-when={slide.when}>
+<section id={id} class:list={['slide', { first }]} aria-label={slide.title} data-x={p.x.toFixed(2)} data-y={p.y.toFixed(2)} data-when={slide.when}>
   <div class="sheet">
-    {first ? <div class="first"><h1>{slide.title}</h1><p>{slide.lead}</p></div> : <SectionHead title={slide.title} lead={slide.lead} />}
+    <div class="head"><Title>{slide.title}</Title><p>{slide.lead}</p></div>
     <div class="exhibit"><slot /></div>
-    <SourceLinks label={sources} links={slide.sources} />
   </div>
 </section>
 <style>
-  section { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
-  .sheet { display: flex; flex-direction: column; padding-block: clamp(32px, 4cqi, 56px) var(--space-3); min-height: 100%; }
-  .exhibit { flex: 1; margin-bottom: var(--space-3); }
-  .first { margin-bottom: var(--space-4); }
-  h1 { font-size: clamp(38px, 6.6cqi, 84px); max-width: 12em; }
-  :lang(ja) h1, :lang(zh) h1 { font-size: clamp(34px, 5.4cqi, 68px); max-width: none; }
-  .first p { margin-top: var(--space-3); max-width: 34em; font-size: clamp(17px, 1.6cqi, 20px); color: var(--muted); }
+  section { flex: 0 0 100%; height: 100%; overflow: hidden auto; scroll-snap-align: start; scroll-snap-stop: always; }
+  .sheet { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(12px, 4cqh, 32px); min-height: 100%; height: 100%; padding-block: clamp(14px, 5cqh, 44px) clamp(14px, 4cqh, 36px); }
+  .head { display: grid; gap: clamp(6px, 1.6cqh, 12px) var(--space-3); align-items: end; }
+  .exhibit { min-height: 0; }
+  h1, h2 { font-size: clamp(22px, min(7.4cqi, 6cqh), 34px); }
+  .head p { max-width: 36em; font-size: clamp(14px, min(4.2cqi, 3.1cqh), 17px); line-height: 1.5; color: var(--muted); }
+  .first .sheet { align-content: space-between; grid-template-rows: auto auto; }
+  .first h1 { font-size: clamp(32px, min(13cqi, 12cqh), 64px); }
+  @container (min-width: 820px) {
+    h2 { font-size: clamp(26px, min(4.2cqi, 8cqh), 52px); }
+    .head { grid-template-columns: 1fr 1fr; }
+    .head p { font-size: clamp(15px, min(1.5cqi, 3.2cqh), 20px); }
+    .first .head { grid-template-columns: minmax(0, 1fr); }
+    .first h1 { font-size: clamp(38px, min(7cqi, 15cqh), 104px); }
+    :lang(ja) .first h1, :lang(zh) .first h1 { font-size: clamp(36px, min(6cqi, 16cqh), 96px); }
+  }
 </style>

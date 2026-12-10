@@ -1,8 +1,8 @@
 ---
 import C from './EmptyChecks.astro';
-import { story, day } from '../../content/story';
+import { story } from '../../content/story';
 import type { Lang } from '../../lib/lang';
 interface Props { lang: Lang }
 const t = story[Astro.props.lang];
 ---
-<C {...t.green} />
+<div style="height:380px"><C {...t.green} /></div>

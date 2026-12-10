@@ -2,10 +2,10 @@
 import Logo from '../atoms/Logo.astro';
 import ThemeToggle from '../atoms/ThemeToggle.astro';
 import { langs, langName, htmlLang, type Lang } from '../../lib/lang';
-interface Props { lang: Lang; links: { href: string; label: string }[]; nav: string; language: string; theme: { light: string; dark: string }; localeHref: (lang: Lang) => string }
-const { lang, links, nav, language, theme, localeHref } = Astro.props;
+interface Props { lang: Lang; links: { href: string; label: string }[]; nav: string; language: string; theme: { light: string; dark: string }; localeHref: (lang: Lang) => string; compact?: boolean }
+const { lang, links, nav, language, theme, localeHref, compact = false } = Astro.props;
 ---
-<header>
+<header class:list={{ compact }}>
   <div class="sheet">
     <a class="brand" href={localeHref(lang)}><Logo size={30} />Almide</a>
     <nav aria-label={nav} class="main">{links.map(l => <a href={l.href}>{l.label}</a>)}</nav>
@@ -29,6 +29,7 @@ const { lang, links, nav, language, theme, localeHref } = Astro.props;
   .locale { margin-left: auto; margin-right: -10px; }
   .locale a { justify-content: center; min-width: 36px; font-size: 15px; }
   @container (max-width: 640px) {
+    .compact .main { display: none; }
     .main { order: 3; width: 100%; justify-content: space-between; }
     .main a { font-size: 15px; }
     .locale { gap: 4px; }
