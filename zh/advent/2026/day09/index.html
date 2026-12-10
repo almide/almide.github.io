@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>不写线程也不写锁的并行语言特性 fan — Almide</title>
+<meta name="description" content="Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:title" content="不写线程也不写锁的并行语言特性 fan">
+<meta property="og:description" content="Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day09/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day09/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day09">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day09/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day09/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day09/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day09/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day09" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day09/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 9 天 · 2026 年 12 月 9 日</span></p>
+    <h1>不写线程也不写锁的并行语言特性 fan</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 9 天。</p>
+<p>Almide 是一门以“由 AI 来写”为前提设计的静态类型语言，同一份源代码可以生成 WebAssembly（下文称 Wasm）和原生可执行文件。</p>
+<p>我把一个统计 800 万以内素数个数的程序里的 1 行，用 <code>fan { }</code> 包了起来。在我的 Mac 上原来要 1,028.0 毫秒的运行，变成了 134.9 毫秒。答案两边都是 539777。</p>
+<p>线程、锁、通道、<code>await</code>，一个都没写。线程的数量也没有指定。</p>
+<p>并行处理的 bug 很难重现，读代码也很难发现。对于 AI 来写、人不去读的代码，这是最不想带进去的东西。所以 Almide 把并行收窄到了 <code>fan</code> 这 1 样。用 <code>fan</code> 能说的只有“这里可以同时做”。结果和按顺序执行时相同。需要锁的写法是编译错误。</p>
+<p>作为交换，做不到的事也很多。并不是所有写法都会并行运行。编译成 Wasm 时，只有在 Almide 的运行时上才会并行。这张表也会放出来。</p>
+<p>下面按包起来之后的结果、写不了的写法、失败时的行为、不会并行的情况、用更重的题材和 Rust 比较的顺序来写。最后整理了不用 Almide 的人也能带走的东西。</p>
+<h2 id="sec-1">包住 1 行，1,028 毫秒变成 135 毫秒</h2>
+<p>这是原来的程序。它把 0 到 800 万分成 80 个区间，数出每个区间里的素数，再加起来。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">is_prime</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">&lt;</span> <span class="tok-number">2</span> <span class="tok-keyword">then</span> <span class="tok-number">false</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">var</span> <span class="tok-variable">d</span> <span class="tok-operator">=</span> <span class="tok-number">2</span>
+    <span class="tok-keyword">var</span> <span class="tok-variable">prime</span> <span class="tok-operator">=</span> <span class="tok-number">true</span>
+    <span class="tok-keyword">while</span> <span class="tok-variable">prime</span> <span class="tok-keyword">and</span> <span class="tok-variable">d</span> <span class="tok-operator">*</span> <span class="tok-variable">d</span> <span class="tok-operator">&lt;=</span> <span class="tok-variable">n</span> <span class="tok-operator">{</span>
+      <span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">%</span> <span class="tok-variable">d</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-operator">{</span> <span class="tok-variable">prime</span> <span class="tok-operator">=</span> <span class="tok-number">false</span> <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span> <span class="tok-variable">d</span> <span class="tok-operator">=</span> <span class="tok-variable">d</span> <span class="tok-operator">+</span> <span class="tok-number">1</span> <span class="tok-operator">}</span>
+    <span class="tok-operator">}</span>
+    <span class="tok-variable">prime</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">count_primes</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">to</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">var</span> <span class="tok-variable">count</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+  <span class="tok-keyword">for</span> <span class="tok-variable">n</span> <span class="tok-keyword">in</span> <span class="tok-variable">from</span><span class="tok-operator">..&lt;</span><span class="tok-variable">to</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">if</span> <span class="tok-function">is_prime</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-keyword">then</span> <span class="tok-operator">{</span> <span class="tok-variable">count</span> <span class="tok-operator">=</span> <span class="tok-variable">count</span> <span class="tok-operator">+</span> <span class="tok-number">1</span> <span class="tok-operator">}</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-variable">count</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">starts</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">80</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">((</span><span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">i</span> <span class="tok-operator">*</span> <span class="tok-number">100000</span><span class="tok-operator">)</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">counts</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">(</span><span class="tok-variable">starts</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">count_primes</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">s</span> <span class="tok-operator">+</span> <span class="tok-number">100000</span><span class="tok-operator">))</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">sum</span><span class="tok-operator">(</span><span class="tok-variable">counts</span><span class="tok-operator">)))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>80 个区间互相没有关系，但照现在这样写，是由 1 个核心按顺序来数。要改的只有 2 行。</p>
+<pre data-title="diff" tabindex="0"><code>-fn main() -&gt; Unit = {
++effect fn main() -&gt; Unit = {
+-  let counts = list.map(starts, (s) =&gt; count_primes(s, s + 100000))
++  let counts = fan { list.map(starts, (s) =&gt; count_primes(s, s + 100000)) }</code></pre>
+<p>用 <code>fan { }</code> 包起来，并给 <code>main</code> 加上了 <code>effect</code>。<code>effect fn</code> 是输入输出之类会影响外部的函数的写法，<code>fan</code> 只能写在它里面。</p>
+<p>先编译成 Wasm 运行了一下（表 1）。</p>
+<p class="tcap"><strong>表 1：统计素数的时间，Wasm</strong>（单位是毫秒，15 次的中位数。M4 Pro 的 Mac，Almide 0.70.1 的 <code>almide run --target wasm</code>）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>运行的东西</th><th>时间</th></tr></thead><tbody><tr><td>没有 <code>fan</code></td><td>1,028.0</td></tr><tr><td>有 <code>fan</code></td><td><strong>134.9</strong></td></tr><tr><td>有 <code>fan</code>，把 worker 限制为 1 个（<code>ALMIDE_FAN_THREADS=1</code>）</td><td>1,030.3</td></tr></tbody></table></div>
+<p>加上 <code>fan</code> 之后，用 0.13 倍的时间就结束了。所有运行的输出都是 <code>539777</code>。加上调试用的环境变量 <code>ALMIDE_DBG_FAN=1</code>，就会输出发生了什么。</p>
+<pre data-title="output" tabindex="0"><code>[fan-dbg] __fan_site_0: served on separate instances (80 elements, 14 workers)</code></pre>
+<p>80 个区间由 14 个 worker 分着数完了。这是这台 Mac 的核心数。</p>
+<h2 id="sec-2">原生从 2.30 秒变成 0.33 秒，CPU 时间增加到 4.20 秒</h2>
+<p>把同样的 2 份源代码构建成原生的，用 <code>time</code> 来测。这边是一台有 16 个虚拟 CPU 的 Linux 机器。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build primes.almd --release -o primes</span>
+<span class="c">$ almide build primes_fan.almd --release -o primes_fan</span>
+<span class="c">$ /usr/bin/time -p ./primes</span>
+539777
+real 2.30
+user 2.30
+<span class="c">$ /usr/bin/time -p ./primes_fan</span>
+539777
+real 0.33
+user 4.20</code></pre>
+<p>（省略了 <code>sys</code> 的行。）</p>
+<p><code>real</code> 是等待的时间，<code>user</code> 是所有核心用掉的 CPU 时间的合计。没有 <code>fan</code> 的时候，这 2 个是一样的，只有 1 个核心在工作。有 <code>fan</code> 的时候，<code>user</code> 有 4.20 秒，却用 0.33 秒就结束了。也就是说，它在操作系统的线程上并行运行。加上 <code>ALMIDE_FAN_THREADS=1</code>，<code>real</code> 就回到 2.30 秒。</p>
+<h2 id="sec-3">需要锁的写法，是编译错误</h2>
+<p>到这里为止，1 个锁都没有写。之所以这样也安全，是因为需要锁的写法会变成编译错误。<code>fan</code> 里面也可以并列写不同的工作。并列写的工作，每一个叫做一个分支（arm）。下面试着从分支里面改写外面的变量。</p>
+<pre data-title="almide" tabindex="0"><code>  <span class="tok-keyword">var</span> <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+  <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">low</span><span class="tok-operator">,</span> <span class="tok-variable">high</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-keyword">fan</span> <span class="tok-operator">{</span>
+    <span class="tok-operator">{</span> <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-variable">total</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">;</span> <span class="tok-function">count_primes</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">4000000</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+    <span class="tok-operator">{</span> <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-variable">total</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">;</span> <span class="tok-function">count_primes</span><span class="tok-operator">(</span><span class="tok-number">4000000</span><span class="tok-operator">,</span> <span class="tok-number">8000000</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+  <span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E008]</span>: cannot capture mutable variable 'total' inside fan block
+  <span class="g">hint</span>: Use a `let` binding instead of `var` for values shared across fan expressions</code></pre>
+<p>（省略了指出位置的行。）</p>
+<p>从分支里看得到的，只有不能改写的 <code>let</code>。哪怕只是读一下 <code>var</code>，也是同样的错误。限制有下面 5 条。</p>
+<ul><li><code>fan</code> 只能写在 <code>effect fn</code> 里面（写在外面是错误 E007）</li><li>分支碰不到外面的 <code>var</code>（就是刚才看到的 E008）</li><li><code>fan</code> 的表达式返回值的时候，所有分支都已经结束。没有启动之后就放着不管的写法</li><li>没有取消已经开始运行的分支的写法</li><li>没有指定并行程度的参数</li></ul>
+<p>Rust 的线程、通道和锁，Go 的 goroutine 和通道，是把这里禁止的东西作为工具交给你。想要细致控制的处理，需要那种自由。用 <code>fan</code> 能说的，只有“这里可以同时做”。</p>
+<h2 id="sec-4">1 个失败则整体失败，返回的是书写顺序上靠前的错误</h2>
+<p>来看分支失败时的行为。把前半和后半分开来数，并且在范围不对的时候返回错误。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">count_checked</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">to</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Result</span><span class="tok-operator">[</span><span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-type">String</span><span class="tok-operator">]</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"counting from "</span> <span class="tok-operator">+</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">))</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">from</span> <span class="tok-operator">&gt;</span> <span class="tok-variable">to</span> <span class="tok-keyword">then</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"bad range from "</span> <span class="tok-operator">+</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">))</span>
+  <span class="tok-keyword">else</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-function">count_primes</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">,</span> <span class="tok-variable">to</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">low</span><span class="tok-operator">,</span> <span class="tok-variable">high</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-keyword">fan</span> <span class="tok-operator">{</span>
+    <span class="tok-function">count_checked</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">4000000</span><span class="tok-operator">)</span>
+    <span class="tok-function">count_checked</span><span class="tok-operator">(</span><span class="tok-number">4000000</span><span class="tok-operator">,</span> <span class="tok-number">8000000</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">low</span> <span class="tok-operator">+</span> <span class="tok-variable">high</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>counting from 0
+counting from 4000000
+539777</code></pre>
+<p>分支返回的 <code>Result</code> 是持有成功的 <code>ok</code> 或失败的 <code>err</code> 的值，而接收它的 <code>low</code> 和 <code>high</code> 却是 <code>Int</code>。因为只有全部成功的时候，才会继续往下走。</p>
+<p>让 2 个分支都失败看看。第 1 个改成 <code>count_checked(4000000, 0)</code>，第 2 个改成 <code>count_checked(8000000, 4000000)</code>。</p>
+<pre data-title="output" tabindex="0"><code>counting from 4000000
+counting from 8000000
+Error: bad range from 4000000</code></pre>
+<p>退出码是 1。第 1 个失败了，第 2 个也还是被执行了。<code>fan</code> 不会在中途停下分支。</p>
+<p>返回的是书写顺序上最靠前的那个分支的错误。哪个分支先结束，没有关系。结果要和按顺序全部执行时相同，这就是规定好的 <code>fan</code> 的语义。</p>
+<p>不过，像除以零这样的异常终止，处理方式不一样。在 3 个分支的第 2 个里引发除以零，第 3 个的输出就没有出现。因为按顺序执行的话，是走不到第 3 个的。到这里为止的输出，原生和 Wasm 都相同。</p>
+<h3>失败了也想继续，就用 fan.settle</h3>
+<p>把 <code>fan</code> 换成 <code>fan.settle</code>，每个分支的 <code>Result</code> 就会原样返回。</p>
+<pre data-title="almide" tabindex="0"><code>  <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">low</span><span class="tok-operator">,</span> <span class="tok-variable">high</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-keyword">fan</span><span class="tok-operator">.</span><span class="tok-variable">settle</span> <span class="tok-operator">{</span>
+    <span class="tok-function">count_checked</span><span class="tok-operator">(</span><span class="tok-number">4000000</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">)</span>
+    <span class="tok-function">count_checked</span><span class="tok-operator">(</span><span class="tok-number">4000000</span><span class="tok-operator">,</span> <span class="tok-number">8000000</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">report</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-operator">(</span><span class="tok-variable">low</span><span class="tok-operator">,</span> <span class="tok-variable">high</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+    <span class="tok-operator">(</span><span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">),</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">a</span> <span class="tok-operator">+</span> <span class="tok-variable">b</span><span class="tok-operator">),</span>
+    <span class="tok-operator">(</span><span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">e</span><span class="tok-operator">),</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"high only: "</span> <span class="tok-operator">+</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-string">" ("</span> <span class="tok-operator">+</span> <span class="tok-variable">e</span> <span class="tok-operator">+</span> <span class="tok-string">")"</span><span class="tok-operator">,</span>
+    <span class="tok-operator">(</span><span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">),</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">e</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"low only: "</span> <span class="tok-operator">+</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-string">" ("</span> <span class="tok-operator">+</span> <span class="tok-variable">e</span> <span class="tok-operator">+</span> <span class="tok-string">")"</span><span class="tok-operator">,</span>
+    <span class="tok-operator">(</span><span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">e</span><span class="tok-operator">),</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">_</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"nothing: "</span> <span class="tok-operator">+</span> <span class="tok-variable">e</span><span class="tok-operator">,</span>
+  <span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>counting from 4000000
+counting from 4000000
+high only: 256631 (bad range from 4000000)</code></pre>
+<h2 id="sec-5">会并行运行的，只是 6 种形式中的一部分</h2>
+<p><code>fan</code> 的形式有 6 种。<code>fan { }</code>、对列表应用函数的 <code>fan.map(xs, f)</code>、刚才看到的 <code>fan.settle</code>，还有给计算量加上预算的 <code>fan.min(compute.ms(5)) { a(), b() }</code> 和 <code>fan.bounded(compute.ms(100)) { 主体 }</code>，以及加上实际时间期限的 <code>fan.timeout(duration.ms(5000)) { 主体 }</code>。</p>
+<p>但是，并不是全部都会并行运行。我把素数的例子分别用各种形式写出来测了一下（表 2）。数字是等待的时间和 CPU 时间，CPU 时间更大的话，就是在并行运行。</p>
+<p class="tcap"><strong>表 2：各种写法的等待时间和 CPU 时间</strong>（单位是秒。有 16 个虚拟 CPU 的 Linux 机器，Almide 0.70.1）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>写法</th><th>原生</th><th>Wasm（<code>almide run</code>）</th></tr></thead><tbody><tr><td>没有 <code>fan</code></td><td>顺序（2.30 / 2.30）</td><td>顺序（3.86 / 3.88）</td></tr><tr><td><code>fan { list.map(xs, f) }</code>，<code>f</code> 只做计算</td><td>并行（0.31 / 4.17）</td><td>并行（0.55 / 6.99）</td></tr><tr><td><code>fan.map(xs, f)</code>，<code>f</code> 只做计算</td><td>并行（0.31 / 4.17）</td><td>顺序（3.89 / 3.91）</td></tr><tr><td><code>fan { a(), b() }</code> 的分支</td><td>并行（1.45 / 2.33）</td><td>顺序（3.86 / 3.88）</td></tr><tr><td><code>fan.map(xs, f)</code>，<code>f</code> 会输出</td><td>顺序（2.30 / 2.30）</td><td>顺序（3.88 / 3.91）</td></tr><tr><td><code>fan.settle</code>（分支的形式和列表的形式都是）</td><td>顺序（2.32 / 2.32）</td><td>顺序（3.86 / 3.87）</td></tr><tr><td><code>fan.min</code> / <code>fan.bounded</code> / <code>fan.timeout</code></td><td>顺序</td><td>顺序</td></tr></tbody></table></div>
+<p>让传入了会做输入输出的函数的 <code>fan.map</code> 并发运行，这件事已经定下来了，但还没有实现。</p>
+<h3>编译成 Wasm 时，只有在 Almide 的运行时上才会并行</h3>
+<p>要在 Wasm 里面用线程，需要共享内存和原子指令。不过，Almide 生成的 Wasm 定下了两者都不用。</p>
+<p>取而代之的是，内置在 <code>almide run</code> 里的运行时会创建同一个模块的多个实例，在不同的线程上运行。内存是每个实例各自的，只把结果按列表的顺序写回来。这个方法能用的，只有 <code>fan { }</code> 里面的 <code>list.map</code>，并且传入的函数接收数值、返回数值、不对外留下影响的时候。</p>
+<p>在 Almide 的运行时之外不会并行。实际上，把同样的 2 份源代码编译成 Wasm，在 Node.js 26 上运行，没有 <code>fan</code> 的是 938.2 毫秒，有 <code>fan</code> 的是 930.4 毫秒。</p>
+<h2 id="sec-6">fannkuch-redux 用单线程 Rust 的 0.15～0.18 倍的时间结束</h2>
+<p>再放上更重的题材的值。这是遍历全部排列的 fannkuch-redux，用和素数的例子相同的 <code>fan { list.map(…) }</code> 的形式写成。结果是表 3。</p>
+<p class="tcap"><strong>表 3：fannkuch-redux 的时间</strong>（单位是毫秒，9 次的中位数。和表 2 是同一台机器。每行最快的值用粗体）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>n</th><th>Almide 0.70.1</th><th>Almide 0.70.1（把 <code>fan</code> 切换成逐次执行）</th><th>Rust 1.100.1（单线程）</th></tr></thead><tbody><tr><td>10</td><td><strong>39</strong></td><td>240</td><td>219</td></tr><tr><td>11</td><td><strong>387</strong></td><td>2,909</td><td>2,621</td></tr></tbody></table></div>
+<p>Almide 的时间是 Rust 的 0.18 倍和 0.15 倍。优化选项在 Rust 这一侧也对齐了。</p>
+<p>这张表不公平。Rust 这一侧是用单线程写的程序，用 rayon 等做成并行的 Rust 没有测。能说的只到这里：只要写上 <code>fan</code>，就会用上多个核心。</p>
+<p>把 <code>fan</code> 切换成逐次执行，同一个可执行文件要花 Rust 的 1.10 倍的时间。单线程对单线程，是 Rust 快 1 成，0.15～0.18 倍这个差距全部来自并行。</p>
+<h2 id="sec-7">不用 Almide 的人，也许能带走的东西</h2>
+<p>今天的数字，是统计素数这个小题材和 fannkuch-redux 这 2 个，在 Mac 和 Linux 这 2 台机器上测的。对手的 Rust 是单线程的，没有和写成并行的 Rust 比较。即便如此，同样的分法在别的语言里也能试。下面是用 Python 把 200 万以内的素数分成 20 个区间来数的处理，一种是按顺序执行，一种是分给进程池。</p>
+<pre data-title="python" tabindex="0"><code>import sys
+from multiprocessing import Pool
+
+def count_primes(start):
+    count = 0
+    for n in range(max(start, 2), start + 100_000):
+        d = 2
+        while d * d &lt;= n and n % d:
+            d += 1
+        if d * d &gt; n:
+            count += 1
+    return count
+
+if __name__ == "__main__":
+    starts = [i * 100_000 for i in range(20)]
+    if sys.argv[1:] == ["par"]:
+        with Pool() as pool:
+            counts = pool.map(count_primes, starts)
+    else:
+        counts = list(map(count_primes, starts))
+    print(sum(counts))</code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ /usr/bin/time -p python3 primes.py</span>
+148933
+real 4.41
+user 4.31
+<span class="c">$ /usr/bin/time -p python3 primes.py par</span>
+148933
+real 0.65
+user 5.57</code></pre>
+<p>（省略了 <code>sys</code> 的行。）</p>
+<p>因为区间互相没有关系，只要分开来数，再把结果按顺序合起来，等待的时间就从 4.41 秒变成了 0.65 秒。答案相同。</p>
+<p>自己的程序是不是在并行运行，也可以用同样的 <code>time</code> 来分辨。<code>real</code> 和 <code>user</code> 几乎相同，就是只有 1 个核心在工作；<code>user</code> 更大，就是用上了多个核心。表 2 就是用这种看法，把 <code>fan</code> 的 6 种形式分开的。</p>
+<h2 id="sec-8">不让写，所以不会写错</h2>
+<p>既写不了线程也写不了锁的话，忘记加锁这种错误也就写不出来。什么时候并行、分成几份、输出按什么顺序出来，决定这些就成了语言实现的工作。虽然失去了细致的控制，但我认为，不让并行的 bug 混进没有人读的代码里更重要。</p>
+<p>不过，语言实现并不是从一开始就能做好这份工作的。明天写的是异步的输出顺序在 10 次里分裂成 9 种的事，以及由此定下的 fan 的执行规则。</p>
+<details><summary>测量的条件（给想核对数字、想自己重新测的人）</summary>
+<p>所有测量都是 2026 年 12 月 1 日用 <code>almide 0.70.1 (release, 64c6611ad)</code> 的发布二进制取的。</p>
+<p>表 1 是在 Apple M4 Pro 的 Mac（14 核，高性能 10、高能效 4。macOS 26.3）上测的。是把 <code>almide run --target wasm</code> 一边调换顺序一边各运行 15 次的中位数，时间包含编译和启动（Hello World 是 11.5 毫秒）。Node.js 的值，是在同一台 Mac 上用 Node.js 26.13.1，把 <code>almide build --target wasm</code> 的输出接上 WASI 的输入输出来运行的。</p>
+<p>原生的 <code>time</code> 输出、表 2 和表 3，是在 GCE 的 n2-standard-16（Intel Xeon 2.80 GHz，16 vCPU，Ubuntu 24.04，Rust 1.100.1）上测的。原生是 <code>almide build --release</code>。表 2 是在 1 次预热之后运行 5 次，取等待时间为中位数的那一次的值。Wasm 那一列包含编译和启动。<code>fan.min</code>、<code>fan.bounded</code>、<code>fan.timeout</code> 的等待时间和 CPU 时间相同，时间本身不能和其他行比较，所以没有写出来。程序在 <code>bench/day09/</code> 里。</p>
+<p>表 3 是 9 次的中位数，完整测了 2 遍，顺序相同。第 2 遍的值，n 为 10 时是 39、241、219 毫秒，为 11 时是 388、2,912、2,621 毫秒。Rust 是用 <code>rustc -C opt-level=3 -C lto=fat -C codegen-units=1</code>，再加上 <code>almide build --print-release-rustflags</code> 输出的选项（<code>-C target-cpu=x86-64-v3</code> 和给 LLVM 的 2 个选项）构建的。切换成逐次执行，是给同一个可执行文件加上环境变量 <code>ALMIDE_FAN_SEQUENTIAL=1</code> 来运行的。3 者的输出都相同。程序在仓库的 <code>research/benchmark/perf/</code> 里。</p>
+<p>失败时的输出和错误信息，是同一天在 Mac 上的 Wasm 和 GCE 上的原生取的。</p>
+<p>“也许能带走的东西”里的 Python，是 2026 年 12 月 2 日在和表 1 相同的 Mac 上用 Python 3.14.6 运行的。各运行 3 次，按顺序执行时 <code>real</code> 是 4.41 到 4.49 秒，分给进程池时是 0.65 到 0.71 秒。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day07/">上一天</a><a class="btn ghost" href="../">全部 25 天</a><a class="btn ghost" href="../day10/">下一天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day09">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,241 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>fan: a language feature for parallelism with no threads or locks to write — Almide</title>
+<meta name="description" content="Wrapping one line of a prime-counting program in fan { } took it from 1,028.0 milliseconds to 134.9. No threads, no locks, no channels, no await. What fan refuses to compile, what happens when one part fails, and which of its six forms really run in parallel.">
+<meta property="og:title" content="fan: a language feature for parallelism with no threads or locks to write">
+<meta property="og:description" content="Wrapping one line of a prime-counting program in fan { } took it from 1,028.0 milliseconds to 134.9. No threads, no locks, no channels, no await. What fan refuses to compile, what happens when one part fails, and which of its six forms really run in parallel.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day09/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day09/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day09">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day09/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day09/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day09/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day09/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day09" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day09/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 9 · December 9, 2026</span></p>
+    <h1>fan: a language feature for parallelism with no threads or locks to write</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 9 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed language built on the premise that AI writes the code. It produces WebAssembly (Wasm from here on) and native executables from the same source.</p>
+<p>I wrapped one line of a program that counts the primes up to 8 million in <code>fan { }</code>. A run that took 1,028.0 milliseconds on my Mac now took 134.9 milliseconds. The answer is 539777 either way.</p>
+<p>I wrote no threads, no locks, no channels and no <code>await</code>. I did not give a number of threads either.</p>
+<p>Bugs in parallel code are hard to reproduce, and hard to find by reading. They are the last thing I want in code that AI writes and no person reads. So Almide narrows parallelism down to one thing, <code>fan</code>. All you can say with <code>fan</code> is "these may be done at the same time". The result is the same as running them in order. Code that would need a lock is a compile error.</p>
+<p>In exchange, there is a lot it cannot do. Not every way of writing it runs in parallel. As Wasm, it runs in parallel only on Almide's own runtime. I have put that in a table too.</p>
+<p>I go through what wrapping the line did, what cannot be written, what happens on failure, the cases that do not run in parallel, and a comparison with Rust on a heavier program, in that order. At the end I have put together what you can take away even if you never use Almide.</p>
+<h2 id="sec-1">Wrapping one line turns 1,028 milliseconds into 135</h2>
+<p>This is the original program. It splits 0 to 8 million into 80 ranges, counts the primes in each range, and adds them up.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">is_prime</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">&lt;</span> <span class="tok-number">2</span> <span class="tok-keyword">then</span> <span class="tok-number">false</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">var</span> <span class="tok-variable">d</span> <span class="tok-operator">=</span> <span class="tok-number">2</span>
+    <span class="tok-keyword">var</span> <span class="tok-variable">prime</span> <span class="tok-operator">=</span> <span class="tok-number">true</span>
+    <span class="tok-keyword">while</span> <span class="tok-variable">prime</span> <span class="tok-keyword">and</span> <span class="tok-variable">d</span> <span class="tok-operator">*</span> <span class="tok-variable">d</span> <span class="tok-operator">&lt;=</span> <span class="tok-variable">n</span> <span class="tok-operator">{</span>
+      <span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">%</span> <span class="tok-variable">d</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-operator">{</span> <span class="tok-variable">prime</span> <span class="tok-operator">=</span> <span class="tok-number">false</span> <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span> <span class="tok-variable">d</span> <span class="tok-operator">=</span> <span class="tok-variable">d</span> <span class="tok-operator">+</span> <span class="tok-number">1</span> <span class="tok-operator">}</span>
+    <span class="tok-operator">}</span>
+    <span class="tok-variable">prime</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">count_primes</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">to</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">var</span> <span class="tok-variable">count</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+  <span class="tok-keyword">for</span> <span class="tok-variable">n</span> <span class="tok-keyword">in</span> <span class="tok-variable">from</span><span class="tok-operator">..&lt;</span><span class="tok-variable">to</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">if</span> <span class="tok-function">is_prime</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-keyword">then</span> <span class="tok-operator">{</span> <span class="tok-variable">count</span> <span class="tok-operator">=</span> <span class="tok-variable">count</span> <span class="tok-operator">+</span> <span class="tok-number">1</span> <span class="tok-operator">}</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-variable">count</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">starts</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">80</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">((</span><span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">i</span> <span class="tok-operator">*</span> <span class="tok-number">100000</span><span class="tok-operator">)</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">counts</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">(</span><span class="tok-variable">starts</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">count_primes</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">s</span> <span class="tok-operator">+</span> <span class="tok-number">100000</span><span class="tok-operator">))</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">sum</span><span class="tok-operator">(</span><span class="tok-variable">counts</span><span class="tok-operator">)))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The 80 ranges have nothing to do with each other, yet as it stands one core counts them in order. Only two lines change.</p>
+<pre data-title="diff" tabindex="0"><code>-fn main() -&gt; Unit = {
++effect fn main() -&gt; Unit = {
+-  let counts = list.map(starts, (s) =&gt; count_primes(s, s + 100000))
++  let counts = fan { list.map(starts, (s) =&gt; count_primes(s, s + 100000)) }</code></pre>
+<p>I wrapped it in <code>fan { }</code> and put <code>effect</code> on <code>main</code>. <code>effect fn</code> is how you write a function that affects the outside, such as input and output, and <code>fan</code> can only be written inside one.</p>
+<p>First I built it to Wasm and ran it (Table 1).</p>
+<p class="tcap"><strong>Table 1: Time to count the primes, as Wasm</strong> (in milliseconds, median of 15 runs. An M4 Pro Mac, <code>almide run --target wasm</code> in Almide 0.70.1)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>What was run</th><th>Time</th></tr></thead><tbody><tr><td>Without <code>fan</code></td><td>1,028.0</td></tr><tr><td>With <code>fan</code></td><td><strong>134.9</strong></td></tr><tr><td>With <code>fan</code>, limited to one worker (<code>ALMIDE_FAN_THREADS=1</code>)</td><td>1,030.3</td></tr></tbody></table></div>
+<p>With <code>fan</code> it finishes in 0.13 times the time. The output is <code>539777</code> in every run. With the debugging environment variable <code>ALMIDE_DBG_FAN=1</code> set, it prints what happened.</p>
+<pre data-title="output" tabindex="0"><code>[fan-dbg] __fan_site_0: served on separate instances (80 elements, 14 workers)</code></pre>
+<p>Fourteen workers shared the 80 ranges between them. That is the number of cores in this Mac.</p>
+<h2 id="sec-2">Natively, 2.30 seconds becomes 0.33, and CPU time grows to 4.20 seconds</h2>
+<p>I build the same two sources natively and measure them with <code>time</code>. This is on a Linux machine with 16 virtual CPUs.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build primes.almd --release -o primes</span>
+<span class="c">$ almide build primes_fan.almd --release -o primes_fan</span>
+<span class="c">$ /usr/bin/time -p ./primes</span>
+539777
+real 2.30
+user 2.30
+<span class="c">$ /usr/bin/time -p ./primes_fan</span>
+539777
+real 0.33
+user 4.20</code></pre>
+<p>(The <code>sys</code> lines are omitted.)</p>
+<p><code>real</code> is the time I waited, and <code>user</code> is the total CPU time used by all cores. Without <code>fan</code> the two are the same, and only one core is working. With <code>fan</code>, <code>user</code> is 4.20 seconds and yet it finished in 0.33 seconds. It is running in parallel on OS threads. With <code>ALMIDE_FAN_THREADS=1</code> set, <code>real</code> goes back to 2.30 seconds.</p>
+<h2 id="sec-3">Code that would need a lock is a compile error</h2>
+<p>I have not written a single lock so far. That is safe because code that would need a lock is a compile error. Separate pieces of work can also be listed inside a <code>fan</code>. Each piece listed is called an arm. From inside those arms, I try to rewrite a variable that lives outside.</p>
+<pre data-title="almide" tabindex="0"><code>  <span class="tok-keyword">var</span> <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+  <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">low</span><span class="tok-operator">,</span> <span class="tok-variable">high</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-keyword">fan</span> <span class="tok-operator">{</span>
+    <span class="tok-operator">{</span> <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-variable">total</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">;</span> <span class="tok-function">count_primes</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">4000000</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+    <span class="tok-operator">{</span> <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-variable">total</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">;</span> <span class="tok-function">count_primes</span><span class="tok-operator">(</span><span class="tok-number">4000000</span><span class="tok-operator">,</span> <span class="tok-number">8000000</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+  <span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E008]</span>: cannot capture mutable variable 'total' inside fan block
+  <span class="g">hint</span>: Use a `let` binding instead of `var` for values shared across fan expressions</code></pre>
+<p>(The line that shows the location is omitted.)</p>
+<p>All an arm can see is <code>let</code>, which cannot be rewritten. Just reading a <code>var</code> is the same error. There are five restrictions.</p>
+<ul><li><code>fan</code> can only be written inside an <code>effect fn</code> (outside one, it is error E007)</li><li>An arm cannot reach a <code>var</code> outside it (the E008 above)</li><li>By the time the <code>fan</code> expression returns its value, every arm has finished. There is no way to start something and leave it running</li><li>There is no way to cancel an arm that has started</li><li>There is no argument for the degree of parallelism</li></ul>
+<p>Rust's threads, channels and locks, and Go's goroutines and channels, hand you as tools the things forbidden here. Work you want to control in detail needs that freedom. All you can say with <code>fan</code> is "these may be done at the same time".</p>
+<h2 id="sec-4">If one fails the whole fails, and the error returned is the first in written order</h2>
+<p>Next, what happens when an arm fails. I split the count into a first half and a second half, and made it return an error when the range is wrong.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">count_checked</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">to</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Result</span><span class="tok-operator">[</span><span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-type">String</span><span class="tok-operator">]</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"counting from "</span> <span class="tok-operator">+</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">))</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">from</span> <span class="tok-operator">&gt;</span> <span class="tok-variable">to</span> <span class="tok-keyword">then</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"bad range from "</span> <span class="tok-operator">+</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">))</span>
+  <span class="tok-keyword">else</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-function">count_primes</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">,</span> <span class="tok-variable">to</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">low</span><span class="tok-operator">,</span> <span class="tok-variable">high</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-keyword">fan</span> <span class="tok-operator">{</span>
+    <span class="tok-function">count_checked</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">4000000</span><span class="tok-operator">)</span>
+    <span class="tok-function">count_checked</span><span class="tok-operator">(</span><span class="tok-number">4000000</span><span class="tok-operator">,</span> <span class="tok-number">8000000</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">low</span> <span class="tok-operator">+</span> <span class="tok-variable">high</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>counting from 0
+counting from 4000000
+539777</code></pre>
+<p>The <code>Result</code> an arm returns is a value that holds either <code>ok</code> for success or <code>err</code> for failure, yet the <code>low</code> and <code>high</code> that receive them are <code>Int</code>. That is because it moves on only when all of them succeed.</p>
+<p>I make both arms fail. The first is now <code>count_checked(4000000, 0)</code> and the second <code>count_checked(8000000, 4000000)</code>.</p>
+<pre data-title="output" tabindex="0"><code>counting from 4000000
+counting from 8000000
+Error: bad range from 4000000</code></pre>
+<p>The exit code is 1. The second arm runs even though the first one failed. <code>fan</code> does not stop an arm partway.</p>
+<p>What comes back is the error of the arm that is first in written order. Which arm finished first does not matter. The meaning of <code>fan</code> is defined as giving the same result as running all of them in order.</p>
+<p>An abnormal stop such as a division by zero is treated differently, though. When I caused a division by zero in the second of three arms, the third arm's output did not appear. Run in order, execution would never reach the third. Every output up to here was the same natively and as Wasm.</p>
+<h3>To carry on after a failure, use fan.settle</h3>
+<p>Change <code>fan</code> to <code>fan.settle</code>, and the <code>Result</code> of each arm comes back as it is.</p>
+<pre data-title="almide" tabindex="0"><code>  <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">low</span><span class="tok-operator">,</span> <span class="tok-variable">high</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-keyword">fan</span><span class="tok-operator">.</span><span class="tok-variable">settle</span> <span class="tok-operator">{</span>
+    <span class="tok-function">count_checked</span><span class="tok-operator">(</span><span class="tok-number">4000000</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">)</span>
+    <span class="tok-function">count_checked</span><span class="tok-operator">(</span><span class="tok-number">4000000</span><span class="tok-operator">,</span> <span class="tok-number">8000000</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">report</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-operator">(</span><span class="tok-variable">low</span><span class="tok-operator">,</span> <span class="tok-variable">high</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+    <span class="tok-operator">(</span><span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">),</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">a</span> <span class="tok-operator">+</span> <span class="tok-variable">b</span><span class="tok-operator">),</span>
+    <span class="tok-operator">(</span><span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">e</span><span class="tok-operator">),</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"high only: "</span> <span class="tok-operator">+</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-string">" ("</span> <span class="tok-operator">+</span> <span class="tok-variable">e</span> <span class="tok-operator">+</span> <span class="tok-string">")"</span><span class="tok-operator">,</span>
+    <span class="tok-operator">(</span><span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">),</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">e</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"low only: "</span> <span class="tok-operator">+</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-string">" ("</span> <span class="tok-operator">+</span> <span class="tok-variable">e</span> <span class="tok-operator">+</span> <span class="tok-string">")"</span><span class="tok-operator">,</span>
+    <span class="tok-operator">(</span><span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">e</span><span class="tok-operator">),</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">_</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"nothing: "</span> <span class="tok-operator">+</span> <span class="tok-variable">e</span><span class="tok-operator">,</span>
+  <span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>counting from 4000000
+counting from 4000000
+high only: 256631 (bad range from 4000000)</code></pre>
+<h2 id="sec-5">Only some of the six forms run in parallel</h2>
+<p><code>fan</code> has six forms. There is <code>fan { }</code>, <code>fan.map(xs, f)</code> which applies a function to a list, and the <code>fan.settle</code> we just saw. Then there are <code>fan.min(compute.ms(5)) { a(), b() }</code> and <code>fan.bounded(compute.ms(100)) { body }</code>, which put a budget on the amount of computation, and <code>fan.timeout(duration.ms(5000)) { body }</code>, which puts a deadline in real time.</p>
+<p>But not all of them run in parallel. I wrote the prime example in each form and measured it (Table 2). The figures are the time waited and the CPU time; when the CPU time is larger, it is running in parallel.</p>
+<p class="tcap"><strong>Table 2: Time waited and CPU time, by how it is written</strong> (in seconds. A Linux machine with 16 virtual CPUs, Almide 0.70.1)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>How it is written</th><th>Native</th><th>Wasm (<code>almide run</code>)</th></tr></thead><tbody><tr><td>Without <code>fan</code></td><td>in order (2.30 / 2.30)</td><td>in order (3.86 / 3.88)</td></tr><tr><td><code>fan { list.map(xs, f) }</code>, <code>f</code> only computes</td><td>parallel (0.31 / 4.17)</td><td>parallel (0.55 / 6.99)</td></tr><tr><td><code>fan.map(xs, f)</code>, <code>f</code> only computes</td><td>parallel (0.31 / 4.17)</td><td>in order (3.89 / 3.91)</td></tr><tr><td>The arms of <code>fan { a(), b() }</code></td><td>parallel (1.45 / 2.33)</td><td>in order (3.86 / 3.88)</td></tr><tr><td><code>fan.map(xs, f)</code>, <code>f</code> prints</td><td>in order (2.30 / 2.30)</td><td>in order (3.88 / 3.91)</td></tr><tr><td><code>fan.settle</code> (both the arm form and the list form)</td><td>in order (2.32 / 2.32)</td><td>in order (3.86 / 3.87)</td></tr><tr><td><code>fan.min</code> / <code>fan.bounded</code> / <code>fan.timeout</code></td><td>in order</td><td>in order</td></tr></tbody></table></div>
+<p>Running <code>fan.map</code> concurrently when it is given a function that does input and output is decided, but not implemented yet.</p>
+<h3>As Wasm, it is parallel only on Almide's own runtime</h3>
+<p>Using threads inside Wasm takes shared memory and atomic instructions. But the decision is that the Wasm Almide emits uses neither.</p>
+<p>Instead, the runtime built into <code>almide run</code> makes several instances of the same module and runs them on separate threads. Each instance has its own memory, and only the results are written back, in list order. This works only for a <code>list.map</code> inside <code>fan { }</code>, and only when the function passed to it takes a number, returns a number, and leaves no effect outside.</p>
+<p>Outside Almide's runtime it does not run in parallel. When I built the same two sources to Wasm and ran them on Node.js 26, it was 938.2 milliseconds without <code>fan</code> and 930.4 milliseconds with it.</p>
+<h2 id="sec-6">fannkuch-redux finishes in 0.15 to 0.18 times the time of single-threaded Rust</h2>
+<p>Here are the values for a heavier program too. It is fannkuch-redux, which walks through every permutation, written in the same <code>fan { list.map(…) }</code> form as the prime example. Table 3 has the results.</p>
+<p class="tcap"><strong>Table 3: Time for fannkuch-redux</strong> (in milliseconds, median of 9 runs. The same machine as Table 2. The fastest value in each row is in bold)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>n</th><th>Almide 0.70.1</th><th>Almide 0.70.1 (<code>fan</code> switched to sequential)</th><th>Rust 1.100.1 (single thread)</th></tr></thead><tbody><tr><td>10</td><td><strong>39</strong></td><td>240</td><td>219</td></tr><tr><td>11</td><td><strong>387</strong></td><td>2,909</td><td>2,621</td></tr></tbody></table></div>
+<p>Almide's time is 0.18 and 0.15 times that of Rust. The optimization settings were matched on the Rust side as well.</p>
+<p>This table is unfair. The Rust side is a program written for a single thread, and I have not measured Rust made parallel with rayon or the like. All it lets me say is that just writing <code>fan</code> gets several cores used.</p>
+<p>Switch <code>fan</code> to sequential and the same executable takes 1.10 times as long as Rust. Single thread against single thread, Rust is 10% faster, and the whole of the 0.15 to 0.18 comes from parallelism.</p>
+<h2 id="sec-7">What you can take away even if you never use Almide</h2>
+<p>Today's numbers are two programs, the small one that counts primes and fannkuch-redux, measured on two machines, a Mac and a Linux box. The Rust on the other side is single-threaded, and there is no comparison with Rust written to run in parallel. Even so, you can try the same split in other languages. This is Python counting the primes up to 2 million in 20 ranges, either in order or handed out to a pool of processes.</p>
+<pre data-title="python" tabindex="0"><code>import sys
+from multiprocessing import Pool
+
+def count_primes(start):
+    count = 0
+    for n in range(max(start, 2), start + 100_000):
+        d = 2
+        while d * d &lt;= n and n % d:
+            d += 1
+        if d * d &gt; n:
+            count += 1
+    return count
+
+if __name__ == "__main__":
+    starts = [i * 100_000 for i in range(20)]
+    if sys.argv[1:] == ["par"]:
+        with Pool() as pool:
+            counts = pool.map(count_primes, starts)
+    else:
+        counts = list(map(count_primes, starts))
+    print(sum(counts))</code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ /usr/bin/time -p python3 primes.py</span>
+148933
+real 4.41
+user 4.31
+<span class="c">$ /usr/bin/time -p python3 primes.py par</span>
+148933
+real 0.65
+user 5.57</code></pre>
+<p>(The <code>sys</code> lines are omitted.)</p>
+<p>The ranges have nothing to do with each other, so just counting them separately and combining the results in order took the wait from 4.41 seconds to 0.65. The answer is the same.</p>
+<p>The same <code>time</code> also tells you whether your own program is running in parallel. If <code>real</code> and <code>user</code> are about the same, one core is working; if <code>user</code> is larger, several cores are being used. Table 2 sorts the six forms of <code>fan</code> by looking at them this way.</p>
+<h2 id="sec-8">What cannot be written cannot be got wrong</h2>
+<p>If you can write neither threads nor locks, you cannot write a forgotten lock either. When to run in parallel, how many pieces to split into, and what order the output comes out in are all for the language implementation to decide. I think keeping parallel bugs out of code nobody reads matters more than the fine control that is lost.</p>
+<p>The implementation could not do that job from the start, though. Tomorrow I write about asynchronous output splitting into nine different orders in ten runs, and the execution rules for <code>fan</code> that came out of it.</p>
+<details><summary>Measurement conditions (for anyone who wants to check the numbers or measure again)</summary>
+<p>Every measurement was taken on December 1, 2026 with the release binary of <code>almide 0.70.1 (release, 64c6611ad)</code>.</p>
+<p>Table 1 was measured on an Apple M4 Pro Mac (14 cores: 10 performance, 4 efficiency. macOS 26.3). The values are the median of 15 runs each of <code>almide run --target wasm</code> with the order rotated, and the time includes compilation and startup (11.5 milliseconds for Hello World). The Node.js values are from Node.js 26.13.1 on the same Mac, running the output of <code>almide build --target wasm</code> with WASI input and output connected.</p>
+<p>The native <code>time</code> output, Table 2 and Table 3 were measured on a GCE n2-standard-16 (Intel Xeon 2.80 GHz, 16 vCPUs, Ubuntu 24.04, Rust 1.100.1). Native is <code>almide build --release</code>. Table 2 runs each program five times after one warm-up and gives the values of the run whose waiting time was the median. The Wasm column includes compilation and startup. For <code>fan.min</code>, <code>fan.bounded</code> and <code>fan.timeout</code> the time waited and the CPU time were the same, and the times themselves cannot be compared with the other rows, so they are not shown. The programs are in <code>bench/day09/</code>.</p>
+<p>Table 3 is the median of 9 runs, and two full passes gave the same order. The values of the second pass are 39, 241 and 219 milliseconds for n = 10, and 388, 2,912 and 2,621 milliseconds for n = 11. Rust was built with <code>rustc -C opt-level=3 -C lto=fat -C codegen-units=1</code> plus the flags printed by <code>almide build --print-release-rustflags</code> (<code>-C target-cpu=x86-64-v3</code> and two flags for LLVM). Switching to sequential means running the same executable with the environment variable <code>ALMIDE_FAN_SEQUENTIAL=1</code> set. The output was the same for all three. The programs are in the repository under <code>research/benchmark/perf/</code>.</p>
+<p>The output on failure and the error messages were taken the same day, as Wasm on the Mac and natively on GCE.</p>
+<p>The Python in the take-away section was run on December 2, 2026 with Python 3.14.6 on the same Mac as Table 1. Over three runs each, <code>real</code> was 4.41 to 4.49 seconds in order, and 0.65 to 0.71 seconds handed out to the pool.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day07/">Previous day</a><a class="btn ghost" href="../">All 25 days</a><a class="btn ghost" href="../day10/">Next day</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day09">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
