@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>没有异常，也没有 null：会失败的调用必须加标记 — Almide</title>
+<meta name="description" content="">
+<meta property="og:title" content="没有异常，也没有 null：会失败的调用必须加标记">
+<meta property="og:description" content="">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day11/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day11/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day11">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day11/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day11/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day11/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day11/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day11" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day11/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 11 天 · 2026 年 12 月 11 日</span></p>
+    <h1>没有异常，也没有 null：会失败的调用必须加标记</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 11 天。</p>
+<pre data-title="output" tabindex="0"><code>TypeError: Cannot read properties of undefined (reading 'email')</code></pre>
+<p>写过 JavaScript 的话，我想至少见过一次这个错误。要找的用户不存在，代码却当作存在，去读邮箱地址了。在 Java 里是 <code>NullPointerException</code>，在 Python 里是 <code>'NoneType' object has no attribute …</code>。</p>
+<p>要找的东西“没有”，和想做的事“失败了”。这 2 件事怎么传达，每种语言都不一样。大致分成 4 种（表 1）。</p>
+<p class="tcap"><strong>表 1：“没有”和“失败了”的传达方式</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>语言</th><th>表示“没有”的特殊值</th><th>“有还是没有”的类型</th><th>“成功还是失败”的类型</th><th>异常</th></tr></thead><tbody><tr><td>JavaScript</td><td><code>null</code>、<code>undefined</code></td><td></td><td></td><td><code>throw</code></td></tr><tr><td>Python</td><td><code>None</code></td><td></td><td></td><td><code>raise</code></td></tr><tr><td>Java</td><td><code>null</code></td><td><code>Optional</code></td><td></td><td><code>throw</code></td></tr><tr><td>Go</td><td><code>nil</code></td><td></td><td></td><td></td></tr><tr><td>Swift</td><td><code>nil</code></td><td><code>Optional</code></td><td><code>Result</code></td><td><code>throw</code></td></tr><tr><td>Rust</td><td></td><td><code>Option</code></td><td><code>Result</code></td><td></td></tr><tr><td>Almide</td><td></td><td><code>Option</code></td><td><code>Result</code></td><td></td></tr></tbody></table></div>
+<p>（空白表示那种语言通常没有的东西。Go 返回 2 个值，用第 2 个来传达“有没有”或“错误”。）</p>
+<p>JavaScript、Python、Java 的 <code>null</code> 或 <code>None</code>，哪里都能混进去。接收的一方，只能自己记住它可能混在里面。在这 3 种语言里，会不会有异常飞过来，从调用的那一行也读不出来。</p>
+<p>中间的 2 种，是装在盒子里交过去的做法。如果是“有还是没有”的盒子，不打开就用不了里面的东西。“成功还是失败”的盒子里，还装着失败时的理由。</p>
+<p>Almide 是我以由 AI 来写为前提做的语言。它没有 <code>null</code>，也没有异常，只用这 2 种盒子，就是 <code>Option</code> 和 <code>Result</code>。</p>
+<p>装进盒子就不会忘记，但是打开要多费功夫。为了减少这个功夫，有 <code>!</code>、<code>??</code>、<code>?.</code>、<code>if let</code>、<code>guard let</code> 这些简短的写法。下面和其他语言放在一起运行，依次来看。</p>
+<h2 id="sec-1">none 不是 null 的别名</h2>
+<p><code>Option</code> 的盒子有 2 种状态。里面有东西就是 <code>some(内容)</code>，空的就是 <code>none</code>。<code>String?</code> 是“可能装着字符串的盒子”这个类型，是 <code>Option[String]</code> 的简短写法。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">?</span> <span class="tok-operator">=</span> <span class="tok-keyword">none</span>
+<span class="tok-keyword">let</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">?</span> <span class="tok-operator">=</span> <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-string">"ann"</span><span class="tok-operator">)</span>
+<span class="tok-keyword">let</span> <span class="tok-variable">c</span><span class="tok-operator">:</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-keyword">none</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E001]</span>: type mismatch in let c: expected String but got Option[?1]</code></pre>
+<p>在第 3 行停下了。<code>none</code> 是空盒子，所以放不进不是盒子的普通 <code>String</code>。Java 的 <code>null</code>，任何 <code>String</code> 都放得进去。</p>
+<p>所以在 Almide 里，拿到普通的 <code>String</code>，就不用怀疑里面有没有东西。需要怀疑的，只有类型上带着 <code>?</code> 的时候。</p>
+<h2 id="sec-2">两者都不能直接使用</h2>
+<p>本来想从配置里找 <code>port</code>，却错打成了 <code>prot</code>，再给结果加 1。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">m</span> <span class="tok-operator">=</span> <span class="tok-operator">[</span><span class="tok-string">"port"</span><span class="tok-operator">:</span> <span class="tok-number">9000</span><span class="tok-operator">]</span>
+<span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-module">map</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">,</span> <span class="tok-string">"prot"</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: operator '+' requires numeric, String, or List types but got Option[Int] and Int</code></pre>
+<p><code>map.get</code> 返回的不是 <code>Int</code>，而是 <code>Option[Int]</code>。有内容就是 <code>some(9000)</code>，没有就是 <code>none</code>，不能当作数来相加。</p>
+<p>同样地，想使用不存在的东西时会怎样，正好按表 1 的分法分开了。</p>
+<ul><li><strong>用盒子返回的语言</strong>（Swift、Rust、Almide）：编译错误，运行之前就知道</li><li><strong>用特殊值返回的语言</strong>（JavaScript、Python、Java）：运行的时候以 <code>TypeError</code> 或 <code>NullPointerException</code> 停下</li><li><strong>Go</strong>：<code>m["prot"]</code> 变成 <code>0</code>，计算就这样继续</li></ul>
+<p>失败的一方也一样。<code>fs.read_text(path)</code> 返回的不是字符串，而是 <code>Result[String, String]</code>，是 <code>ok(内容)</code> 或 <code>err(理由)</code> 中的一个。使用内容之前，要写出 <code>err</code> 的时候怎么办。</p>
+<h2 id="sec-3">接收的语法，2 种类型几乎一样</h2>
+<p>取出内容的方法如表 2。</p>
+<p class="tcap"><strong>表 2：处理 <code>Option</code> 和 <code>Result</code> 的语法</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>写法</th><th>是 <code>Option</code> 的时候</th><th>是 <code>Result</code> 的时候</th></tr></thead><tbody><tr><td><code>match x</code></td><td>分成 <code>some(v)</code> 和 <code>none</code></td><td>分成 <code>ok(v)</code> 和 <code>err(e)</code></td></tr><tr><td><code>x ?? v</code></td><td>没有就用 <code>v</code></td><td>失败就用 <code>v</code></td></tr><tr><td><code>x!</code></td><td>把“没有”返回给调用的一方</td><td>把失败返回给调用的一方</td></tr><tr><td><code>if let v = x { … } else { … }</code></td><td>分成有和没有的时候</td><td>分成成功和失败（不看理由）</td></tr><tr><td><code>guard let v = x else …</code></td><td>没有就从这里离开</td><td>失败就从这里离开</td></tr><tr><td><code>x?.name</code></td><td>有的话，读那个字段</td><td>不能用</td></tr><tr><td><code>x?</code></td><td>什么都不变（会有警告）</td><td>变成 <code>Option</code>（丢掉理由）</td></tr><tr><td><code>option.to_result(理由)</code></td><td>变成 <code>Result</code>（补上理由）</td><td>不能用</td></tr></tbody></table></div>
+<p>只有下面 3 行是其中一种类型的语法。2 种类型的区别在于有没有理由，所以在两者之间转换的时候，要写出是丢掉理由还是补上理由。</p>
+<p><code>??</code> 和 <code>?.</code> 的样子和 JavaScript、Swift 一样，<code>if let</code> 和 <code>guard let</code> 和 Swift 一样。<code>!</code> 相当于 Rust 的 <code>?</code>。</p>
+<p>用一个从配置文件里读端口号的函数，把它们放在一起运行。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">port_of</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-module">fs</span><span class="tok-operator">.</span><span class="tok-function">read_text</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-string">"port=8080"</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">line</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">strip_prefix</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">,</span> <span class="tok-string">"port="</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-string">"8080"</span>
+  <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">trim</span><span class="tok-operator">(</span><span class="tok-variable">line</span><span class="tok-operator">))!</span>
+<span class="tok-operator">}</span></code></pre>
+<p>第 1 行的 <code>??</code> 用在 <code>Result</code> 上，第 2 行的 <code>??</code> 用在 <code>Option</code> 上。<code>effect fn</code> 是像文件这样会碰到外部的函数的标记。碰到外部就可能失败，所以即使写着 <code>-&gt; Int</code>，调用的一方拿到的也是 <code>Result[Int, String]</code>。</p>
+<p>用写着 <code>port=9000</code> 的 <code>good.conf</code>、不存在的 <code>missing.conf</code>、写着 <code>port=90a</code> 的 <code>bad.conf</code> 来调用，再用 <code>match</code> 把结果分开。</p>
+<pre data-title="output" tabindex="0"><code>good.conf: 9000
+missing.conf: 8080
+bad.conf: 读不了（invalid digit found in string）</code></pre>
+<h2 id="sec-4"><code>?.</code> 不会抹掉“没有”的理由</h2>
+<p>找到用户，显示邮箱地址。有可能用户不存在，也有可能没有登记邮箱。在 JavaScript 里会这样写。</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-function">find</span><span class="tok-operator">(</span><span class="tok-variable">id</span><span class="tok-operator">)?.</span><span class="tok-variable">email</span> <span class="tok-operator">??</span> <span class="tok-string">"-"</span></code></pre>
+<p>写起来很短，可是 2 号没有邮箱，3 号根本不存在，两者都成了 <code>-</code>。</p>
+<p>Almide 的 <code>?.</code>，会把 2 个“没有”叠在一起原样返回。<code>find</code> 的返回类型是 <code>User?</code>。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">type</span> <span class="tok-type">User</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span> <span class="tok-variable">id</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">name</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">email</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">?</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">email_of</span><span class="tok-operator">(</span><span class="tok-variable">id</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-function">find</span><span class="tok-operator">(</span><span class="tok-variable">id</span><span class="tok-operator">)?.</span><span class="tok-variable">email</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-variable">address</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">address</span><span class="tok-operator">,</span>
+  <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-keyword">none</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"没有登记邮箱"</span><span class="tok-operator">,</span>
+  <span class="tok-keyword">none</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"没有这个用户"</span><span class="tok-operator">,</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>1: ann, ann@example.com
+2: bob, 没有登记邮箱
+3: ?, 没有这个用户</code></pre>
+<p>外层的 <code>none</code> 是用户不存在，内层的 <code>none</code> 是没有邮箱。想统一成 <code>-</code> 的话，也可以那样写。不过，只写 <code>find(id)?.email ?? "-"</code>，会因为类型不合而停下。因为还剩着 1 个“没有”。</p>
+<h2 id="sec-5"><code>!</code> 能返回的，只有函数类型里写着的东西</h2>
+<p><code>!</code> 把“没有”或失败返回给调用的一方。返回什么，由函数的返回类型决定。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">initial</span><span class="tok-operator">(</span><span class="tok-variable">names</span><span class="tok-operator">:</span> <span class="tok-type">List</span><span class="tok-operator">[</span><span class="tok-type">String</span><span class="tok-operator">])</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span><span class="tok-operator">?</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">first</span><span class="tok-operator">(</span><span class="tok-variable">names</span><span class="tok-operator">)!,</span> <span class="tok-number">1</span><span class="tok-operator">))</span></code></pre>
+<p>返回类型是 <code>String?</code>，所以传入空列表就返回 <code>none</code>。如果不是 <code>effect fn</code> 的函数只写了 <code>-&gt; String</code>，却在里面用了 <code>!</code>，就是编译错误。写不出悄悄溜走的函数。</p>
+<p>把失败变成“没有”再返回的时候，也要写出做了这个改变。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">f</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">?</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)!</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E022]</span>: operator '!' cannot propagate a Result's error out of a fn returning Option
+  <span class="g">hint</span>: Convert it to an Option first with `?` — `int.parse(s)?!` propagates `none` and drops the error ...</code></pre>
+<p>（省略了列出函数名和类型的部分。）</p>
+<p>把失败变成“没有”，理由就消失了。<code>?</code> 这 1 个字符，就是丢掉了理由的标记。</p>
+<h2 id="sec-6">if 只看真假，if let 看里面有没有东西</h2>
+<p>在 JavaScript 和 Python 里，有没有值可以直接用 <code>if</code> 来确认。</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-keyword">if</span> <span class="tok-operator">(</span><span class="tok-variable">conf</span><span class="tok-operator">.</span><span class="tok-variable">port</span><span class="tok-operator">)</span> <span class="tok-operator">{</span> <span class="tok-operator">…</span> <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span> <span class="tok-variable">console</span><span class="tok-operator">.</span><span class="tok-function">log</span><span class="tok-operator">(</span><span class="tok-string">"没有"</span><span class="tok-operator">)</span> <span class="tok-operator">}</span></code></pre>
+<p><code>port</code> 是 0 的时候，也输出了“没有”。因为 0 和空字符串也被当作假。Python 的 <code>if conf.get("port"):</code> 也一样。</p>
+<p>Almide 的 <code>if</code> 里能写的只有 <code>Bool</code>。写上 <code>Option</code>，会以 <code>expected Bool but got Option[Int]</code> 停下。按里面有没有东西来分的时候，用 <code>if let</code>。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">if</span> <span class="tok-keyword">let</span> <span class="tok-variable">p</span> <span class="tok-operator">=</span> <span class="tok-module">map</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">,</span> <span class="tok-string">"port"</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"port </span><span class="tok-interp">${</span><span class="tok-variable">p</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"没有"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>即使里面是 0，也会输出 <code>port 0</code>。在 <code>{ }</code> 里面，<code>p</code> 就是普通的 <code>Int</code>。不需要像 Rust 那样写 <code>Some(p)</code>，<code>else</code> 不能省略。</p>
+<p><code>if let</code> 也能用在 <code>Result</code> 上，但拿不到失败的理由。需要理由的话，就用 <code>match</code>，或者下面的 <code>guard let</code>。</p>
+<h2 id="sec-7">想先离开，就用 guard 和 guard let</h2>
+<p>连续做 3 个确认，<code>if let</code> 也好 <code>match</code> 也好都会嵌套起来。不行的时候先离开，后面就能平着写。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">send</span><span class="tok-operator">(</span><span class="tok-variable">user</span><span class="tok-operator">:</span> <span class="tok-type">User</span><span class="tok-operator">?,</span> <span class="tok-variable">body</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">guard</span> <span class="tok-keyword">let</span> <span class="tok-variable">user</span> <span class="tok-keyword">else</span> <span class="tok-string">"没有这个用户"</span>
+  <span class="tok-keyword">guard</span> <span class="tok-keyword">let</span> <span class="tok-variable">to</span> <span class="tok-operator">=</span> <span class="tok-variable">user</span><span class="tok-operator">.</span><span class="tok-variable">email</span> <span class="tok-keyword">else</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">user</span><span class="tok-operator">.</span><span class="tok-variable">name</span><span class="tok-interp">}</span><span class="tok-string"> 没有登记邮箱"</span>
+  <span class="tok-keyword">guard</span> <span class="tok-variable">body</span> <span class="tok-operator">!=</span> <span class="tok-string">""</span> <span class="tok-keyword">else</span> <span class="tok-string">"正文是空的"</span>
+  <span class="tok-string">"发送给 </span><span class="tok-interp">${</span><span class="tok-variable">to</span><span class="tok-interp">}</span><span class="tok-string">: </span><span class="tok-interp">${</span><span class="tok-variable">body</span><span class="tok-interp">}</span><span class="tok-string">"</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>发送给 ann@example.com: 你好
+bob 没有登记邮箱
+没有这个用户
+正文是空的</code></pre>
+<p><code>guard</code> 在条件为假的时候，<code>guard let</code> 在里面没有东西的时候，返回 <code>else</code> 的值并离开函数。第 1 行的 <code>guard let user</code> 是 <code>guard let user = user</code> 的简短形式，从这里往下，<code>user</code> 不再是 <code>User?</code>，而是 <code>User</code>。</p>
+<p>如果是 <code>Result</code>，还能拿到失败的理由。<code>Int!</code> 是 <code>Result[Int, String]</code> 的简短写法。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">age_of</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">!</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">guard</span> <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">)</span> <span class="tok-keyword">else</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">e</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">text</span><span class="tok-interp">}</span><span class="tok-string">: </span><span class="tok-interp">${</span><span class="tok-variable">e</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-keyword">guard</span> <span class="tok-variable">n</span> <span class="tok-operator">&gt;=</span> <span class="tok-number">0</span> <span class="tok-keyword">else</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"负数: </span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>在循环里面，写上 <code>else continue</code> 就只跳过那一次。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">for</span> <span class="tok-variable">text</span> <span class="tok-keyword">in</span> <span class="tok-operator">[</span><span class="tok-string">"10"</span><span class="tok-operator">,</span> <span class="tok-string">"x"</span><span class="tok-operator">,</span> <span class="tok-string">"-3"</span><span class="tok-operator">,</span> <span class="tok-string">"7"</span><span class="tok-operator">]</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">guard</span> <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">)</span> <span class="tok-keyword">else</span> <span class="tok-keyword">continue</span>
+  <span class="tok-keyword">guard</span> <span class="tok-variable">n</span> <span class="tok-operator">&gt;</span> <span class="tok-number">0</span> <span class="tok-keyword">else</span> <span class="tok-keyword">continue</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>输出的是 <code>10</code> 和 <code>7</code>。</p>
+<h2 id="sec-8">失败的种类，也能写进类型里</h2>
+<p>异常让人头疼的地方在于，会飞来什么，从调用的一方很难看出来。如果是 <code>Result</code>，失败时里面装着什么，也能写进类型里。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">type</span> <span class="tok-type">LoadError</span> <span class="tok-operator">=</span> <span class="tok-type">NotFound</span><span class="tok-operator">(</span><span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">|</span> <span class="tok-type">BadPort</span><span class="tok-operator">(</span><span class="tok-type">String</span><span class="tok-operator">)</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">port</span><span class="tok-operator">(</span><span class="tok-variable">settings</span><span class="tok-operator">:</span> <span class="tok-type">Map</span><span class="tok-operator">[</span><span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-type">String</span><span class="tok-operator">])</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">!</span><span class="tok-type">LoadError</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">raw</span> <span class="tok-operator">=</span> <span class="tok-module">map</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">settings</span><span class="tok-operator">,</span> <span class="tok-string">"port"</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">option</span><span class="tok-operator">.</span><span class="tok-function">to_result</span><span class="tok-operator">(</span><span class="tok-type">NotFound</span><span class="tok-operator">(</span><span class="tok-string">"port"</span><span class="tok-operator">))!</span>
+  <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">raw</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">result</span><span class="tok-operator">.</span><span class="tok-function">map_err</span><span class="tok-operator">((</span><span class="tok-variable">_</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-type">BadPort</span><span class="tok-operator">(</span><span class="tok-variable">raw</span><span class="tok-operator">))!</span>
+<span class="tok-operator">}</span></code></pre>
+<p><code>map.get</code> 返回的 <code>Option</code> 里没有装“为什么没有”的理由，所以用 <code>option.to_result</code> 补上了 <code>NotFound</code>。<code>result.map_err</code> 把失败的理由换成别的东西。接收的一方按种类来分。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">match</span> <span class="tok-function">port</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"port </span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">,</span>
+  <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-type">NotFound</span><span class="tok-operator">(</span><span class="tok-variable">key</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"没有 </span><span class="tok-interp">${</span><span class="tok-variable">key</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">,</span>
+  <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-type">BadPort</span><span class="tok-operator">(</span><span class="tok-variable">raw</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">raw</span><span class="tok-interp">}</span><span class="tok-string"> 不是数字"</span><span class="tok-operator">,</span>
+<span class="tok-operator">}</span></code></pre>
+<p>去掉最后 1 行，会以 <code>non-exhaustive match: missing err(BadPort(_))</code> 停下。以后增加失败的种类时，接收的一方忘了写的地方也能找出来。</p>
+<h2 id="sec-9">“没有”和“失败”都可能发生的时候</h2>
+<p>配置文件如果没有，希望用默认值来运行。但是，有却读不了的话，希望能察觉。用 <code>try</code> 包起来再换成默认值，这 2 件事就混在一起了。</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-keyword">try</span> <span class="tok-operator">{</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-keyword">await</span> <span class="tok-function">readFile</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">,</span> <span class="tok-string">"utf8"</span><span class="tok-operator">);</span> <span class="tok-operator">}</span> <span class="tok-keyword">catch</span> <span class="tok-operator">{</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">"port=8080"</span><span class="tok-operator">;</span> <span class="tok-operator">}</span></code></pre>
+<p>传入没有读取权限的 <code>locked.conf</code>，它也用 8080 继续运行了。</p>
+<p>Almide 的 <code>fs.read_text_if_exists</code>，会在 <code>Result</code> 的盒子里装上 <code>Option</code> 的盒子再返回。失败就是 <code>err</code>，没有文件就是 <code>ok(none)</code>，有就是 <code>ok(some(内容))</code>。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">config</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-module">fs</span><span class="tok-operator">.</span><span class="tok-function">read_text_if_exists</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">)!</span> <span class="tok-operator">??</span> <span class="tok-string">"port=8080"</span></code></pre>
+<p><code>!</code> 返回失败，<code>??</code> 把“没有”变成默认值。</p>
+<pre data-title="output" tabindex="0"><code>good.conf: port=9000
+missing.conf: port=8080
+locked.conf: 失败 fs.read_text_if_exists("locked.conf"): Permission denied (os error 13)</code></pre>
+<p>写得好像很懂，其实我自己也在这里混淆过。我用 Almide 做的搜索工具 hew 里，有这样一行。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-module">fs</span><span class="tok-operator">.</span><span class="tok-function">read_text</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">)</span> <span class="tok-operator">{</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">t</span><span class="tok-operator">,</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">_</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">""</span> <span class="tok-operator">}</span></code></pre>
+<p>它把读不了的文件当作空文件来处理。所以，即使混进了没有权限的文件，它也什么都不说就结束了搜索。写上 <code>err(_)</code>，就可以不看理由继续往下走。类型能做到的是让人去选，选得对不对要靠写的一方。</p>
+<h2 id="sec-10">什么都不写，就不能丢掉结果</h2>
+<p>最后是不接收结果的调用。往不存在的文件夹里保存，然后显示 <code>saved</code>。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-module">fs</span><span class="tok-operator">.</span><span class="tok-function">write_text</span><span class="tok-operator">(</span><span class="tok-string">"no-such-dir/r.txt"</span><span class="tok-operator">,</span> <span class="tok-string">"x"</span><span class="tok-operator">)</span>
+<span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"saved"</span><span class="tok-operator">)</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E042]</span>: this statement discards a Result — the error would be silently dropped
+  <span class="g">hint</span>: Propagate it with `expr!`, or discard it on purpose with `let _ = expr` ...</code></pre>
+<p>（提示只截取到中间。）</p>
+<p>同样的事用 Go 来写，什么提示都没有就输出了 <code>saved</code>。Rust 会给出警告，但运行起来还是输出 <code>saved</code>。在 Almide 里想丢掉的时候，写 <code>let _ =</code>。可以丢掉，但丢掉的标记会留下来。</p>
+<p>也有不出现在类型里的失败。除以 0 和超出范围的下标 <code>xs[i]</code>，会在运行的时候让程序停下。如果下标靠不住，就用返回 <code>Option</code> 的 <code>list.get(xs, i)</code>。</p>
+<h2 id="sec-11">不用 Almide 的人，也许能带走的东西</h2>
+<p>在没有 <code>Option</code> 和 <code>Result</code> 的语言里，也可以把“没有”和“失败”分开。</p>
+<p>请找一找用 <code>catch</code> 或 <code>except</code> 填默认值的地方。在那里想接住的，是不是只有“文件不存在”？Python 的话，写成 <code>except FileNotFoundError:</code>，就不会连没有权限时的失败也一起吞掉。Node.js 的话，可以按 <code>error.code</code> 是不是 <code>ENOENT</code> 来分。</p>
+<p>在 <code>?.</code> 和 <code>??</code> 连着写的地方，请数一数“没有”的是什么。如果有 2 个，把显示分开，之后找原因的人会轻松一些。</p>
+<h2 id="sec-12">符号是给读代码的人的回答</h2>
+<p><code>!</code>、<code>??</code>、<code>?</code>，都是对“不行的话怎么办”的回答。返回、用别的代替、丢掉理由。读 AI 写的代码时，我看的是这些回答对不对。没有回答的行，编译器会先找出来。</p>
+<p>以前的 Almide，不写 <code>!</code> 失败也会传递。明天写的是那时候发生了什么：“同一个表达式，放的位置不同就时而正常时而崩溃：废除隐式错误传播”。</p>
+<details><summary>运行的条件（给想自己试一试的人）</summary>
+<p>都是 2026 年 12 月 11 日在 M4 Pro 的 Mac 上运行的。Almide 是 <code>almide 0.70.1 (release, 64c6611ad)</code> 的发布二进制，用 <code>almide run --target wasm</code> 运行。其他的是 Python 3.14.6、Node.js 26.15.0、Go 1.27rc2、rustc 1.98.1、Swift 6.3.3、OpenJDK 25.0.3。</p>
+<p><code>if let</code> 的例子，在 JavaScript 和 Python 上也传入了 <code>port</code> 为 0 的配置来运行。在“没有”的例子里，JavaScript 读的是没找到的用户的 <code>.email</code>，Java 读的是 <code>Map.get</code> 的结果的 <code>length()</code>。除以 0 和下标，是 12 月 1 日用同样的二进制，在原生和 Wasm 两边确认过的。hew 是 0.4.17。</p>
+<p>程序在 <code>bench/day11/option-result/</code> 和 <code>bench/day11/langs/</code> 里。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day10/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day11">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

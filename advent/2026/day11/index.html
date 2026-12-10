@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>No exceptions, no null: every call that can fail is marked — Almide</title>
+<meta name="description" content="null, Option, Result, exceptions: four ways to say &#x27;not there&#x27; or &#x27;failed&#x27;, and which languages have which. Almide has only Option and Result. What !, ??, ?., if let and guard let do with them, run side by side with other languages.">
+<meta property="og:title" content="No exceptions, no null: every call that can fail is marked">
+<meta property="og:description" content="null, Option, Result, exceptions: four ways to say &#x27;not there&#x27; or &#x27;failed&#x27;, and which languages have which. Almide has only Option and Result. What !, ??, ?., if let and guard let do with them, run side by side with other languages.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day11/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day11/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day11">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day11/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day11/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day11/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day11/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day11" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day11/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 11 · December 11, 2026</span></p>
+    <h1>No exceptions, no null: every call that can fail is marked</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 11 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<pre data-title="output" tabindex="0"><code>TypeError: Cannot read properties of undefined (reading 'email')</code></pre>
+<p>If you have written JavaScript, I expect you have seen this error at least once. The user you looked for was not there, and the code went to read the email address as if they were. In Java it is <code>NullPointerException</code>, and in Python <code>'NoneType' object has no attribute …</code>.</p>
+<p>What you looked for is "not there", and what you tried to do "failed". How these two are passed on differs from language to language. Broadly, there are four ways (Table 1).</p>
+<p class="tcap"><strong>Table 1: How "not there" and "failed" are passed on</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Language</th><th>A special value for "not there"</th><th>A type for "there or not"</th><th>A type for "success or failure"</th><th>Exceptions</th></tr></thead><tbody><tr><td>JavaScript</td><td><code>null</code>, <code>undefined</code></td><td></td><td></td><td><code>throw</code></td></tr><tr><td>Python</td><td><code>None</code></td><td></td><td></td><td><code>raise</code></td></tr><tr><td>Java</td><td><code>null</code></td><td><code>Optional</code></td><td></td><td><code>throw</code></td></tr><tr><td>Go</td><td><code>nil</code></td><td></td><td></td><td></td></tr><tr><td>Swift</td><td><code>nil</code></td><td><code>Optional</code></td><td><code>Result</code></td><td><code>throw</code></td></tr><tr><td>Rust</td><td></td><td><code>Option</code></td><td><code>Result</code></td><td></td></tr><tr><td>Almide</td><td></td><td><code>Option</code></td><td><code>Result</code></td><td></td></tr></tbody></table></div>
+<p>(A blank means the language does not normally have it. Go returns two values, and the second says "was it there" or carries the error.)</p>
+<p>In JavaScript, Python and Java, <code>null</code> or <code>None</code> can get in anywhere. Whoever receives a value has to remember for themselves that it might be one. In these three languages you also cannot read from the calling line whether an exception may come flying.</p>
+<p>The two in the middle put the value in a box and hand over the box. With a "there or not" box, you cannot use the contents until you open it. A "success or failure" box also holds the reason when something failed.</p>
+<p>Almide is a language I am building on the premise that AI writes the code. It has neither <code>null</code> nor exceptions, and uses only these two boxes: <code>Option</code> and <code>Result</code>.</p>
+<p>Putting things in a box keeps you from forgetting, but opening it is extra work. To cut that work down there are short forms: <code>!</code>, <code>??</code>, <code>?.</code>, <code>if let</code> and <code>guard let</code>. I go through them in order, running them next to other languages.</p>
+<h2 id="sec-1">none is not another name for null</h2>
+<p>An <code>Option</code> box has two states. With something inside it is <code>some(contents)</code>, and empty it is <code>none</code>. <code>String?</code> is the type "a box that may hold a string", and is short for <code>Option[String]</code>.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">?</span> <span class="tok-operator">=</span> <span class="tok-keyword">none</span>
+<span class="tok-keyword">let</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">?</span> <span class="tok-operator">=</span> <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-string">"ann"</span><span class="tok-operator">)</span>
+<span class="tok-keyword">let</span> <span class="tok-variable">c</span><span class="tok-operator">:</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-keyword">none</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E001]</span>: type mismatch in let c: expected String but got Option[?1]</code></pre>
+<p>It stopped at the third line. <code>none</code> is an empty box, so it does not go into a plain <code>String</code>, which is not a box. Java's <code>null</code> goes into any <code>String</code>.</p>
+<p>So in Almide, when you are handed a plain <code>String</code>, you do not have to wonder whether anything is in it. The only time to wonder is when the type has a <code>?</code> on it.</p>
+<h2 id="sec-2">Neither can be used as it is</h2>
+<p>Meaning to look up <code>port</code> in the settings, I mistype it as <code>prot</code> and add 1 to the result.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">m</span> <span class="tok-operator">=</span> <span class="tok-operator">[</span><span class="tok-string">"port"</span><span class="tok-operator">:</span> <span class="tok-number">9000</span><span class="tok-operator">]</span>
+<span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-module">map</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">,</span> <span class="tok-string">"prot"</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: operator '+' requires numeric, String, or List types but got Option[Int] and Int</code></pre>
+<p>What <code>map.get</code> returns is not <code>Int</code> but <code>Option[Int]</code>. It is <code>some(9000)</code> if there is something and <code>none</code> if not, and neither can be added to as a number.</p>
+<p>What happens when you try to use something that is not there split cleanly along the lines of Table 1.</p>
+<ul><li><strong>Languages that return a box</strong> (Swift, Rust, Almide): a compile error, so you know before running</li><li><strong>Languages that return a special value</strong> (JavaScript, Python, Java): it stops when run, with a <code>TypeError</code> or a <code>NullPointerException</code></li><li><strong>Go</strong>: <code>m["prot"]</code> is <code>0</code>, and the calculation carries on</li></ul>
+<p>Failure works the same way. What <code>fs.read_text(path)</code> returns is not a string but <code>Result[String, String]</code>, either <code>ok(contents)</code> or <code>err(reason)</code>. Before you use the contents, you have to write what to do when it is <code>err</code>.</p>
+<h2 id="sec-3">The syntax for receiving them is almost the same for both types</h2>
+<p>Table 2 shows how to get at the contents.</p>
+<p class="tcap"><strong>Table 2: The syntax for <code>Option</code> and <code>Result</code></strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>How it is written</th><th>With <code>Option</code></th><th>With <code>Result</code></th></tr></thead><tbody><tr><td><code>match x</code></td><td>splits into <code>some(v)</code> and <code>none</code></td><td>splits into <code>ok(v)</code> and <code>err(e)</code></td></tr><tr><td><code>x ?? v</code></td><td><code>v</code> if not there</td><td><code>v</code> if it failed</td></tr><tr><td><code>x!</code></td><td>returns "not there" to the caller</td><td>returns the failure to the caller</td></tr><tr><td><code>if let v = x { … } else { … }</code></td><td>splits into there and not there</td><td>splits into success and failure (without the reason)</td></tr><tr><td><code>guard let v = x else …</code></td><td>leaves here if not there</td><td>leaves here if it failed</td></tr><tr><td><code>x?.name</code></td><td>reads the field if there</td><td>cannot be used</td></tr><tr><td><code>x?</code></td><td>changes nothing (a warning)</td><td>turns it into an <code>Option</code> (drops the reason)</td></tr><tr><td><code>option.to_result(reason)</code></td><td>turns it into a <code>Result</code> (adds a reason)</td><td>cannot be used</td></tr></tbody></table></div>
+<p>Only the bottom three rows belong to one of the types. The difference between the two is whether they hold a reason, so going from one to the other means writing that you drop the reason or add one.</p>
+<p><code>??</code> and <code>?.</code> look the same as in JavaScript and Swift, and <code>if let</code> and <code>guard let</code> the same as in Swift. <code>!</code> corresponds to <code>?</code> in Rust.</p>
+<p>A function that reads a port number from a config file runs several of them at once.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">port_of</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-module">fs</span><span class="tok-operator">.</span><span class="tok-function">read_text</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-string">"port=8080"</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">line</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">strip_prefix</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">,</span> <span class="tok-string">"port="</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-string">"8080"</span>
+  <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">trim</span><span class="tok-operator">(</span><span class="tok-variable">line</span><span class="tok-operator">))!</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The <code>??</code> on the first line is on a <code>Result</code>, and the one on the second line on an <code>Option</code>. <code>effect fn</code> marks a function that touches the outside, such as a file. Touching the outside can fail, so even though it says <code>-&gt; Int</code>, the caller gets a <code>Result[Int, String]</code>.</p>
+<p>I called it with <code>good.conf</code> containing <code>port=9000</code>, <code>missing.conf</code> which does not exist, and <code>bad.conf</code> containing <code>port=90a</code>, and split the results with <code>match</code>.</p>
+<pre data-title="output" tabindex="0"><code>good.conf: 9000
+missing.conf: 8080
+bad.conf: cannot read it (invalid digit found in string)</code></pre>
+<h2 id="sec-4"><code>?.</code> does not flatten the reason something is "not there"</h2>
+<p>This looks up a user and shows their email address. The user may not exist, and the user may not have registered an email. In JavaScript you would write this.</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-function">find</span><span class="tok-operator">(</span><span class="tok-variable">id</span><span class="tok-operator">)?.</span><span class="tok-variable">email</span> <span class="tok-operator">??</span> <span class="tok-string">"-"</span></code></pre>
+<p>It is short, but user 2 has no email and user 3 does not exist, and both come out as <code>-</code>.</p>
+<p>Almide's <code>?.</code> returns the two kinds of "not there" still stacked. The return type of <code>find</code> is <code>User?</code>.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">type</span> <span class="tok-type">User</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span> <span class="tok-variable">id</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">name</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">email</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">?</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">email_of</span><span class="tok-operator">(</span><span class="tok-variable">id</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-function">find</span><span class="tok-operator">(</span><span class="tok-variable">id</span><span class="tok-operator">)?.</span><span class="tok-variable">email</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-variable">address</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">address</span><span class="tok-operator">,</span>
+  <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-keyword">none</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"no email registered"</span><span class="tok-operator">,</span>
+  <span class="tok-keyword">none</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"no such user"</span><span class="tok-operator">,</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>1: ann, ann@example.com
+2: bob, no email registered
+3: ?, no such user</code></pre>
+<p>The outer <code>none</code> means there is no such user, and the inner <code>none</code> means there is no email. If you want both to be <code>-</code>, you can write that. But just writing <code>find(id)?.email ?? "-"</code> stops on a type mismatch, because one more "not there" is still left.</p>
+<h2 id="sec-5"><code>!</code> can only return what the function's type says</h2>
+<p><code>!</code> returns "not there" or a failure to the caller. Which one is decided by the return type of the function.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">initial</span><span class="tok-operator">(</span><span class="tok-variable">names</span><span class="tok-operator">:</span> <span class="tok-type">List</span><span class="tok-operator">[</span><span class="tok-type">String</span><span class="tok-operator">])</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span><span class="tok-operator">?</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">first</span><span class="tok-operator">(</span><span class="tok-variable">names</span><span class="tok-operator">)!,</span> <span class="tok-number">1</span><span class="tok-operator">))</span></code></pre>
+<p>The return type is <code>String?</code>, so passing an empty list returns <code>none</code>. If a function that is not an <code>effect fn</code> says only <code>-&gt; String</code> and uses <code>!</code> inside, it is a compile error. You cannot write a function that quietly leaves.</p>
+<p>To turn a failure into "not there" and return it, you write that you did so.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">f</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">?</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)!</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E022]</span>: operator '!' cannot propagate a Result's error out of a fn returning Option
+  <span class="g">hint</span>: Convert it to an Option first with `?` — `int.parse(s)?!` propagates `none` and drops the error ...</code></pre>
+<p>(The part listing the function's name and types is omitted.)</p>
+<p>Turning a failure into "not there" makes the reason disappear. The single character <code>?</code> is the mark that says the reason was dropped.</p>
+<h2 id="sec-6">if takes only true or false, and if let is for when something is there</h2>
+<p>In JavaScript and Python you can check whether there is a value directly with <code>if</code>.</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-keyword">if</span> <span class="tok-operator">(</span><span class="tok-variable">conf</span><span class="tok-operator">.</span><span class="tok-variable">port</span><span class="tok-operator">)</span> <span class="tok-operator">{</span> <span class="tok-operator">…</span> <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span> <span class="tok-variable">console</span><span class="tok-operator">.</span><span class="tok-function">log</span><span class="tok-operator">(</span><span class="tok-string">"none"</span><span class="tok-operator">)</span> <span class="tok-operator">}</span></code></pre>
+<p>It printed "none" when <code>port</code> was 0 as well. That is because 0 and the empty string are also treated as false. Python's <code>if conf.get("port"):</code> does the same.</p>
+<p>All you can write in an Almide <code>if</code> is a <code>Bool</code>. Put an <code>Option</code> there and it stops with <code>expected Bool but got Option[Int]</code>. To branch on whether something is there, use <code>if let</code>.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">if</span> <span class="tok-keyword">let</span> <span class="tok-variable">p</span> <span class="tok-operator">=</span> <span class="tok-module">map</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">,</span> <span class="tok-string">"port"</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"port </span><span class="tok-interp">${</span><span class="tok-variable">p</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"none"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>With 0 in it, this prints <code>port 0</code>. Inside the <code>{ }</code>, <code>p</code> is a plain <code>Int</code>. There is no need to write <code>Some(p)</code> as in Rust, and the <code>else</code> cannot be left out.</p>
+<p><code>if let</code> works on a <code>Result</code> too, but it does not give you the reason for the failure. When you need the reason, use <code>match</code> or the <code>guard let</code> that comes next.</p>
+<h2 id="sec-7">To leave early, guard and guard let</h2>
+<p>With three checks in a row, both <code>if let</code> and <code>match</code> end up nested. Leave first when something is wrong, and the rest can be written flat.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">send</span><span class="tok-operator">(</span><span class="tok-variable">user</span><span class="tok-operator">:</span> <span class="tok-type">User</span><span class="tok-operator">?,</span> <span class="tok-variable">body</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">guard</span> <span class="tok-keyword">let</span> <span class="tok-variable">user</span> <span class="tok-keyword">else</span> <span class="tok-string">"no such user"</span>
+  <span class="tok-keyword">guard</span> <span class="tok-keyword">let</span> <span class="tok-variable">to</span> <span class="tok-operator">=</span> <span class="tok-variable">user</span><span class="tok-operator">.</span><span class="tok-variable">email</span> <span class="tok-keyword">else</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">user</span><span class="tok-operator">.</span><span class="tok-variable">name</span><span class="tok-interp">}</span><span class="tok-string"> has no email registered"</span>
+  <span class="tok-keyword">guard</span> <span class="tok-variable">body</span> <span class="tok-operator">!=</span> <span class="tok-string">""</span> <span class="tok-keyword">else</span> <span class="tok-string">"the body is empty"</span>
+  <span class="tok-string">"sending to </span><span class="tok-interp">${</span><span class="tok-variable">to</span><span class="tok-interp">}</span><span class="tok-string">: </span><span class="tok-interp">${</span><span class="tok-variable">body</span><span class="tok-interp">}</span><span class="tok-string">"</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>sending to ann@example.com: hello
+bob has no email registered
+no such user
+the body is empty</code></pre>
+<p><code>guard</code> returns the value after <code>else</code> and leaves the function when its condition is false, and <code>guard let</code> does so when there is nothing inside. <code>guard let user</code> on the first line is short for <code>guard let user = user</code>, and from there down <code>user</code> is not <code>User?</code> but <code>User</code>.</p>
+<p>With a <code>Result</code> you can receive the reason for the failure as well. <code>Int!</code> is short for <code>Result[Int, String]</code>.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">age_of</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">!</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">guard</span> <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">)</span> <span class="tok-keyword">else</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">e</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">text</span><span class="tok-interp">}</span><span class="tok-string">: </span><span class="tok-interp">${</span><span class="tok-variable">e</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-keyword">guard</span> <span class="tok-variable">n</span> <span class="tok-operator">&gt;=</span> <span class="tok-number">0</span> <span class="tok-keyword">else</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"negative: </span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Inside a loop, <code>else continue</code> skips just that round.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">for</span> <span class="tok-variable">text</span> <span class="tok-keyword">in</span> <span class="tok-operator">[</span><span class="tok-string">"10"</span><span class="tok-operator">,</span> <span class="tok-string">"x"</span><span class="tok-operator">,</span> <span class="tok-string">"-3"</span><span class="tok-operator">,</span> <span class="tok-string">"7"</span><span class="tok-operator">]</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">guard</span> <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">)</span> <span class="tok-keyword">else</span> <span class="tok-keyword">continue</span>
+  <span class="tok-keyword">guard</span> <span class="tok-variable">n</span> <span class="tok-operator">&gt;</span> <span class="tok-number">0</span> <span class="tok-keyword">else</span> <span class="tok-keyword">continue</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>This prints <code>10</code> and <code>7</code>.</p>
+<h2 id="sec-8">The kinds of failure can go in the type too</h2>
+<p>The trouble with exceptions is that it is hard to see from the calling side what may come flying. With a <code>Result</code>, what is inside when it failed can be written in the type too.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">type</span> <span class="tok-type">LoadError</span> <span class="tok-operator">=</span> <span class="tok-type">NotFound</span><span class="tok-operator">(</span><span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">|</span> <span class="tok-type">BadPort</span><span class="tok-operator">(</span><span class="tok-type">String</span><span class="tok-operator">)</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">port</span><span class="tok-operator">(</span><span class="tok-variable">settings</span><span class="tok-operator">:</span> <span class="tok-type">Map</span><span class="tok-operator">[</span><span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-type">String</span><span class="tok-operator">])</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">!</span><span class="tok-type">LoadError</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">raw</span> <span class="tok-operator">=</span> <span class="tok-module">map</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">settings</span><span class="tok-operator">,</span> <span class="tok-string">"port"</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">option</span><span class="tok-operator">.</span><span class="tok-function">to_result</span><span class="tok-operator">(</span><span class="tok-type">NotFound</span><span class="tok-operator">(</span><span class="tok-string">"port"</span><span class="tok-operator">))!</span>
+  <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">raw</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">result</span><span class="tok-operator">.</span><span class="tok-function">map_err</span><span class="tok-operator">((</span><span class="tok-variable">_</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-type">BadPort</span><span class="tok-operator">(</span><span class="tok-variable">raw</span><span class="tok-operator">))!</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The <code>Option</code> that <code>map.get</code> returns holds no reason for being empty, so <code>option.to_result</code> adds <code>NotFound</code>. <code>result.map_err</code> replaces the reason for a failure with another one. The receiving side splits by kind.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">match</span> <span class="tok-function">port</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"port </span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">,</span>
+  <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-type">NotFound</span><span class="tok-operator">(</span><span class="tok-variable">key</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">key</span><span class="tok-interp">}</span><span class="tok-string"> is missing"</span><span class="tok-operator">,</span>
+  <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-type">BadPort</span><span class="tok-operator">(</span><span class="tok-variable">raw</span><span class="tok-operator">))</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">raw</span><span class="tok-interp">}</span><span class="tok-string"> is not a number"</span><span class="tok-operator">,</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Delete the last line and it stops with <code>non-exhaustive match: missing err(BadPort(_))</code>. When you add another kind of failure later, the places on the receiving side that were forgotten are found as well.</p>
+<h2 id="sec-9">When both "not there" and "failed" are possible</h2>
+<p>If a config file is not there, you want the program to run with defaults. But if it is there and cannot be read, you want to know. Wrap it in <code>try</code> and fall back to a default, and the two get mixed together.</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-keyword">try</span> <span class="tok-operator">{</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-keyword">await</span> <span class="tok-function">readFile</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">,</span> <span class="tok-string">"utf8"</span><span class="tok-operator">);</span> <span class="tok-operator">}</span> <span class="tok-keyword">catch</span> <span class="tok-operator">{</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">"port=8080"</span><span class="tok-operator">;</span> <span class="tok-operator">}</span></code></pre>
+<p>Given <code>locked.conf</code>, which I had no permission to read, this kept running on 8080.</p>
+<p>Almide's <code>fs.read_text_if_exists</code> returns an <code>Option</code> box inside a <code>Result</code> box. It is <code>err</code> if it failed, <code>ok(none)</code> if the file is not there, and <code>ok(some(contents))</code> if it is.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">config</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-module">fs</span><span class="tok-operator">.</span><span class="tok-function">read_text_if_exists</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">)!</span> <span class="tok-operator">??</span> <span class="tok-string">"port=8080"</span></code></pre>
+<p><code>!</code> returns the failure, and <code>??</code> turns "not there" into the default.</p>
+<pre data-title="output" tabindex="0"><code>good.conf: port=9000
+missing.conf: port=8080
+locked.conf: failed fs.read_text_if_exists("locked.conf"): Permission denied (os error 13)</code></pre>
+<p>I write this as if I knew better, but I had mixed them up here too. hew, a search tool I made in Almide, had a line like this.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-module">fs</span><span class="tok-operator">.</span><span class="tok-function">read_text</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">)</span> <span class="tok-operator">{</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">t</span><span class="tok-operator">,</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">_</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">""</span> <span class="tok-operator">}</span></code></pre>
+<p>It treats a file it cannot read as an empty file. So even with a file it had no permission for in the mix, it finished the search without saying anything. Write <code>err(_)</code> and you can move on without looking at the reason. The type gets you as far as making a choice; choosing correctly is up to the writer.</p>
+<h2 id="sec-10">You cannot throw a result away by writing nothing</h2>
+<p>Last, a call whose result is not received. It saves to a folder that does not exist and then prints <code>saved</code>.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-module">fs</span><span class="tok-operator">.</span><span class="tok-function">write_text</span><span class="tok-operator">(</span><span class="tok-string">"no-such-dir/r.txt"</span><span class="tok-operator">,</span> <span class="tok-string">"x"</span><span class="tok-operator">)</span>
+<span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"saved"</span><span class="tok-operator">)</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E042]</span>: this statement discards a Result — the error would be silently dropped
+  <span class="g">hint</span>: Propagate it with `expr!`, or discard it on purpose with `let _ = expr` ...</code></pre>
+<p>(The hint is cut off partway.)</p>
+<p>The same thing written in Go printed <code>saved</code> without a word. Rust gives a warning, but run it and it prints <code>saved</code>. When you want to throw a result away in Almide, you write <code>let _ =</code>. You can throw it away, but the mark that you did stays.</p>
+<p>There are also failures that do not show in the type. A division by zero and an out-of-range index <code>xs[i]</code> stop the program when it runs. When an index is doubtful, use <code>list.get(xs, i)</code>, which returns an <code>Option</code>.</p>
+<h2 id="sec-11">What you can take away even if you never use Almide</h2>
+<p>Even in a language without <code>Option</code> or <code>Result</code>, you can keep "not there" and "failed" apart.</p>
+<p>Look for the places where <code>catch</code> or <code>except</code> puts in a default. Was "the file is not there" all you meant to catch? In Python, writing <code>except FileNotFoundError:</code> keeps you from swallowing the failure when permission is missing as well. In Node.js you can tell them apart by whether <code>error.code</code> is <code>ENOENT</code>.</p>
+<p>Where <code>?.</code> and <code>??</code> are written one after the other, count what can be "not there". If there are two things, showing them differently helps whoever looks for the cause later.</p>
+<h2 id="sec-12">The symbols are answers to the reader</h2>
+<p><code>!</code>, <code>??</code> and <code>?</code> are all answers to "what if it goes wrong". Return it, use something else, drop the reason. When I read code AI wrote, I look at whether these answers are right. A line with no answer is found by the compiler first.</p>
+<p>In Almide as it used to be, a failure was passed on even without writing <code>!</code>. Tomorrow I write about what was happening back then: "The same expression worked in one place and aborted in another: removing implicit error propagation".</p>
+<details><summary>Conditions for the runs (for anyone who wants to try it themselves)</summary>
+<p>Everything was run on December 11, 2026 on an M4 Pro Mac. Almide is the release binary of <code>almide 0.70.1 (release, 64c6611ad)</code>, run with <code>almide run --target wasm</code>. The others are Python 3.14.6, Node.js 26.15.0, Go 1.27rc2, rustc 1.98.1, Swift 6.3.3 and OpenJDK 25.0.3.</p>
+<p>For the <code>if let</code> example I also ran JavaScript and Python with a setting where <code>port</code> is 0. In the "not there" examples, JavaScript read <code>.email</code> of a user that was not found, and Java read <code>length()</code> of the result of <code>Map.get</code>. The division by zero and the index were checked on December 1 with the same binary, both natively and as Wasm. hew is 0.4.17.</p>
+<p>The programs are in <code>bench/day11/option-result/</code> and <code>bench/day11/langs/</code>.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day10/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day11">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
