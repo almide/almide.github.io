@@ -1,0 +1,8 @@
+---
+import C from './StoryDeck.astro';
+import { story, day, order } from '../../content/story';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang; frame: string }
+const t = story[Astro.props.lang];
+---
+<C tabs={order.map(k => ({ id: `deck-${Astro.props.frame}`, label: t[k].tab }))} text={t} day={day.cover} when={t.cover.when}><section id={`deck-${Astro.props.frame}`} class="slide" data-x="100" data-y="100" data-when={t.cover.when} style="flex:0 0 100%;padding:24px"><p>{t.cover.lead}</p></section></C>

@@ -1,0 +1,8 @@
+---
+import C from './StoryCover.astro';
+import { story, day } from '../../content/story';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const t = story[Astro.props.lang];
+---
+<C stats={t.cover.stats} />

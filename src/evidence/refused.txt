@@ -1,0 +1,1 @@
+error: flipped.wasm (3109 bytes) is not the module `almide build orders.almd --target wasm` produces now (3109 bytes) — the certificate would describe other bytes

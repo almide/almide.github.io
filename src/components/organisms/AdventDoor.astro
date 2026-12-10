@@ -1,0 +1,38 @@
+---
+import Button from '../atoms/Button.astro';
+interface Props { text: { title: string; lead: string; open: string; latest: string }; href: string; days: { day: number; title: string; href: string }[] }
+const { text, href, days } = Astro.props;
+const latest = days.filter(d => d.href).slice(-3).reverse();
+---
+<section aria-label={text.title}>
+  <div class="sheet">
+    <div class="words">
+      <h2>{text.title}</h2>
+      <p>{text.lead}</p>
+      <div class="latest">
+        <h3>{text.latest}</h3>
+        <ul>{latest.map(d => <li><a href={d.href}><b>{d.day}</b><span>{d.title}</span></a></li>)}</ul>
+      </div>
+      <Button href={href} on="flood">{text.open}</Button>
+    </div>
+    <ol>{days.map(d => <li>{d.href ? <a href={d.href} aria-label={`${d.day}: ${d.title}`} title={d.title}>{d.day}</a> : <span>{d.day}</span>}</li>)}</ol>
+  </div>
+</section>
+<style>
+  section { background: var(--flood); color: var(--flood-ink); }
+  .sheet { display: grid; gap: var(--space-4); align-items: center; padding-block: clamp(40px, 6cqi, 88px); }
+  .words { display: grid; justify-items: start; gap: var(--space-2); }
+  h2 { font-size: clamp(29px, 4.2cqi, 50px); }
+  .words > p { max-width: 32em; color: var(--flood-muted); }
+  .latest { width: 100%; margin-block: 8px; }
+  h3 { margin-bottom: 4px; font-size: 16px; letter-spacing: 0; color: var(--flood-muted); }
+  .latest a { display: grid; grid-template-columns: 34px minmax(0, 1fr); align-items: baseline; padding: 11px 0; border-top: 1px solid var(--flood-line); text-decoration: none; font-size: 18px; line-height: 1.45; }
+  .latest a:hover span { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  b { font-weight: 600; color: var(--plate-2); }
+  ol { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: clamp(5px, .8cqi, 10px); }
+  ol a, ol span { display: grid; place-items: center; aspect-ratio: 1; border-radius: var(--radius); font: 600 clamp(20px, 2.4cqi, 32px)/1 var(--sans); letter-spacing: -.04em; text-decoration: none; }
+  ol a { background: var(--plate-1); color: var(--plate-ink-dark); transition: background .15s; }
+  ol a:hover { background: var(--flood-ink); }
+  ol span { border: 1.5px solid var(--flood-line); color: var(--flood-muted); }
+  @container (min-width: 820px) { .sheet { grid-template-columns: 7fr 5fr; gap: clamp(40px, 6cqi, 96px); } }
+</style>

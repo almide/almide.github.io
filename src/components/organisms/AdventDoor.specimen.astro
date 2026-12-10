@@ -1,0 +1,9 @@
+---
+import C from './AdventDoor.astro';
+import { story } from '../../content/story';
+import { adventDays, adventPath } from '../../lib/advent';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+---
+<C text={story[lang].advent} href={adventPath(lang)} days={adventDays(lang)} />

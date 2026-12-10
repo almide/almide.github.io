@@ -1,0 +1,80 @@
+import type { Home } from './home';
+import { count, facts, url } from './shared';
+
+const home: Home = {
+  title: 'Almide — 一门为 AI 编写代码的时代带来安心的语言',
+  description: '一门为 AI 编写代码的时代带来安心的语言。安全由编译器来检查。',
+  nav: '主导航', language: '语言', skip: '跳到正文', theme: { light: '切换为浅色模式', dark: '切换为深色模式' },
+  links: [{ href: '/zh/story/', label: '开发历程' }, { href: url.docs, label: '文档' }, { href: url.play, label: '在线试用' }, { href: url.repo, label: 'GitHub' }],
+  hero: {
+    title: '一门为 AI 编写代码的时代带来安心的语言。',
+    lead: '安全由编译器来检查。即使不是自己写的代码，也能放心依靠。',
+    actions: [{ href: url.play, label: '在浏览器中试用' }, { href: url.repo, label: '在 GitHub 查看源码' }],
+  },
+  bench: {
+    checks: [
+      { name: '所有权', asks: '每个值是否只释放一次，之后不再使用？' },
+      { name: '边界', asks: '每次读取列表前，是否都检查了下标？' },
+      { name: '初始化', asks: '每个位置在读取之前是否都已写入？' },
+      { name: '字段', asks: '每次字段访问是否符合记录的布局？' },
+      { name: '名称', asks: '用到的一切是否都有定义？' },
+      { name: '权限', asks: '是否只触及声明过的内容？' },
+    ],
+    bytes: `${count(facts.ordersBytes)} 字节`,
+    flip: '翻转一个比特',
+    accepted: `${facts.ordersWitnesses} 条证据，全部接受。`,
+    refused: '拒绝',
+    caption: `almide ${facts.release.slice(1)} 对这个程序的输出（节选）。这里把 ${facts.ordersWitnesses} 条证据归为六类。`,
+  },
+  repair: {
+    title: '写错的那一行，会带着改法回来',
+    lead: '能机械修复的，由 almide fix 直接修改。需要猜测作者意图的，只作为建议。',
+    wrote: '模型写的代码', says: '编译器的答复', fixed: '运行 almide fix 之后',
+  },
+  plates: {
+    title: '不必信任编译器',
+    lead: '编译器会写下证据，说明自己做了什么。四个以不同方式构建的检查器会读取这些证据。',
+    items: [
+      { name: 'Buildgate', what: '用 Rust 独立编写的实现。', stops: '在写出文件之前，拦下有问题的构建。', where: '在你的电脑上运行' },
+      { name: 'Byteanchor', what: '打开最终生成的文件。', stops: '拦下指向不存在指令的证据。', where: '在 CI 中运行' },
+      { name: 'Proofcast', what: '经过证明的规则，做成了程序。', stops: '在每个测试程序上运行，不让证明只停留在纸面。', where: '在 CI 中运行' },
+      { name: 'Proofcore', what: '在 Rocq 中证明的规则。', stops: '拦下规则本身的错误。', where: '在 CI 中运行' },
+    ],
+  },
+  same: {
+    title: '一份源码，输出相同',
+    lead: `原生代码经由 Rust 生成，WebAssembly 则直接输出。CI 在两者上运行 ${count(facts.corpus)} 个程序，比较输出和退出码。`,
+    native: '原生', wasm: 'WebAssembly', same: '两份输出相等',
+  },
+  stats: {
+    items: [
+      { value: count(facts.theorems), label: '条关于检查器的定理和引理，没有添加公理' },
+      { value: count(facts.certifiedWasm), label: '个测试程序的 WebAssembly 构建已全部通过认证' },
+      { value: count(facts.contracts), label: '项行为承诺，每一项都对应实际运行的测试' },
+      { value: `${facts.helloBytes} B`, label: 'hello world 编译为 WebAssembly 后的大小' },
+    ],
+    source: `统计自 ${facts.release}，提交 ${facts.commit}（${facts.date}）。承诺数量统计于 ${facts.contractsDate}。`,
+  },
+  edges: {
+    title: '目前还不能保证的事',
+    nowLabel: '现在', nextLabel: '目标',
+    rows: [
+      { topic: '证据覆盖的范围', now: '所有权、列表下标、记录和元组、名称、权限。映射的内部以及运行时自身的例程没有证据。', next: '发布的文件中，不留下任何无法解释的内存访问。' },
+      { topic: '原生构建', now: '证据在项目自己的验证中判断，而不是在你的构建中；rustc 是被信任的。', next: '两个目标共用一种经过检查的中间形式。' },
+      { topic: '是否好写', now: '还没有在相同条件下与其他语言比较的结果。', next: '有这样一张表，并且 Almide 排在首位。' },
+      { topic: '是否符合意图', now: '程序可以通过所有检查，却仍然算出错误的结果。', next: '这一点始终是测试的工作。' },
+    ],
+  },
+  start: {
+    title: '看看它会在哪里出问题',
+    lead: 'Almide 尚未到 1.0，存在已知 bug。如果你遇到问题，提交 issue 是最有帮助的反馈。',
+    copy: '复制', copied: '已复制',
+    needs: '适用于 macOS 和 Linux。安装程序使用 GitHub CLI 验证发布包。',
+    play: '打开在线试用',
+  },
+  footer: {
+    note: '本页文字由 AI 助手协助起草，并对照仓库核查。',
+    nav: '更多', links: [{ href: url.design, label: 'Almide 为何存在' }, { href: url.trust, label: '已证明与被信任' }, { href: url.issues, label: 'issue' }],
+  },
+};
+export default home;

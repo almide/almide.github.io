@@ -1,0 +1,6 @@
+---
+import StoryPage from '../../../layouts/StoryPage.astro';
+import { langPaths, pathFor } from '../../../lib/lang';
+export const getStaticPaths = langPaths;
+---
+<StoryPage lang={Astro.props.lang} localeHref={l => pathFor(l, 'story/')} />

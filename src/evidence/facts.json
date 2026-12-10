@@ -1,0 +1,15 @@
+{
+  "release": "v0.71.1",
+  "commit": "20f97edc",
+  "date": "2026-12-09",
+  "theorems": 815,
+  "corpus": 1080,
+  "certifiedWasm": 1075,
+  "renderedNative": 1079,
+  "contracts": 466,
+  "contractsDate": "2026-11-30",
+  "helloBytes": 325,
+  "ordersBytes": 3109,
+  "ordersWitnesses": 44,
+  "ordersSha": "d997d7fb…ba5f6df2"
+}

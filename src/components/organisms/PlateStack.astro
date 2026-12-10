@@ -1,0 +1,31 @@
+---
+interface Props { plates: { name: string; what: string; stops: string; where: string }[] }
+const { plates } = Astro.props;
+---
+<ol>
+  {plates.map((p, i) => <li style={`--plate: var(--plate-${i + 1}); --on: var(--plate-ink-${i < 2 ? 'dark' : 'light'})`}>
+    <h3>{p.name}</h3>
+    <p class="what">{p.what}</p>
+    <p class="stops">{p.stops}</p>
+    <p class="where">{p.where}</p>
+  </li>)}
+</ol>
+<style>
+  ol { display: grid; }
+  li { position: relative; display: grid; gap: 10px; align-content: start; padding: 30px 26px 56px; border-radius: 28px 28px 0 0; background: var(--plate); color: var(--on); }
+  li + li { margin-top: -28px; }
+  li:last-child { padding-bottom: 32px; border-radius: 28px; }
+  h3 { font-size: clamp(25px, 2.6cqi, 31px); }
+  .what { font-weight: 600; line-height: 1.45; }
+  .stops { font-size: 16px; line-height: 1.55; }
+  .where { font-size: 15px; line-height: 1.45; padding-top: 10px; border-top: 1px solid color-mix(in srgb, currentColor 40%, transparent); }
+  :lang(ja) :is(.what, .stops, .where), :lang(zh) :is(.what, .stops, .where) { line-height: 1.7; }
+  @container (min-width: 1000px) {
+    ol { grid-template-columns: repeat(4, 1fr); }
+    li, li:last-child { grid-template-rows: auto auto 1fr auto; min-height: 340px; padding: 40px 40px 30px 30px; border-radius: 0 140px 24px 0; }
+    li:first-child { border-top-left-radius: 24px; border-bottom-left-radius: 24px; }
+    li + li { margin: 0 0 0 -140px; padding-left: 168px; }
+    li:nth-child(1) { z-index: 4; } li:nth-child(2) { z-index: 3; } li:nth-child(3) { z-index: 2; } li:nth-child(4) { z-index: 1; }
+  }
+  @container (min-width: 600px) and (max-width: 999px) { li { grid-template-columns: 1fr 1.5fr; column-gap: 28px; } h3 { grid-column: 1 / -1; } .where { grid-column: 1 / -1; } }
+</style>

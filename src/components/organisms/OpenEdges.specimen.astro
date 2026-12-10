@@ -1,0 +1,8 @@
+---
+import C from './OpenEdges.astro';
+import { home } from '../../content/home';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const t = home[Astro.props.lang];
+---
+<C {...t.edges} />

@@ -1,0 +1,8 @@
+---
+import C from './GrowthLine.astro';
+import { story, day } from '../../content/story';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const t = story[Astro.props.lang];
+---
+<div style="padding:20px;background:var(--flood)"><C day={day.wrong} when={t.wrong.when} /></div>

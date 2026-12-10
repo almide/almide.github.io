@@ -1,0 +1,16 @@
+type Order = { id: Int, items: List[String], total: Int }
+
+fn large(orders: List[Order]) -> List[Order] =
+  orders |> list.filter((o) => o.total > 500)
+
+fn main() -> Unit = {
+  let orders: List[Order] = [
+    { id: 1, items: ["pen", "ink"], total: 260 },
+    { id: 2, items: ["desk"], total: 900 },
+  ]
+  let big = large(orders)
+  println("${list.len(orders)} orders, ${list.len(big)} large")
+  for o in orders {
+    println("${o.id}: ${list.join(o.items, ", ")}")
+  }
+}

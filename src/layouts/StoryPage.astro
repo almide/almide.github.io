@@ -1,0 +1,46 @@
+---
+import Page from './Page.astro';
+import SiteHeader from '../components/organisms/SiteHeader.astro';
+import SiteFooter from '../components/organisms/SiteFooter.astro';
+import StoryDeck from '../components/organisms/StoryDeck.astro';
+import StorySlide from '../components/organisms/StorySlide.astro';
+import StoryCover from '../components/organisms/StoryCover.astro';
+import CutList from '../components/organisms/CutList.astro';
+import FourDays from '../components/organisms/FourDays.astro';
+import WrongAnswer from '../components/organisms/WrongAnswer.astro';
+import EmptyChecks from '../components/organisms/EmptyChecks.astro';
+import NightHours from '../components/organisms/NightHours.astro';
+import LastCut from '../components/organisms/LastCut.astro';
+import AdventDoor from '../components/organisms/AdventDoor.astro';
+import { adventDays, adventPath } from '../lib/advent';
+import { home } from '../content/home';
+import { story, day, order } from '../content/story';
+import { type Lang, pathFor } from '../lib/lang';
+interface Props { lang: Lang; draft?: boolean; localeHref: (lang: Lang) => string }
+const { lang, draft, localeHref } = Astro.props;
+const h = home[lang];
+const t = story[lang];
+---
+<Page lang={lang} title={t.title} description={t.description} draft={draft} skip={h.skip} path={l => pathFor(l, 'story/')}>
+  <div class="stage">
+  <SiteHeader lang={lang} links={h.links} nav={h.nav} language={h.language} theme={h.theme} localeHref={localeHref} compact />
+  <main id="main">
+    <StoryDeck tabs={order.map(k => ({ id: k, label: t[k].tab }))} text={t} day={day.cover} when={t.cover.when}>
+      <StorySlide id="cover" slide={t.cover} day={day.cover} first><StoryCover stats={t.cover.stats} /></StorySlide>
+      <StorySlide id="cuts" slide={t.cuts} day={day.cuts}><CutList {...t.cuts} /></StorySlide>
+      <StorySlide id="core" slide={t.core} day={day.core}><FourDays days={t.core.days} /></StorySlide>
+      <StorySlide id="wrong" slide={t.wrong} day={day.wrong}><WrongAnswer text={t.wrong} /></StorySlide>
+      <StorySlide id="green" slide={t.green} day={day.green}><EmptyChecks {...t.green} /></StorySlide>
+      <StorySlide id="night" slide={t.night} day={day.night}><NightHours {...t.night} /></StorySlide>
+      <StorySlide id="now" slide={t.now} day={day.now}><LastCut {...t.now} /></StorySlide>
+    </StoryDeck>
+  </main>
+  </div>
+  <AdventDoor text={t.advent} href={adventPath(lang)} days={adventDays(lang)} />
+  <SiteFooter {...h.footer} links={h.links} note={t.footer} />
+</Page>
+<style>
+  .stage { display: flex; flex-direction: column; height: calc(100svh - 22px); min-height: 440px; }
+  @media (max-height: 660px) { .stage { height: 100svh; } }
+  main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+</style>

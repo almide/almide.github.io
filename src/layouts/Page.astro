@@ -1,0 +1,32 @@
+---
+import '../styles/tokens.css';
+import '../styles/base.css';
+import { htmlLang, langs, type Lang } from '../lib/lang';
+interface Props { lang: Lang; title: string; description?: string; draft?: boolean; skip?: string; path?: (lang: Lang) => string }
+const { lang, title, description, draft = false, skip, path } = Astro.props;
+const full = (l: Lang) => new URL(path!(l), Astro.site).href;
+const locale = { en: 'en_US', ja: 'ja_JP', zh: 'zh_CN' }[lang];
+---
+<!doctype html>
+<html lang={htmlLang[lang]}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    {description && <meta name="description" content={description} />}
+    {draft && <meta name="robots" content="noindex" />}
+    {path && !draft && <Fragment>
+      <link rel="canonical" href={full(lang)} />
+      {langs.map(l => <link rel="alternate" hreflang={htmlLang[l]} href={full(l)} />)}
+      <link rel="alternate" hreflang="x-default" href={full('en')} />
+      <meta property="og:title" content={title} />
+      <meta property="og:description" content={description} />
+      <meta property="og:type" content="website" />
+      <meta property="og:url" content={full(lang)} />
+      <meta property="og:locale" content={locale} />
+    </Fragment>}
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script is:inline>try { const t = localStorage.getItem('almide-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
+  </head>
+  <body>{skip && <a class="skip" href="#main">{skip}</a>}<slot /></body>
+</html>

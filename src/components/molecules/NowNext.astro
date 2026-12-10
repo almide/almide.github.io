@@ -1,0 +1,21 @@
+---
+interface Props { topic: string; now: string; next: string; nowLabel: string; nextLabel: string }
+const { topic, now, next, nowLabel, nextLabel } = Astro.props;
+---
+<li>
+  <h3>{topic}</h3>
+  <p class="now"><span>{nowLabel}</span>{now}</p>
+  <p class="next"><span>{nextLabel}</span>{next}</p>
+</li>
+<style>
+  li { display: grid; gap: 12px clamp(24px, 4cqi, 56px); padding: 26px 0; border-top: 1px solid var(--line); }
+  h3 { font-size: 20px; line-height: 1.35; }
+  p { font-size: 16px; line-height: 1.6; }
+  :lang(ja) p, :lang(zh) p { line-height: 1.8; }
+  p span { display: block; margin-bottom: 2px; font-weight: 600; font-size: 14px; }
+  .now { color: var(--muted); }
+  .now span { color: var(--ink); }
+  .next { padding-left: 18px; border-left: 2px dashed var(--accent); }
+  .next span { color: var(--accent); }
+  @container (min-width: 760px) { li { grid-template-columns: 3.4fr 5fr 5fr; } }
+</style>

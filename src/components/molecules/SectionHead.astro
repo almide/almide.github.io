@@ -1,0 +1,14 @@
+---
+interface Props { title: string; lead?: string }
+const { title, lead } = Astro.props;
+---
+<header>
+  <h2>{title}</h2>
+  {lead && <p>{lead}</p>}
+</header>
+<style>
+  header { display: grid; gap: var(--space-2) var(--space-3); align-items: end; margin-bottom: var(--space-4); }
+  h2 { font-size: clamp(29px, 4.4cqi, 50px); }
+  p { max-width: 36em; color: var(--muted); }
+  @container (min-width: 880px) { header:has(p) { grid-template-columns: 1fr 1fr; } }
+</style>

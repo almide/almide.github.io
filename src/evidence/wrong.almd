@@ -1,0 +1,7 @@
+type Point = { x: Int, y: Int }
+
+fn main() -> Unit = {
+  var p = { x: 1, y: 2 }
+  p.x = 9
+  println("x is ${p.x}")
+}

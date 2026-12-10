@@ -1,0 +1,30 @@
+---
+interface Props { light: string; dark: string }
+const { light, dark } = Astro.props;
+---
+<button type="button" data-theme-toggle data-light={light} data-dark={dark} aria-label={dark} hidden>
+  <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="M10 3a7 7 0 0 1 0 14z" /></svg>
+</button>
+<script>
+  const root = document.documentElement;
+  const system = matchMedia('(prefers-color-scheme: dark)');
+  const isDark = () => root.dataset.theme ? root.dataset.theme === 'dark' : system.matches;
+  const buttons = document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]');
+  const name = () => buttons.forEach(b => { const label = isDark() ? b.dataset.light! : b.dataset.dark!; b.setAttribute('aria-label', label); b.title = label; });
+  buttons.forEach(b => {
+    b.hidden = false;
+    b.addEventListener('click', () => {
+      root.dataset.theme = isDark() ? 'light' : 'dark';
+      try { localStorage.setItem('almide-theme', root.dataset.theme); } catch {}
+      name();
+    });
+  });
+  system.addEventListener('change', name);
+  name();
+</script>
+<style>
+  button { display: grid; place-items: center; width: 44px; height: 44px; margin-right: -12px; padding: 0; border: 0; background: transparent; color: inherit; cursor: pointer; }
+  button[hidden] { display: none; }
+  circle { fill: none; stroke: currentColor; stroke-width: 1.75; }
+  path { fill: currentColor; }
+</style>

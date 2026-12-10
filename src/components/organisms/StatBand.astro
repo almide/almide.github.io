@@ -1,0 +1,18 @@
+---
+import Stat from '../molecules/Stat.astro';
+interface Props { stats: { value: string; label: string }[]; source: string }
+const { stats, source } = Astro.props;
+---
+<div class="band">
+  <div class="sheet">
+    <div class="row">{stats.map(s => <Stat {...s} />)}</div>
+    <p>{source}</p>
+  </div>
+</div>
+<style>
+  .band { --stat-muted: var(--flood-muted); background: var(--flood); color: var(--flood-ink); padding-block: var(--space-5); }
+  .row { display: grid; gap: var(--space-4) clamp(20px, 3cqi, 44px); }
+  p { margin-top: var(--space-4); font-size: 15px; color: var(--flood-muted); }
+  @container (min-width: 480px) { .row { grid-template-columns: 1fr 1fr; } }
+  @container (min-width: 960px) { .row { grid-template-columns: repeat(4, 1fr); } }
+</style>

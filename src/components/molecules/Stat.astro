@@ -1,0 +1,11 @@
+---
+interface Props { value: string; label: string }
+const { value, label } = Astro.props;
+---
+<div><b>{value}</b><p>{label}</p></div>
+<style>
+  div { display: grid; align-content: start; gap: 10px; }
+  b { font: 600 clamp(38px, 5.2cqi, 62px)/1 var(--sans); letter-spacing: -.05em; white-space: nowrap; }
+  p { max-width: 25em; font-size: 16px; line-height: 1.5; color: var(--stat-muted, var(--muted)); }
+  :lang(ja) p, :lang(zh) p { line-height: 1.7; }
+</style>

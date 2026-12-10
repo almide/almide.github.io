@@ -1,0 +1,43 @@
+---
+import Logo from '../atoms/Logo.astro';
+import ThemeToggle from '../atoms/ThemeToggle.astro';
+import { langs, langName, htmlLang, pathFor, type Lang } from '../../lib/lang';
+interface Props { lang: Lang; links: { href: string; label: string }[]; nav: string; language: string; theme: { light: string; dark: string }; localeHref: (lang: Lang) => string; compact?: boolean }
+const { lang, links, nav, language, theme, localeHref, compact = false } = Astro.props;
+---
+<header class:list={{ compact }}>
+  <div class="sheet">
+    <a class="brand" href={pathFor(lang)}><Logo size={30} />Almide</a>
+    <nav aria-label={nav} class="main">{links.map(l => <a href={l.href}>{l.label}</a>)}</nav>
+    <nav aria-label={language} class="locale">{langs.map(l => <a href={localeHref(l)} lang={htmlLang[l]} hreflang={htmlLang[l]} aria-current={l === lang ? 'true' : undefined}>{langName[l]}</a>)}</nav>
+    <ThemeToggle {...theme} />
+  </div>
+</header>
+<script>
+  document.querySelectorAll<HTMLAnchorElement>('.locale a').forEach(a => a.addEventListener('click', () => {
+    a.hash = location.hash && document.getElementById(location.hash.slice(1)) ? location.hash : '';
+  }));
+</script>
+<style>
+  header { --logo-body: var(--flood-ink); background: var(--flood); color: var(--flood-ink); }
+  .sheet { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(16px, 3cqi, 36px); padding-block: 10px; }
+  a { display: inline-flex; align-items: center; min-height: 44px; color: var(--flood-muted); text-decoration: none; font-size: 16px; }
+  a:hover, a[aria-current] { color: var(--flood-ink); }
+  a[aria-current] { font-weight: 600; }
+  .brand { gap: 10px; color: var(--flood-ink); font-weight: 600; font-size: 20px; letter-spacing: -.03em; }
+  nav { display: flex; gap: 0 clamp(14px, 2.4cqi, 28px); }
+  .locale { margin-left: auto; margin-right: -10px; }
+  .locale a { justify-content: center; min-width: 36px; font-size: 15px; }
+  @container (max-width: 640px) {
+    .compact .main { display: none; }
+    .main { order: 3; width: 100%; justify-content: space-between; }
+    .main a { font-size: 15px; }
+    .locale { gap: 4px; }
+    .locale a { min-width: 44px; }
+  }
+  @container (max-width: 360px) {
+    .sheet { column-gap: 6px; }
+    .locale { gap: 0; }
+    .locale a { min-width: 38px; }
+  }
+</style>
