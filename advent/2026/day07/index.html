@@ -190,7 +190,7 @@ main.go:20:22  net/http.Post</code></pre>
 <p>What Node.js's <code>--permission</code> stops, I looked at with a 12-line script that tries four operations in turn. With only the notes folder allowed, reading a file outside the folder and launching a command became <code>ERR_ACCESS_DENIED</code>, and the environment variable could be read. There are 11 flags starting with <code>--allow-</code> in <code>--help</code>: file reads and writes, network access, child processes, workers, native addons, FFI, WASI and others.</p>
 <p>The design record is ADR-0026. It orders the candidate fixes attached to a permission error as "take it as a value", "move it to the caller", "widen the limit", and decides that <code>almide fix</code> does not make the fix that adds a permission. In the output of 0.70.1, the candidate fixes do not appear yet.</p>
 </details>
-<p class="postnav"><a class="btn ghost" href="../day06/">Previous day</a><a class="btn ghost" href="../">All 25 days</a><a class="btn ghost" href="../day09/">Next day</a></p>
+<p class="postnav"><a class="btn ghost" href="../day06/">Previous day</a><a class="btn ghost" href="../">All 25 days</a><a class="btn ghost" href="../day08/">Next day</a></p>
 </div>
 
 </article>

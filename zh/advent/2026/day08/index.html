@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>发布前的审计发现了 7 个漏洞：我们如何守住模块的依赖关系 — Almide</title>
+<meta name="description" content="写在配置文件里的 1 行依赖，信任检查把它读作“github.com/almide 的东西”，放行了。然而 git 把同一行读作另一台主机，去连接了那边。">
+<meta property="og:title" content="发布前的审计发现了 7 个漏洞：我们如何守住模块的依赖关系">
+<meta property="og:description" content="写在配置文件里的 1 行依赖，信任检查把它读作“github.com/almide 的东西”，放行了。然而 git 把同一行读作另一台主机，去连接了那边。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day08/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day08/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day08">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day08/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day08/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day08/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day08/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day08" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day08/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 8 天 · 2026 年 12 月 8 日</span></p>
+    <h1>发布前的审计发现了 7 个漏洞：我们如何守住模块的依赖关系</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 8 天。</p>
+<p>写在配置文件里的 1 行依赖，信任检查把它读作“<code>github.com/almide</code> 的东西”，放行了。然而 git 把同一行读作另一台主机，去连接了那边。</p>
+<p>我在做一门叫 Almide 的语言，这是在发布 0.70.0 之前的审计里发现的漏洞。检查没有坏，git 也没有坏。只是 2 个程序分别去读同一行，读法不一样而已。</p>
+<p>审计里发现的和依赖有关的漏洞，一共有 7 个。排在一起看，7 个都是这个形状。</p>
+<p>所以，我放弃了加 7 个检查的做法。改成那 1 行只读 1 次，也不再调用 git 命令。</p>
+<p>Almide 以由 AI 来写为前提。让 AI 来写的话，加上 1 行依赖的也是 AI。人不会把那一行一个字符一个字符地确认。无论写了什么样的 1 行，检查过的东西和实际运行的东西都必须是同一个。</p>
+<p>下面写读法是在哪里分开的、只读 1 次是什么意思、没有 git 怎么取、取到的内容怎么确认。最后，用 Go、Cargo、npm、pnpm、uv 试了同样的事。5 个里有 3 个，在没有 git 的机器上取不到 git 的依赖。</p>
+<h2 id="sec-1">检查和 git，把同一行读成了不同的主机</h2>
+<p>修复之前的 Almide，从配置文件里取出 URL 做信任检查，再把同样的字符串原样传给 git 命令。读这个字符串的程序有 2 个（图 1）。</p>
+<figure><a href="../images/almide-advent-2026-day08-two-readers.zh-CN.png"><img src="../images/almide-advent-2026-day08-two-readers.zh-CN.png" alt="同一行 git = &quot;https://other.invalid?@github.com/almide/yaml&quot; 由 2 处分别来读的图。另一个程序 git 把问号前面的部分读作主机 other.invalid，去连接另一台主机。信任检查把 @ 后面的部分读作所有者 github.com/almide，放行" loading="lazy"></a><figcaption>图 1：修复之前的版本（0.69.1）里，同一行由 2 处分别来读</figcaption></figure>
+<p>剩下的 6 个，也只是被读的东西不同。标签的名字，在配置文件里当作名字来读，建文件夹的时候当作路径来读。取来的文件，在列表里看起来是包里面的文件，顺着链接走却是外面的文件。2 个库使用的同名的包，即使来源不同，也被当作 1 个东西。</p>
+<p>如果只是 URL 的漏洞，加 1 个拒绝 <code>?</code> 的检查就能堵上。但是，只要读的地方有 2 处，下一次对不上就会发生在别的字符上。</p>
+<h2 id="sec-2">只读 1 次</h2>
+<p>现在的 Almide，依赖的 1 行只读 1 次。读出来的结果不是字符串，而是分成了获取方式（https 或 ssh）、主机、端口、路径的值。信任检查、连接的目标、缓存的位置，都由这个值生成（图 2）。没有代码会重新去读原来的字符串。</p>
+<figure><a href="../images/almide-advent-2026-day08-one-reader.zh-CN.png"><img src="../images/almide-advent-2026-day08-one-reader.zh-CN.png" alt="git = &quot;https://github.com/almide/yaml&quot; 这一行只在 1 处读取，变成有类型的值的图。获取方式是 https，主机是 github.com，路径的部分是 almide / yaml。信任检查、要去取的 URL、缓存的位置都由这个值生成。变不成值的写法，在读的时候就拒绝" loading="lazy"></a><figcaption>图 2：现在的版本（0.70.1）只读 1 次，3 者都由这个值生成</figcaption></figure>
+<p>这样，检查过的对象和连接的对象就不可能对不上。能读成 2 种意思的写法，在变成值的阶段就拒绝。刚才的那一行变成了这样。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: almide.toml:6: dependency `x`: the git source `https://other.invalid?@github.com/almide/yaml` is refused: it holds a `?` or `#` (a query or fragment), so the host git contacts cannot be read from its text</code></pre>
+<p>（这是 Almide 0.70.1 的输出。省略了 1 行提示。）</p>
+<p>写在 URL 里的密码和令牌，也在同一个地方拒绝。</p>
+<h2 id="sec-3">不调用 git 命令来取</h2>
+<p>即使在自己的代码里只读 1 次，只要把字符串传给 git 命令，git 就会再读 1 次。所以，取 https 依赖的部分，我自己写进了 Almide 里面。是 1,300 行左右的 Rust。</p>
+<p>我把 <code>PATH</code> 清空，让它找不到 git，再让修复之前和现在的版本去取同一个依赖。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide check src/main.almd        # 0.69.1</span>
+Failed to run git: No such file or directory (os error 2)
+
+<span class="c">$ almide check src/main.almd        # 0.70.1</span>
+Fetching yaml from https://github.com/almide/yaml (6c1fd88721ea)
+No errors found</code></pre>
+<p>（摘自输出。）</p>
+<p>只有写了 ssh 的 URL 的时候，才会启动 <code>ssh</code> 命令。我放了一个假的 <code>ssh</code>，看看传给它的是什么。</p>
+<pre data-title="output" tabindex="0"><code>ssh was started with:
+  [-o] [SendEnv=GIT_PROTOCOL] [-l] [git] [--] [github.com] [git-upload-pack 'almide/yaml']</code></pre>
+<p>（把参数合成了 1 行。）</p>
+<p>主机和路径，都是由刚才的值生成的。启动外部程序的地方只有这里，并且用测试确认了它不会原样接收字符串。</p>
+<p>并不是自己写就安全。设计之前我调查了 12 个包管理器，不调用外部命令的实现，也有同一类问题的报告。真正起作用的是，到达连接目标和参数的东西，全都由有类型的值生成。</p>
+<h2 id="sec-4">取到的内容，每次使用时都确认</h2>
+<p>即使从正确的地方取来，内容之后也可能会变。锁文件里除了提交之外，还留下全部内容的哈希。</p>
+<pre data-title="toml" tabindex="0"><code>yaml = { git = "https://github.com/almide/yaml", ref = "v0.2.1", commit = "6c1fd887…", sum = "h1:pPqCuu/Th7H/…" }</code></pre>
+<p>（提交和哈希的中间部分省略了。）</p>
+<p>我在本地缓存里的 <code>yaml</code> 的文件中加写 1 行，然后再运行了一次检查。</p>
+<pre data-title="output" tabindex="0"><code>warning: the cached tree of dependency `yaml` (https://github.com/almide/yaml at 6c1fd88721ea) does not match its sum
+  note: the cache entry was changed after it was fetched; fetching it again
+Fetching yaml from https://github.com/almide/yaml (6c1fd88721ea)</code></pre>
+<p>（省略了哈希的值和缓存的路径。）</p>
+<p>加写的那一行消失了，回到了原来的内容。</p>
+<h2 id="sec-5">把配置里的 2 行对调，答案就变了</h2>
+<p>7 个里面，使用的人最难看见的是名字的漏洞。应用使用 2 个库，这 2 个库都使用名叫 <code>strutil</code> 的库。不过，其中一个指向的，是自称同一个名字的另一个东西（图 3）。</p>
+<figure><a href="../images/almide-advent-2026-day08-diamond-order.zh-CN.png"><img src="../images/almide-advent-2026-day08-diamond-order.zh-CN.png" alt="在修复之前的版本 0.69.1 里，把应用的配置文件的 2 行对调之后的结果的图。先写 textkit 那一行，diamond/strutil 里的 strutil 会被两个库使用，输出是 1 headings。先写 mdkit 那一行，diamond/strutil-fork 里的 strutil 会被两个库使用，输出是 2 headings。两种情况都没有错误也没有警告" loading="lazy"></a><figcaption>图 3：在修复之前的版本（0.69.1）里，把配置文件的 2 行对调的结果</figcaption></figure>
+<p>修复之前，先写的那个会被两边使用。只是把 2 行对调，标题的个数就从 1 变成 2。没有错误也没有警告。</p>
+<p>现在，区分包看的不是名字，而是来源。无论按哪种顺序写都会停下，并且给出各自是从哪里来的。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: two sources declare the package `strutil`
+  path diamond/strutil (required by notecount → textkit → strutil)
+  path diamond/strutil-fork (required by notecount → mdkit → strutil)
+  note: `import strutil` can name only one of them; almide never picks one over the other</code></pre>
+<p>（这是 Almide 0.70.1 的输出。省略了 1 行提示。）</p>
+<h2 id="sec-6">不用 Almide 的人，也许能带走的东西</h2>
+<p>平时使用的包管理器，是怎么对待 git 的依赖的呢？我用公开的普通的包，在 5 个上面试了一下（表 1）。都是用默认设置运行 1 次的结果。</p>
+<p class="tcap"><strong>表 1：用 5 个包管理器取 git 的依赖的结果</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>包管理器</th><th>在没有 git 的机器上取到了吗</th><th>留在锁文件里的东西</th></tr></thead><tbody><tr><td>Go 1.27</td><td>取到了（经由代理）</td><td>内容的哈希</td></tr><tr><td>Cargo 1.100</td><td>取到了</td><td>提交</td></tr><tr><td>npm 11</td><td>无法启动 git，失败</td><td>提交</td></tr><tr><td>pnpm 12</td><td>无法启动 git，失败</td><td>提交，以及取到的归档的哈希</td></tr><tr><td>uv 0.13</td><td>无法启动 git，失败</td><td>提交</td></tr></tbody></table></div>
+<p>如果是从注册中心取的依赖，5 个的锁文件里都有内容的哈希。只改 1 个字符再重新安装，5 个都会停下。在 Cargo、npm、uv 里，换成 git 的依赖之后，留下的就只有提交了。</p>
+<p>想检查一下自己的环境的话，看下面 2 点。</p>
+<ul><li>在 CI 上，使用完全按锁文件来安装的命令。试过的是 <code>go mod download</code>、<code>cargo fetch --locked</code>、<code>npm ci</code>、<code>pnpm install --frozen-lockfile</code>、<code>uv sync --frozen</code></li><li>看看有没有混进 git 的依赖。在锁文件里，也许只有那一行没有内容的哈希</li></ul>
+<p>Go 还有 Almide 目前没有的保护。第一次取的模块，会和校验和数据库（<code>sum.golang.org</code>）对照。Almide 在第一次去取的时候，信任的是那台主机。</p>
+<p>在包管理器之外，同样的形状也可以在自己的代码里找。检查过 URL 或路径之后，传给下一步处理的，是不是原来的字符串，而不是检查过的值？如果是，那里就有第 2 个读者。</p>
+<h2 id="sec-7">与其增加检查，不如减少读者</h2>
+<p>如果把 7 个漏洞一个一个地堵上，检查应该会增加 7 个。第 8 次对不上，就需要第 8 个检查。读者只有 1 个的话，就没有会对不上的对方。</p>
+<p>从正确的地方取来的代码，也不一定不做坏事。阻止取来的代码碰文件和通信的机制，写在<a href="https://almide.github.io/zh/advent/2026/day07/">第 7 天</a>里。</p>
+<details><summary>测量的条件（给想核对输出、想自己试一试的人）</summary>
+<p>输出是 2026 年 12 月 3 日在 M4 Pro 的 Mac（macOS 26.3）上取的。现在的版本是 <code>almide 0.70.1 (release, 64c6611ad)</code>，修复之前的版本是 2026 年 11 月 8 日发布的 <code>almide 0.69.1 (release, 20809e12f)</code>，两者都是发布二进制。</p>
+<p>7 个漏洞是 issue 的 #4809 到 #4813、#4834、#4838。5 个是在 11 月的审计里发现的，剩下的 2 个（标签的名字和包的名字）是在设计修复方案的过程中发现的，全都在 0.70.0 之前修好了。设计记录是 ADR-0035。用 0.69.1 运行、确认会得到同样结果的，是 URL 的 2 个、标签的名字、符号链接、包的名字这 5 个，剩下的 2 个依据的是 issue 的记录。</p>
+<p>不用 git 来取的实验，是把 <code>PATH</code> 设成 1 个空文件夹，让它去取 <code>github.com/almide/yaml</code> 的 v0.2.1。1,300 行是 v0.70.2 的源代码的 <code>src/fetch/</code> 里 6 个文件的合计。检查进程启动的测试是 <code>tests/fetch_spawn_gate_test.rs</code>。</p>
+<p>表 1 的结果是同一天在 GCE 的 n2-standard-4（Ubuntu 24.04）上取的。版本是 Go 1.27.4、cargo 1.100.1、npm 11.21.3（Node.js 26.14.0）、pnpm 12.26.0、uv 0.13.12（Python 3.12.3）。git 的依赖，Go 用的是 <code>github.com/google/uuid</code>，Cargo 用的是 <code>dtolnay/itoa</code>，npm 和 pnpm 用的是 <code>jonschlinkert/is-number</code>，uv 用的是 <code>pypa/sampleproject</code>。没有 git 的机器，是把 <code>/usr/bin/git</code> 移到别的名字做出来的。Go 设成 <code>GOPROXY=direct</code> 之后，出现了找不到 git 的错误。改哈希来试的是从注册中心取的依赖，缓存事先清空了。记录在 <code>bench/day08-module-security/others/</code> 里。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day07/">上一天</a><a class="btn ghost" href="../">全部 25 天</a><a class="btn ghost" href="../day09/">下一天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day08">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>
