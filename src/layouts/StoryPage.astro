@@ -41,5 +41,6 @@ const t = story[lang];
 </Page>
 <style>
   .stage { display: flex; flex-direction: column; height: calc(100svh - 22px); min-height: 440px; }
+  @media (max-height: 660px) { .stage { height: 100svh; } }
   main { display: flex; flex-direction: column; flex: 1; min-height: 0; }
 </style>
