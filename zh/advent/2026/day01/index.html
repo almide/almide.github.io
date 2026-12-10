@@ -126,7 +126,7 @@ Built hello.wasm (325 bytes, ...)</code></pre>
 <p>Almide 的做法是检查输出的原始 Wasm 来防止这种情况。它既不信任源代码，也不信任编译器，运行时也不做改动。另外还有 3 条广为人知的路，但都不适合这门语言。</p>
 <ul><li>在源代码一侧把类型和证明做得更严格：如果负责转换的 70 万行编译器有 bug，还是会输出坏掉的结果</li><li>用定理证明把编译器本身固定下来：和 AI 每天一起改代码的速度会停下来</li><li>扩展 Wasm 的规范，让内部也受到保护：在 Node.js、浏览器这样的普通运行时上就跑不了了</li></ul>
 <p>但是，每次都从头证明输出的 Wasm 是正确的，也太重了。所以我把要证明的对象换成了一个小的检查器。编译器在每次构建时输出一份证书，写着“这个程序满足这个性质”，由独立于编译器的检查器来确认。数独解起来花时间，但解好的盘面一眼就能验证。这里利用的就是“做起来难、验证起来容易”的差别。这套机制在 Almide 里叫 Trust Spine。</p>
-<figure><a href="../images/almide-advent-2026-day01-trust-spine.zh-CN.png"><img src="../images/almide-advent-2026-day01-trust-spine.zh-CN.png" alt="Trust Spine 的结构。源代码进入编译器，编译器约 70 万行，不被信任。编译器输出 Wasm 和证书。正确性已被证明的检查器读取这两者，给出接受或拒绝。" loading="lazy"></a></figure>
+<figure><a href="../images/almide-advent-2026-day01-spine.zh-CN.png"><img src="../images/almide-advent-2026-day01-spine.zh-CN.png" alt="Trust Spine 的结构。源代码进入编译器，编译器约 70 万行，不被信任。编译器输出 Wasm 和证书。正确性已被证明的检查器读取这两者，给出接受或拒绝。" loading="lazy"></a></figure>
 <pre data-title="output" tabindex="0"><code><span class="c">$ almide verify hello.almd</span>
 ARTIFACT  sha256 21f4fafa...  hello.wasm: <span class="g">MATCH</span>
 <span class="g">ACCEPT</span>  ownership        main

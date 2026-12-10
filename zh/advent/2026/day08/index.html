@@ -58,12 +58,12 @@
 <p>下面写读法是在哪里分开的、只读 1 次是什么意思、没有 git 怎么取、取到的内容怎么确认。最后，用 Go、Cargo、npm、pnpm、uv 试了同样的事。5 个里有 3 个，在没有 git 的机器上取不到 git 的依赖。</p>
 <h2 id="sec-1">检查和 git，把同一行读成了不同的主机</h2>
 <p>修复之前的 Almide，从配置文件里取出 URL 做信任检查，再把同样的字符串原样传给 git 命令。读这个字符串的程序有 2 个（图 1）。</p>
-<figure><a href="../images/almide-advent-2026-day08-two-readers.zh-CN.png"><img src="../images/almide-advent-2026-day08-two-readers.zh-CN.png" alt="同一行 git = &quot;https://other.invalid?@github.com/almide/yaml&quot; 由 2 处分别来读的图。另一个程序 git 把问号前面的部分读作主机 other.invalid，去连接另一台主机。信任检查把 @ 后面的部分读作所有者 github.com/almide，放行" loading="lazy"></a><figcaption>图 1：修复之前的版本（0.69.1）里，同一行由 2 处分别来读</figcaption></figure>
+<figure><a href="../images/almide-advent-2026-day08-two-readers.zh-CN.png"><img src="../images/almide-advent-2026-day08-two-readers.zh-CN.png" alt="2 个程序读同一行 https://other.invalid?@github.com/almide/yaml 的结果的图。信任检查读到的对象是 github.com/almide，受信任，所以放行。git 读到的对象是 other.invalid，去连接另一台主机" loading="lazy"></a><figcaption>图 1：修复之前的版本（0.69.1）里，同一行由 2 处分别来读</figcaption></figure>
 <p>剩下的 6 个，也只是被读的东西不同。标签的名字，在配置文件里当作名字来读，建文件夹的时候当作路径来读。取来的文件，在列表里看起来是包里面的文件，顺着链接走却是外面的文件。2 个库使用的同名的包，即使来源不同，也被当作 1 个东西。</p>
 <p>如果只是 URL 的漏洞，加 1 个拒绝 <code>?</code> 的检查就能堵上。但是，只要读的地方有 2 处，下一次对不上就会发生在别的字符上。</p>
 <h2 id="sec-2">只读 1 次</h2>
 <p>现在的 Almide，依赖的 1 行只读 1 次。读出来的结果不是字符串，而是分成了获取方式（https 或 ssh）、主机、端口、路径的值。信任检查、连接的目标、缓存的位置，都由这个值生成（图 2）。没有代码会重新去读原来的字符串。</p>
-<figure><a href="../images/almide-advent-2026-day08-one-reader.zh-CN.png"><img src="../images/almide-advent-2026-day08-one-reader.zh-CN.png" alt="git = &quot;https://github.com/almide/yaml&quot; 这一行只在 1 处读取，变成有类型的值的图。获取方式是 https，主机是 github.com，路径的部分是 almide / yaml。信任检查、要去取的 URL、缓存的位置都由这个值生成。变不成值的写法，在读的时候就拒绝" loading="lazy"></a><figcaption>图 2：现在的版本（0.70.1）只读 1 次，3 者都由这个值生成</figcaption></figure>
+<figure><a href="../images/almide-advent-2026-day08-one-reader.zh-CN.png"><img src="../images/almide-advent-2026-day08-one-reader.zh-CN.png" alt="https://github.com/almide/yaml 只读 1 次，变成分成获取方式 https、主机 github.com、路径 almide / yaml 的值的图。信任检查、连接的目标、缓存的位置，3 者都由这个值生成" loading="lazy"></a><figcaption>图 2：现在的版本（0.70.1）只读 1 次，3 者都由这个值生成</figcaption></figure>
 <p>这样，检查过的对象和连接的对象就不可能对不上。能读成 2 种意思的写法，在变成值的阶段就拒绝。刚才的那一行变成了这样。</p>
 <pre data-title="output" tabindex="0"><code><span class="e">error</span>: almide.toml:6: dependency `x`: the git source `https://other.invalid?@github.com/almide/yaml` is refused: it holds a `?` or `#` (a query or fragment), so the host git contacts cannot be read from its text</code></pre>
 <p>（这是 Almide 0.70.1 的输出。省略了 1 行提示。）</p>
@@ -96,7 +96,7 @@ Fetching yaml from https://github.com/almide/yaml (6c1fd88721ea)</code></pre>
 <p>加写的那一行消失了，回到了原来的内容。</p>
 <h2 id="sec-5">把配置里的 2 行对调，答案就变了</h2>
 <p>7 个里面，使用的人最难看见的是名字的漏洞。应用使用 2 个库，这 2 个库都使用名叫 <code>strutil</code> 的库。不过，其中一个指向的，是自称同一个名字的另一个东西（图 3）。</p>
-<figure><a href="../images/almide-advent-2026-day08-diamond-order.zh-CN.png"><img src="../images/almide-advent-2026-day08-diamond-order.zh-CN.png" alt="在修复之前的版本 0.69.1 里，把应用的配置文件的 2 行对调之后的结果的图。先写 textkit 那一行，diamond/strutil 里的 strutil 会被两个库使用，输出是 1 headings。先写 mdkit 那一行，diamond/strutil-fork 里的 strutil 会被两个库使用，输出是 2 headings。两种情况都没有错误也没有警告" loading="lazy"></a><figcaption>图 3：在修复之前的版本（0.69.1）里，把配置文件的 2 行对调的结果</figcaption></figure>
+<figure><a href="../images/almide-advent-2026-day08-order.zh-CN.png"><img src="../images/almide-advent-2026-day08-order.zh-CN.png" alt="在修复之前的版本 0.69.1 里，把应用的配置文件的 2 行对调之后的结果的图。先写 textkit 那一行，diamond/strutil 里的 strutil 会被两个库使用，输出是 1 headings。先写 mdkit 那一行，diamond/strutil-fork 里的 strutil 会被两个库使用，输出是 2 headings。两种情况都没有错误也没有警告" loading="lazy"></a><figcaption>图 3：在修复之前的版本（0.69.1）里，把配置文件的 2 行对调的结果</figcaption></figure>
 <p>修复之前，先写的那个会被两边使用。只是把 2 行对调，标题的个数就从 1 变成 2。没有错误也没有警告。</p>
 <p>现在，区分包看的不是名字，而是来源。无论按哪种顺序写都会停下，并且给出各自是从哪里来的。</p>
 <pre data-title="output" tabindex="0"><code><span class="e">error</span>: two sources declare the package `strutil`
