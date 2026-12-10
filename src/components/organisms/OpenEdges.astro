@@ -1,0 +1,7 @@
+---
+import NowNext from '../molecules/NowNext.astro';
+interface Props { rows: { topic: string; now: string; next: string }[]; nowLabel: string; nextLabel: string }
+const { rows, nowLabel, nextLabel } = Astro.props;
+---
+<ul>{rows.map(r => <NowNext {...r} nowLabel={nowLabel} nextLabel={nextLabel} />)}</ul>
+<style>ul { border-bottom: 1px solid var(--line); }</style>

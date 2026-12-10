@@ -1,0 +1,19 @@
+---
+import CodeBlock from '../molecules/CodeBlock.astro';
+import before from '../../evidence/repair-before.almd?raw';
+import after from '../../evidence/repair-after.almd?raw';
+import report from '../../evidence/repair.txt?raw';
+interface Props { text: { wrote: string; says: string; fixed: string } }
+const { text } = Astro.props;
+---
+<ol>
+  <li><h3>{text.wrote}</h3><CodeBlock code={before} title="app.almd" mark={[3]} /></li>
+  <li class="says"><h3>{text.says}</h3><CodeBlock code={report} kind="output" title="almide check app.almd" /></li>
+  <li><h3>{text.fixed}</h3><CodeBlock code={after} title="app.almd" mark={[3]} markTone="good" /></li>
+</ol>
+<style>
+  ol { display: grid; gap: var(--space-3); }
+  li { display: grid; grid-template-rows: auto 1fr; gap: 12px; }
+  h3 { font-size: 19px; line-height: 1.4; }
+  @container (min-width: 820px) { ol { grid-template-columns: 1fr 1fr; grid-template-rows: auto auto; } .says { grid-area: 1 / 2 / 3 / 3; } }
+</style>

@@ -4,9 +4,13 @@
   "type": "module",
   "scripts": {
     "test": "node --test test/*.test.mjs",
-    "verify": "node scripts/verify-browser.mjs"
+    "verify": "node scripts/verify-browser.mjs",
+    "dev": "astro dev",
+    "build": "astro build",
+    "adopt": "node scripts/components.mjs"
   },
   "devDependencies": {
+    "astro": "7.4.14",
     "playwright": "1.58.2"
   }
 }

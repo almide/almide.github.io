@@ -1,0 +1,12 @@
+error[E013]: no field 'length' on list
+  --> app.almd:3:14
+  in field access .length
+  here: println("${items.length}")
+  hint: Almide values have no fields — use the `list` stdlib
+        module. No method-call or field-access syntax is
+        supported.
+  try: (machine-applicable — `almide fix` applies it)
+      list.len(items)
+  |
+3 |   println("${items.length}")
+  |              ^^^^^

@@ -1,0 +1,9 @@
+---
+import C from './InstallCommand.astro';
+import { install } from '../../content/home';
+import { home } from '../../content/home';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const t = home[Astro.props.lang];
+---
+<C command={install} copy={t.start.copy} copied={t.start.copied} />

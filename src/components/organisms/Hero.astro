@@ -1,0 +1,29 @@
+---
+import Button from '../atoms/Button.astro';
+interface Props { title: string; lead: string; actions: { href: string; label: string }[] }
+const { title, lead, actions } = Astro.props;
+---
+<div class="hero">
+  <div class="sheet">
+    <div class="words">
+      <h1>{title}</h1>
+      <div>
+        <p>{lead}</p>
+        <div class="actions">{actions.map((a, i) => <Button href={a.href} on="flood" kind={i ? 'line' : 'solid'}>{a.label}</Button>)}</div>
+      </div>
+    </div>
+    <div class="exhibit"><slot /></div>
+  </div>
+</div>
+<style>
+  .hero { --caption: var(--flood-muted); background: var(--flood); color: var(--flood-ink); }
+  .sheet { padding-block: clamp(28px, 4cqi, 56px) var(--space-5); }
+  .words { display: grid; gap: var(--space-3) var(--space-5); align-items: end; }
+  h1 { font-size: clamp(34px, 5.1cqi, 62px); max-width: 15em; }
+  p { font-size: clamp(17px, 1.6cqi, 20px); line-height: 1.5; color: var(--flood-muted); max-width: 30em; }
+  :lang(ja) h1, :lang(zh) h1 { font-size: clamp(31px, 4.5cqi, 54px); }
+  :lang(ja) p, :lang(zh) p { line-height: 1.75; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 20px; }
+  .exhibit { margin-top: clamp(28px, 3.6cqi, 48px); }
+  @container (min-width: 900px) { .words { grid-template-columns: 8fr 4.4fr; } }
+</style>

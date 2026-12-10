@@ -1,0 +1,31 @@
+---
+interface Props { command: string; copy: string; copied: string }
+const { command, copy, copied } = Astro.props;
+---
+<div>
+  <pre tabindex="0"><code>{command}</code></pre>
+  <button type="button" data-copy={command} data-done={copied} hidden>{copy}</button>
+</div>
+<script>
+  for (const button of document.querySelectorAll<HTMLButtonElement>('button[data-copy]')) {
+    if (!navigator.clipboard) continue;
+    const rest = button.textContent;
+    button.hidden = false;
+    button.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(button.dataset.copy!);
+        button.textContent = button.dataset.done!;
+        setTimeout(() => { button.textContent = rest; }, 1800);
+      } catch {}
+    });
+  }
+</script>
+<style>
+  div { display: flex; align-items: stretch; background: var(--code-bg); color: var(--code-ink); border-radius: var(--radius); box-shadow: var(--code-edge); overflow: hidden; }
+  pre { flex: 1; padding: 20px; overflow-x: auto; font: 400 14px/1.7 var(--mono); letter-spacing: -.01em; }
+  pre:focus-visible, button:focus-visible { outline-color: var(--code-key); outline-offset: -3px; }
+  code { font: inherit; }
+  button { flex: none; min-width: 92px; padding: 0 18px; border: 0; border-left: 1px solid var(--code-line); background: transparent; color: var(--code-key); font: 500 15px/1.4 var(--sans); cursor: pointer; }
+  button[hidden] { display: none; }
+  button:hover { background: var(--code-line); }
+</style>

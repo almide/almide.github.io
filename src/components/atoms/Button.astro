@@ -1,0 +1,16 @@
+---
+interface Props { href: string; kind?: 'solid' | 'line'; on?: 'page' | 'flood' }
+const { href, kind = 'solid', on = 'page' } = Astro.props;
+---
+<a href={href} class:list={[kind, on]}><slot /></a>
+<style>
+  a { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 10px 22px; border: 1.5px solid var(--edge); border-radius: var(--radius); background: var(--fill); color: var(--text-on); font: 500 16px/1.3 var(--sans); text-decoration: none; transition: background .15s, color .15s; }
+  .page { --edge: var(--accent); --fill: var(--accent); --text-on: var(--accent-ink); }
+  .page.line { --edge: var(--line); --fill: transparent; --text-on: var(--ink); }
+  .flood { --edge: var(--flood-ink); --fill: var(--flood-ink); --text-on: var(--flood); }
+  .flood.line { --edge: var(--flood-line); --fill: transparent; --text-on: var(--flood-ink); }
+  .page:hover { --fill: var(--ink); --edge: var(--ink); --text-on: var(--bg); }
+  .page.line:hover { --fill: transparent; --edge: var(--ink); --text-on: var(--ink); }
+  .flood:hover { --fill: var(--plate-1); --edge: var(--plate-1); }
+  .flood.line:hover { --fill: var(--flood-2); --edge: var(--flood-ink); --text-on: var(--flood-ink); }
+</style>

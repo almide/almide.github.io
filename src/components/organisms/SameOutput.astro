@@ -1,0 +1,16 @@
+---
+import CodeBlock from '../molecules/CodeBlock.astro';
+import out from '../../evidence/orders.out.txt?raw';
+interface Props { text: { native: string; wasm: string; same: string } }
+const { text } = Astro.props;
+---
+<div class="pair">
+  <CodeBlock code={`$ almide run orders.almd\n${out}`} kind="output" title={text.native} />
+  <p role="img" aria-label={text.same}><span aria-hidden="true">=</span></p>
+  <CodeBlock code={`$ almide run orders.almd --target wasm\n${out}`} kind="output" title={text.wasm} />
+</div>
+<style>
+  .pair { display: grid; gap: 4px; align-items: stretch; }
+  p { display: grid; place-items: center; font: 600 64px/1 var(--sans); color: var(--accent); }
+  @container (min-width: 760px) { .pair { grid-template-columns: 1fr 112px 1fr; } p { font-size: 88px; } }
+</style>

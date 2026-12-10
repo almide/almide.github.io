@@ -2,7 +2,7 @@
 
 The landing page for [Almide](https://github.com/almide/almide), served at <https://almide.github.io/>.
 
-Plain HTML and CSS, no build step. A small optional script remembers the colour scheme; every page and language link works without JavaScript.
+Plain HTML and CSS, no build step. (The next version is being built from components in `src/`; see [Components](#components). Until it replaces these pages, nothing in `src/` is published as a page.) A small optional script remembers the colour scheme; every page and language link works without JavaScript.
 
 The pages are set like an exhibition catalogue, in one type family. Titles, numerals, labels and code are Geist Mono, light and tightly tracked, with wide margins; reading text is Geist. Each section's number stands large in a left gutter on wide screens, and a code sample is hung like a work on a wall: dark, with a soft shadow and a numbered caption ("Fig. 3 — orders.almd"). Almide retains its original teal/green palette in both light and dark modes.
 
@@ -27,6 +27,20 @@ Both faces are self-hosted, so every device shows the same type. Japanese and Ch
 | `googlec725350222bbc818.html` | Proves ownership of the site to Google Search Console. Removing it drops the verification |
 | `2b8c197bfd37cc3b7cdf15b17ff8e3dc.txt` | The IndexNow key. Run `node scripts/indexnow.mjs` after a deploy that adds or changes a page; it announces every page in the two live sitemaps to Bing and the engines that share its feed |
 | `robots.txt`, `sitemap.xml` | For search engines. `sitemap.xml` lists every page in this repository; run `node scripts/build-sitemap.mjs` after adding or removing a page (a test fails when it is out of date). `robots.txt` also names the docs site's sitemap, because one robots file serves the whole host |
+
+## Components
+
+`src/` holds the component library the next version of the site is assembled from, built with Astro. Run `npm run dev` and open `/workshop/en/` (or `ja`, `zh`) for the catalog: every component in light and dark, at full width and at phone width. `/workshop/en/home/` is a trial home page made from them.
+
+| Path | What |
+|---|---|
+| `src/styles/tokens.css` | Every colour, typeface and spacing step. No other file may write a colour |
+| `src/components/atoms`, `molecules`, `organisms` | The components. Each level is built only from the levels before it, and each component has a `.specimen.astro` that shows it in the catalog |
+| `src/content/home.{en,ja,zh}.ts` | The words, one file per language, all held to one type. The markup exists once |
+| `src/evidence/` | The programs, compiler output and counts the page quotes, with the release they come from |
+| `src/components/adopted.json` | The components that have been looked at and accepted, each with a fingerprint of everything that shapes it |
+
+A component starts as a draft. `npm run adopt` lists them, and `npm run adopt -- Button` accepts one. `npm test` fails when a published page uses a draft, directly or through another file, and when an adopted component or anything it is made from (a token, a smaller component, a quoted output) has changed since it was accepted.
 
 ## Keeping it true
 

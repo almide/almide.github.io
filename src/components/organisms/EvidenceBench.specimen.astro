@@ -1,0 +1,8 @@
+---
+import C from './EvidenceBench.astro';
+import { home } from '../../content/home';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang; frame: string }
+const { lang, frame } = Astro.props;
+---
+<C text={home[lang].bench} id={`flip-${frame}`} />

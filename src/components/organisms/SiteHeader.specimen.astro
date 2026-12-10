@@ -1,0 +1,8 @@
+---
+import C from './SiteHeader.astro';
+import { home } from '../../content/home';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const t = home[Astro.props.lang];
+---
+<C lang={Astro.props.lang} links={t.links} nav={t.nav} language={t.language} localeHref={l => `/workshop/${l}/`} />

@@ -1,0 +1,21 @@
+---
+import Logo from '../atoms/Logo.astro';
+interface Props { note: string; links: { href: string; label: string }[]; nav: string }
+const { note, links, nav } = Astro.props;
+---
+<footer>
+  <div class="sheet">
+    <Logo size={52} />
+    <p>{note}</p>
+    <nav aria-label={nav}>{links.map(l => <a href={l.href}>{l.label}</a>)}</nav>
+  </div>
+</footer>
+<style>
+  footer { border-top: 1px solid var(--line); }
+  .sheet { display: grid; gap: var(--space-2) var(--space-4); align-items: center; padding-block: var(--space-4); }
+  p { max-width: 42em; font-size: 16px; color: var(--muted); }
+  nav { display: flex; flex-wrap: wrap; gap: 0 22px; }
+  a { display: inline-flex; align-items: center; min-height: 44px; }
+  a:hover { color: var(--accent); }
+  @container (min-width: 860px) { .sheet { grid-template-columns: auto 1fr auto; } }
+</style>

@@ -6,7 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = new URL('../', import.meta.url);
 const origin = 'https://almide.github.io/';
-const skipped = new Set(['node_modules', 'test-results', 'fonts', 'scripts', 'test']);
+const skipped = new Set(['node_modules', 'test-results', 'fonts', 'scripts', 'test', 'src', 'dist']);
 
 async function pages(dir = '') {
   const found = [];

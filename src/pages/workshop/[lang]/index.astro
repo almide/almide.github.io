@@ -1,0 +1,51 @@
+---
+import Page from '../../../layouts/Page.astro';
+import { specimens, levels } from '../../../lib/registry';
+import { langs, langName, type Lang } from '../../../lib/lang';
+export const getStaticPaths = () => langs.map(lang => ({ params: { lang } }));
+const lang = Astro.params.lang as Lang;
+const ja = lang === 'ja';
+const name = { atoms: ['小さな部品', 'Atoms'], molecules: ['組み合わせ', 'Molecules'], organisms: ['大きな塊', 'Organisms'] } as const;
+const frames = [
+  { id: 'wide-light', theme: 'light', label: ja ? '広い画面・明' : 'Wide, light' },
+  { id: 'wide-dark', theme: 'dark', label: ja ? '広い画面・暗' : 'Wide, dark' },
+  { id: 'phone-light', theme: 'light', label: ja ? 'スマートフォン・明' : 'Phone, light' },
+  { id: 'phone-dark', theme: 'dark', label: ja ? 'スマートフォン・暗' : 'Phone, dark' },
+] as const;
+const done = specimens.filter(s => s.adopted).length;
+---
+<Page lang={lang} title={ja ? '部品のカタログ' : 'Component catalog'} draft>
+  <header class="sheet">
+    <h1>{ja ? '部品のカタログ' : 'Component catalog'}</h1>
+    <p>{ja ? `${specimens.length} 個のうち ${done} 個を採用済み。公開するページが使えるのは、採用済みの部品だけです。` : `${done} of ${specimens.length} adopted. A published page can use adopted components only.`}</p>
+    <nav>{langs.map(l => <a href={`/workshop/${l}/`} aria-current={l === lang ? 'true' : undefined}>{langName[l]}</a>)}<a href={`/workshop/${lang}/home/`}>{ja ? '組み上げた試作ページ' : 'Trial home page'}</a></nav>
+  </header>
+  <main class="sheet">
+    {levels.map(level => <section>
+      <h2>{name[level][ja ? 0 : 1]}</h2>
+      {specimens.filter(s => s.level === level).map(({ name, adopted, Specimen }) => <article id={name}>
+        <h3>{name}<span class:list={[{ adopted }]}>{adopted ? (ja ? '採用' : 'Adopted') : (ja ? '下書き' : 'Draft')}</span></h3>
+        <div class="frames">{frames.map(f => <figure class={f.id}><figcaption>{f.label}</figcaption><div data-surface data-theme={f.theme} class="surface"><Specimen lang={lang} frame={`${name}-${f.id}`} /></div></figure>)}</div>
+      </article>)}
+    </section>)}
+  </main>
+</Page>
+<style>
+  header { padding-block: var(--space-4) var(--space-3); }
+  h1 { font-size: 38px; }
+  header p { margin-top: 10px; color: var(--muted); }
+  nav { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 12px; }
+  nav a { display: inline-flex; align-items: center; min-height: 44px; }
+  nav a[aria-current] { font-weight: 600; text-decoration: none; }
+  section > h2 { padding-top: var(--space-4); font-size: 28px; }
+  article { padding: var(--space-3) 0 var(--space-4); border-bottom: 1px solid var(--line); }
+  h3 { display: flex; align-items: baseline; gap: 14px; font-size: 20px; }
+  h3 span { font-size: 15px; font-weight: 500; letter-spacing: 0; color: var(--bad); }
+  h3 span.adopted { color: var(--good); }
+  .frames { display: flex; flex-wrap: wrap; align-items: start; gap: 22px; margin-top: 16px; }
+  figure { max-width: 100%; }
+  .wide-light, .wide-dark { width: 100%; }
+  .phone-light, .phone-dark { width: 390px; }
+  figcaption { margin-bottom: 6px; font-size: 14px; color: var(--muted); }
+  .surface { padding: 20px; border: 1px solid var(--line); overflow: hidden; }
+</style>

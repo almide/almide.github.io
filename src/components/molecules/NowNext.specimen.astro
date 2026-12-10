@@ -1,0 +1,8 @@
+---
+import C from './NowNext.astro';
+import { home } from '../../content/home';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const t = home[Astro.props.lang];
+---
+<ul><C {...t.edges.rows[0]} nowLabel={t.edges.nowLabel} nextLabel={t.edges.nextLabel} /></ul>

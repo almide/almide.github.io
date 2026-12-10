@@ -1,0 +1,9 @@
+---
+import C from './Button.astro';
+import { home } from '../../content/home';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const t = home[Astro.props.lang];
+---
+<div style="display:flex;flex-wrap:wrap;gap:12px">{t.hero.actions.map((a, i) => <C href={a.href} kind={i ? "line" : "solid"}>{a.label}</C>)}</div>
+<div style="display:flex;flex-wrap:wrap;gap:12px;margin-top:16px;padding:20px;background:var(--flood)">{t.hero.actions.map((a, i) => <C href={a.href} on="flood" kind={i ? "line" : "solid"}>{a.label}</C>)}</div>

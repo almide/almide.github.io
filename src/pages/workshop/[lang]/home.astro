@@ -1,0 +1,41 @@
+---
+import Page from '../../../layouts/Page.astro';
+import SiteHeader from '../../../components/organisms/SiteHeader.astro';
+import Hero from '../../../components/organisms/Hero.astro';
+import EvidenceBench from '../../../components/organisms/EvidenceBench.astro';
+import RepairPair from '../../../components/organisms/RepairPair.astro';
+import PlateStack from '../../../components/organisms/PlateStack.astro';
+import SameOutput from '../../../components/organisms/SameOutput.astro';
+import StatBand from '../../../components/organisms/StatBand.astro';
+import OpenEdges from '../../../components/organisms/OpenEdges.astro';
+import SiteFooter from '../../../components/organisms/SiteFooter.astro';
+import SectionHead from '../../../components/molecules/SectionHead.astro';
+import InstallCommand from '../../../components/molecules/InstallCommand.astro';
+import Button from '../../../components/atoms/Button.astro';
+import { home, install, url } from '../../../content/home';
+import { langs, type Lang } from '../../../lib/lang';
+export const getStaticPaths = () => langs.map(lang => ({ params: { lang } }));
+const lang = Astro.params.lang as Lang;
+const t = home[lang];
+---
+<Page lang={lang} title={t.title} description={t.description} draft>
+  <SiteHeader lang={lang} links={t.links} nav={t.nav} language={t.language} localeHref={l => `/workshop/${l}/home/`} />
+  <main>
+    <Hero {...t.hero}><EvidenceBench text={t.bench} /></Hero>
+    <section class="band"><div class="sheet"><SectionHead title={t.repair.title} lead={t.repair.lead} /><RepairPair text={t.repair} /></div></section>
+    <section class="band tight"><div class="sheet"><SectionHead title={t.plates.title} lead={t.plates.lead} /><PlateStack plates={t.plates.items} /></div></section>
+    <section class="band"><div class="sheet"><SectionHead title={t.same.title} lead={t.same.lead} /><SameOutput text={t.same} /></div></section>
+    <StatBand stats={t.stats.items} source={t.stats.source} />
+    <section class="band"><div class="sheet"><SectionHead title={t.edges.title} /><OpenEdges {...t.edges} /></div></section>
+    <section class="band tight"><div class="sheet">
+      <SectionHead title={t.start.title} lead={t.start.lead} />
+      <InstallCommand command={install} copy={t.start.copy} copied={t.start.copied} />
+      <div class="after"><p>{t.start.needs}</p><Button href={url.play} kind="line">{t.start.play}</Button></div>
+    </div></section>
+  </main>
+  <SiteFooter {...t.footer} />
+</Page>
+<style>
+  .tight { padding-top: 0; }
+  .after { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 16px 32px; margin-top: 18px; color: var(--muted); font-size: 16px; }
+</style>
