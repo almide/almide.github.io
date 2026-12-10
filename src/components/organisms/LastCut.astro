@@ -13,10 +13,11 @@ const { before, after, actions } = Astro.props;
   p { text-wrap: balance; letter-spacing: -.04em; }
   .before { font: 600 clamp(16px, 4.8cqi, 24px)/1.3 var(--sans); color: var(--flood-muted); }
   s { text-decoration-color: var(--code-bad); text-decoration-thickness: .1em; }
-  .after { font: 600 clamp(23px, min(7.8cqi, 6.2cqh), 46px)/1.14 var(--sans); }
-  :lang(ja) .after, :lang(zh) .after { font-size: clamp(22px, min(6.9cqi, 5.4cqh), 42px); line-height: 1.28; letter-spacing: -.02em; }
+  .after { font: 600 clamp(22px, min(7.4cqi, 5.8cqh), 46px)/1.14 var(--sans); }
+  :lang(ja) .after, :lang(zh) .after { font-size: clamp(20px, min(6.5cqi, 5cqh), 42px); line-height: 1.28; letter-spacing: -.02em; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: clamp(2px, 1.2cqh, 14px); }
   .actions :global(a) { min-height: 44px; padding: 6px 11px; font-size: 14px; }
+  @container (max-width: 819px) { .actions :global(a + a) { display: none; } }
   @container (min-width: 820px) {
     .last { max-height: none; padding: 0 clamp(32px, 5cqi, 72px); }
     .before { font-size: clamp(22px, min(3cqi, 7cqh), 44px); }
