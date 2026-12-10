@@ -7,7 +7,14 @@ const calendars: Record<Lang, string> = { en, ja, zh };
 const articles = import.meta.glob(['../../advent/2026/day*/index.html', '../../zh/advent/2026/day*/index.html'], { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 const site = 'https://almide.github.io';
 
-export const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+const named: Record<string, string> = { lt: '<', gt: '>', quot: '"', amp: '&', apos: "'", nbsp: ' ' };
+const entity = (whole: string, code: string) => {
+  const number = code.match(/^#(?:x([0-9a-f]+)|(\d+))$/i);
+  const text = number ? String.fromCodePoint(number[1] ? parseInt(number[1], 16) : Number(number[2])) : named[code];
+  if (text === undefined) throw new Error(`advent: unknown entity ${whole}`);
+  return text;
+};
+export const plain = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+\d*);/gi, entity).replace(/\s+/g, ' ').trim();
 export const adventPath = (lang: Lang) => pathFor(lang, 'advent/2026/');
 const local = (href: string, base: string) => new URL(href, site + base).href.replace(`${site}/`, '/');
 

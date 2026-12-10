@@ -47,11 +47,13 @@ test('every Advent article is published with its whole text', async () => {
     const source = await readFile(new URL(file, root), 'utf8');
     const page = html.get(file);
     assert.ok(page.includes(source.match(/<div class="wrap post">\n?([\s\S]*?)<p class="postnav">/)[1]), `${file}: the text is changed`);
-    const text = markup => markup.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+    const text = markup => markup.replace(/<[^>]+>/g, '').replace(/&#x([0-9a-f]+);/gi, (_, n) => `&#${parseInt(n, 16)};`).replace(/&#39;/g, "'").replace(/&#34;/g, '&quot;').replace(/\s+/g, ' ').trim();
     assert.equal(text(page.match(/<h1\b[\s\S]*?<\/h1>/)[0]), text(source.match(/<h1\b[\s\S]*?<\/h1>/)[0]), file);
     for (const name of ['canonical', 'alternate']) assert.deepEqual([...page.matchAll(new RegExp(`rel="${name}"[^>]*href="([^"]+)"`, 'g'))].map(m => m[1]).sort(), [...source.matchAll(new RegExp(`rel="${name}"[^>]*href="([^"]+)"`, 'g'))].map(m => m[1]).sort(), `${file}: ${name}`);
+    assert.doesNotMatch(page, /&amp;(#x?[0-9a-f]+|lt|gt|quot|amp|apos);/i, `${file}: an entity is escaped twice`);
     count += 1;
   }
+  for (const dir of ['', 'ja/', 'zh/']) for (const name of ['advent/2026/', 'story/']) assert.doesNotMatch(html.get(`${dir}${name}index.html`), /&amp;(#x?[0-9a-f]+|lt|gt|quot|amp|apos);/i, `${dir}${name}: an entity is escaped twice`);
   assert.ok(count >= 14);
 });
 test('the workshop is not published', () => {
