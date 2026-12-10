@@ -20,6 +20,9 @@ for (const file of main) {
     assert.doesNotMatch(source, /noindex/);
     assert.match(source, /<meta property="og:title"/);
     for (const lang of ['en', 'ja', 'zh-Hans']) assert.match(source, new RegExp(`<a [^>]*hreflang="${lang}"`));
+    const logo = source.match(/<a class="brand"[^>]* href="([^"]+)"|<a [^>]*href="([^"]+)"[^>]*class="brand"/);
+    const home = new URL(logo[1] ?? logo[2], `https://almide.github.io/${file}`).pathname;
+    assert.equal(home, `/${file.match(/^(ja|zh)\//)?.[0] ?? ''}`, 'the logo goes to the home page');
     const ids = [...source.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
     assert.equal(ids.length, new Set(ids).size, 'IDs must be unique');
   });

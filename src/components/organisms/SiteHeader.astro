@@ -1,13 +1,13 @@
 ---
 import Logo from '../atoms/Logo.astro';
 import ThemeToggle from '../atoms/ThemeToggle.astro';
-import { langs, langName, htmlLang, type Lang } from '../../lib/lang';
+import { langs, langName, htmlLang, pathFor, type Lang } from '../../lib/lang';
 interface Props { lang: Lang; links: { href: string; label: string }[]; nav: string; language: string; theme: { light: string; dark: string }; localeHref: (lang: Lang) => string; compact?: boolean }
 const { lang, links, nav, language, theme, localeHref, compact = false } = Astro.props;
 ---
 <header class:list={{ compact }}>
   <div class="sheet">
-    <a class="brand" href={localeHref(lang)}><Logo size={30} />Almide</a>
+    <a class="brand" href={pathFor(lang)}><Logo size={30} />Almide</a>
     <nav aria-label={nav} class="main">{links.map(l => <a href={l.href}>{l.label}</a>)}</nav>
     <nav aria-label={language} class="locale">{langs.map(l => <a href={localeHref(l)} lang={htmlLang[l]} hreflang={htmlLang[l]} aria-current={l === lang ? 'true' : undefined}>{langName[l]}</a>)}</nav>
     <ThemeToggle {...theme} />
