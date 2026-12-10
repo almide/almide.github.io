@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ten runs, nine different output orders: how that set fan&#x27;s execution rules — Almide</title>
+<meta name="description" content="A program that ran four things in parallel printed its lines in nine different orders over ten runs. Almide promises the same output natively and as Wasm, so that was a hole in the promise. The options considered, the rule that was chosen, and what it cost.">
+<meta property="og:title" content="Ten runs, nine different output orders: how that set fan&#x27;s execution rules">
+<meta property="og:description" content="A program that ran four things in parallel printed its lines in nine different orders over ten runs. Almide promises the same output natively and as Wasm, so that was a hole in the promise. The options considered, the rule that was chosen, and what it cost.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day10/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day10/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day10">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day10/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day10/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day10/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day10/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day10" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day10/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 10 · December 10, 2026</span></p>
+    <h1>Ten runs, nine different output orders: how that set fan&#x27;s execution rules</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 10 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed language built on the premise that AI writes the code. It produces WebAssembly (Wasm from here on) and native executables from the same source. In this calendar, odd days are about the whole and the story behind it, and even days are records of what I have tried so far and closer looks. Today is an even day: the rules for how yesterday's <code>fan</code> is actually executed, and the measurement that made me set those rules again.</p>
+<p>One day I ran a program that does four things in parallel, natively, ten times. Each of the four prints one line.</p>
+<p>The output came out in nine different orders. Same executable, same input. With the same program built to Wasm, all three runs gave the same order.</p>
+<p>Almide makes it a promise of the language that "native and Wasm return the same output". There was a hole in that promise. It was closed two months later.</p>
+<p>Closing it did not mean giving up threads, though. The output of each piece of work is now held back and released in the order it was written.</p>
+<p>I go through the program I ran, why the hole was not visible, the options considered and the rule chosen, what it cost, and how it is checked, in that order. At the end I have put together what you can take away even if you never use Almide.</p>
+<h2 id="sec-1">The output of four arms came out in nine orders over ten runs</h2>
+<p>List expressions inside <code>fan { }</code> and, natively, each runs on its own thread, and the results are received in the order written. In this post I call each listed expression an "arm".</p>
+<p>What I measured is a program with four arms. Each does a heavy computation and then prints its own name.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-module">env</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">spin</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">seed</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">var</span> <span class="tok-variable">acc</span> <span class="tok-operator">=</span> <span class="tok-variable">seed</span>
+  <span class="tok-keyword">for</span> <span class="tok-variable">i</span> <span class="tok-keyword">in</span> <span class="tok-number">0</span><span class="tok-operator">..&lt;</span><span class="tok-variable">n</span> <span class="tok-operator">{</span>
+    <span class="tok-variable">acc</span> <span class="tok-operator">=</span> <span class="tok-operator">(</span><span class="tok-variable">acc</span> <span class="tok-operator">*</span> <span class="tok-number">31</span> <span class="tok-operator">+</span> <span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">%</span> <span class="tok-number">1000003</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-variable">acc</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">arm</span><span class="tok-operator">(</span><span class="tok-variable">tag</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">extra</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">v</span> <span class="tok-operator">=</span> <span class="tok-function">spin</span><span class="tok-operator">(</span><span class="tok-number">6000000</span> <span class="tok-operator">+</span> <span class="tok-variable">extra</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">tag</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-variable">v</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-module">env</span><span class="tok-operator">.</span><span class="tok-function">args</span><span class="tok-operator">()!)</span>
+  <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">,</span> <span class="tok-variable">c</span><span class="tok-operator">,</span> <span class="tok-variable">d</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-keyword">fan</span> <span class="tok-operator">{</span>
+    <span class="tok-function">arm</span><span class="tok-operator">(</span><span class="tok-string">"A"</span><span class="tok-operator">,</span> <span class="tok-variable">n</span><span class="tok-operator">)</span>
+    <span class="tok-function">arm</span><span class="tok-operator">(</span><span class="tok-string">"B"</span><span class="tok-operator">,</span> <span class="tok-variable">n</span><span class="tok-operator">)</span>
+    <span class="tok-function">arm</span><span class="tok-operator">(</span><span class="tok-string">"C"</span><span class="tok-operator">,</span> <span class="tok-variable">n</span><span class="tok-operator">)</span>
+    <span class="tok-function">arm</span><span class="tok-operator">(</span><span class="tok-string">"D"</span><span class="tok-operator">,</span> <span class="tok-variable">n</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"sum=</span><span class="tok-interp">${</span><span class="tok-variable">a</span> <span class="tok-operator">+</span> <span class="tok-variable">b</span> <span class="tok-operator">+</span> <span class="tok-variable">c</span> <span class="tok-operator">+</span> <span class="tok-variable">d</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p><code>effect fn</code> is how you write a function that affects the outside, such as by printing. The <code>!</code> after an expression means that if it fails, the error is returned to the caller right there.</p>
+<p>These are the results from that time.</p>
+<pre data-title="output" tabindex="0"><code>native × 10 runs
+   2  ACDB
+   1  DCAB / DBCA / CBAD / BDCA / BCAD / BACD / ADCB / ACBD
+   → 9 orders in 10 runs
+
+wasm × 3 runs
+   3  ABCD</code></pre>
+<p>The <code>sum=</code> line was the same every time. <code>fan</code> returns the results in the order written, so the values that go into <code>a</code> to <code>d</code> do not change. What changed is only the order in which the <code>println</code> inside each arm reached the screen.</p>
+<h2 id="sec-2">If the order of the output changes, the promise of the same output is broken</h2>
+<p>In many languages this is not a defect. In Go, in Rust and in JavaScript alike, when work running in parallel prints, the order can change from run to run. That is the outcome of choosing a design where the output depends on the timing of execution.</p>
+<p>But Almide makes a different promise: the native executable and the Wasm made from the same source do not differ by a single byte in standard output, standard error or exit code (I write about this in detail on day 19). If the order of the output is different, the bytes do not match.</p>
+<p>On top of that, native disagreed with itself. The output of the program was not settled by "the program and its input" alone, but by how busy the machine was at that moment.</p>
+<p>I had removed a feature before because of this same property. It was <code>fan.timeout</code>, which cuts work off in real time. Whether it is cut off changes with the load on the machine, so I removed it in 0.29.0. At the time I wrote that it was the only thing in the standard library that broke this property. Two arms that print are enough to make the same thing happen, so I was wrong.</p>
+<p>(<code>fan.timeout</code> has since been brought back in a different form. The deadline is now checked only at fixed checkpoints, so if you record which checkpoint it was cut off at, the same result can be replayed.)</p>
+<h2 id="sec-3">The hole was written down as a one-sentence exception, and all 23 checks avoided it</h2>
+<p>It is not that I did not know about this behaviour. Almide has a list that sets out the promises of the language one by one, and I had attached a one-sentence exception to the <code>fan</code> entry. How the output inside the arms interleaves follows real time natively and goes in order as Wasm. Only the order of the results is promised. That was what it said.</p>
+<p>What I got wrong was the classification. I had written it in the section for "differences between native and Wasm". That is the section for things that are naturally different, like the function that returns the name of the OS. So it did not stand out. But what it really was is a result that changes from run to run, the same kind of hole as when I removed <code>fan.timeout</code>.</p>
+<p>The checks avoided the hole as well. There were 23 test programs (fixtures from here on) pinning down the behaviour around <code>fan</code> at the time, and for 22 of them the output matched between native and Wasm. They matched because there was not one fixture with two arms that print.</p>
+<p>So the hole was known. How to close it, then?</p>
+<h2 id="sec-4">Keep the threads, and release the output in the order written</h2>
+<p>Table 1 lists the options I considered.</p>
+<p class="tcap"><strong>Table 1: The options considered and the verdicts</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Option</th><th>Verdict</th><th>Reason</th></tr></thead><tbody><tr><td>Give up threads natively too and run in order</td><td>Rejected</td><td>The output matches, but it throws away the freedom to run in parallel. Tying down how things are executed in order to match the output has it the wrong way round</td></tr><tr><td>Formally accept the exception as "that is how it is designed"</td><td>Rejected</td><td>The OS name exception is limited to functions whose purpose is to report a difference. Being different is not the purpose of interleaved output</td></tr><tr><td>Put threads and shared memory into Wasm and make both parallel</td><td>Rejected</td><td>Wasmtime 47.0.2 refused <code>-S threads=y</code> at run time. Putting it in first would spread the disagreement from "native only" to "everywhere"</td></tr><tr><td>Hold back the output of each arm and release it in the order written</td><td>Adopted</td><td>The threads stay, and only the visible result becomes the same as running in order</td></tr></tbody></table></div>
+<p>The thinking behind the adopted option is this. Whether to run on threads or in order is a knob that decides only the speed, and it must not change the visible result by a single bit. Once that is settled, each environment is free to choose its fastest method.</p>
+<h3>The visible result is the same as running one at a time in the order written</h3>
+<p>After that I set the rules. There is one standard: the visible result of a <code>fan</code> must be the same as "running all of the arms, one at a time, in the order written". The visible result means standard output, standard error, the exit code and the return value.</p>
+<p>The individual rules follow from it.</p>
+<ul><li>Output is held back per arm, and released in the order written once the arm before it has finished. Only the first arm has nobody in front of it, so its output goes straight through</li><li>Within one arm, standard output and standard error are recorded as a single timeline. Holding them separately would lose what came before what inside the arm</li><li>If one of them returns <code>Err</code> (the value that represents a failure), the other arms are not stopped and all of them run. What is returned is the <code>Err</code> nearest the front</li><li>If an arm stops abnormally, on a division by zero for example, the output of the arms before it is released in order and then the program stops. The output of the arms after it is discarded</li><li>A <code>fan</code> that contains an operation that rewrites state its sibling arms could read (setting an environment variable, writing to a file and so on) is run one at a time in the order written, natively too</li></ul>
+<p>The implementation that holds output back natively has been in since 0.67.0. At the same time I removed the one-sentence exception from the list of promises.</p>
+<h2 id="sec-5">Even when a later arm finishes first, all 20 runs come out in the order written</h2>
+<p>Here are the rules as they stand now, in a program made so that the order is easily upset. It has three arms: A waits 60 milliseconds, B waits 30, and C does not wait. They finish in the order C, B, A.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-module">env</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">arm</span><span class="tok-operator">(</span><span class="tok-variable">name</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">ms</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">name</span><span class="tok-interp">}</span><span class="tok-string"> start"</span><span class="tok-operator">)</span>
+  <span class="tok-module">env</span><span class="tok-operator">.</span><span class="tok-function">sleep_ms</span><span class="tok-operator">(</span><span class="tok-variable">ms</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">name</span><span class="tok-interp">}</span><span class="tok-string"> end"</span><span class="tok-operator">)</span>
+  <span class="tok-variable">ms</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">,</span> <span class="tok-variable">c</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-keyword">fan</span> <span class="tok-operator">{</span>
+    <span class="tok-function">arm</span><span class="tok-operator">(</span><span class="tok-string">"A"</span><span class="tok-operator">,</span> <span class="tok-number">60</span><span class="tok-operator">)</span>
+    <span class="tok-function">arm</span><span class="tok-operator">(</span><span class="tok-string">"B"</span><span class="tok-operator">,</span> <span class="tok-number">30</span><span class="tok-operator">)</span>
+    <span class="tok-function">arm</span><span class="tok-operator">(</span><span class="tok-string">"C"</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"total </span><span class="tok-interp">${</span><span class="tok-variable">a</span> <span class="tok-operator">+</span> <span class="tok-variable">b</span> <span class="tok-operator">+</span> <span class="tok-variable">c</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build late.almd -o late</span>
+<span class="c">$ ./late</span>
+A start
+A end
+B start
+B end
+C start
+C end
+total 90</code></pre>
+<p>I ran it 10 times natively and 10 times as Wasm, and all 20 runs gave this output. The native run time is 0.062 seconds, the median of 15 runs. Run in order, the waiting alone would take 0.090 seconds, so the arms are still running in parallel. All that changed is the order in which the output is released.</p>
+<p>Let me look at the rule for abnormal stops too. I ran a program where the first arm prints <code>element 0</code>, the second goes down on a division by zero, and the third prints <code>element 2</code>.</p>
+<pre data-title="output" tabindex="0"><code>element 0
+Error: division by zero</code></pre>
+<p>All 10 native runs and the one Wasm run gave this output with exit code 1. The third arm's line does not appear.</p>
+<h2 id="sec-6">What it cost: output that comes late, and a fan.map that does not stop</h2>
+<p>These rules are not free.</p>
+<p>The output of the second arm and later does not reach the screen until the arms before it have finished. For arms that run for a long time while showing progress, it looks different. The memory for holding it back is, at worst, everything printed by the arms other than the first. I have not provided a way around it that releases output without holding it back. If there were one, the output would go back to depending on the timing of execution.</p>
+<p><code>fan.map</code>, which calls a function for each element of a list, no longer stops on a failure. This is an example where the second of four elements fails (same output natively and as Wasm).</p>
+<pre data-title="output" tabindex="0"><code>start A
+start B
+start C
+start D
+Error: B failed</code></pre>
+<p>C and D are run as well. If the very first of 1,000 URLs fails, it still goes out to fetch the other 999. When you want to stop at the first failure, call it with <code>!</code> inside a <code>for</code> loop. When I rewrote the same example that way, it stopped after <code>start B</code>.</p>
+<p>There are also more cases that do not run in parallel. When I added one line that sets an environment variable to the three arms from before, the native run time grew from 0.062 seconds to 0.092. That is because the arms were run in order. When a function that prints is passed to <code>fan.map</code>, that too is run in order for now.</p>
+<p>With abnormal stops, a part remains that cannot be closed completely. The output of later arms is discarded. But network calls those arms have already sent out cannot be taken back. The only way to prevent that is not to start the next arm until the one before it has finished, and that is the same as running in order.</p>
+<h2 id="sec-7">One run does not show it, so I check by running 30 times</h2>
+<p>The hole was not visible in a single run. So the check repeats as well.</p>
+<p>The test that went in with the implementation builds each of six programs once and runs it 30 times. It checks that in all 30 runs, standard output, standard error and the exit code do not differ by a single byte from running in order. As in the example above, the programs contain waits so that the later arms finish first.</p>
+<p>Agreement between native and Wasm is the fixtures' job. There were 23 fixtures at the time; counted the same way there are 50 today, and the tests that run automatically on every change (CI) execute them both ways and compare the output. They now include ones with more than one arm that prints.</p>
+<p>Finally, I ran the program from the beginning of this post on today's compiler.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build four.almd -o four</span>
+<span class="c">$ for i in $(seq 10); do ./four | tr '\n' ' '; echo; done | sort | uniq -c</span>
+  10 A B C D sum=2405640
+<span class="c">$ for i in $(seq 10); do almide run four.almd --target wasm | tr '\n' ' '; echo; done | sort | uniq -c</span>
+  10 A B C D sum=2405640</code></pre>
+<p>Native and Wasm alike, one order in ten runs. Natively it was still one order when I went up to 100 runs.</p>
+<h2 id="sec-8">What you can take away even if you never use Almide</h2>
+<p>Today was about a promise chosen by one language, Almide. In a language where the order of output is allowed to change from run to run, it is not a hole in the first place. Even so, you can count the same way on your own parallel programs. I had four Python threads do the same thing as the program at the beginning.</p>
+<pre data-title="python" tabindex="0"><code>import threading
+
+def arm(tag):
+    acc = 1
+    for i in range(2_000_000):
+        acc = (acc * 31 + i) % 1000003
+    print(tag)
+
+threads = [threading.Thread(target=arm, args=(tag,)) for tag in "ABCD"]
+for t in threads:
+    t.start()
+for t in threads:
+    t.join()</code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ for i in $(seq 10); do python3 four.py | tr '\n' ' '; echo; done | sort | uniq -c</span>
+   5 A B C D
+   1 A B D C
+   2 A C B D
+   1 B A C D
+   1 C A B D</code></pre>
+<p>Five orders in ten runs. You can see it just by running the same program ten times and counting each kind of output. In Python this is not a defect. But if the expected value of a test has the order of the output written into it, passing once does not mean it passes.</p>
+<p>When you write a check for parallel code, put in waits that make the later work finish first. Without them, it happens to finish in the order written and passes. All 23 of Almide's <code>fan</code> checks were passing, and not one of them had two arms that print.</p>
+<h2 id="sec-9">The speed may change, the result does not</h2>
+<p>I decided not to hand the difficulty of an unsettled order to the writer. Making things parallel is the compiler's job, and the result the writer sees is always the one from "running in the order written".</p>
+<p>What it cost is output that comes late and a <code>fan.map</code> that does not stop. I think the trade is worth it. When a person reads code AI wrote, output that changes from run to run gives them nothing to check against. If ten runs give the same thing ten times, looking once is enough.</p>
+<p>Tomorrow I write about marking every call that can fail, in a language with no exceptions and no null.</p>
+<details><summary>Measurement conditions (for anyone who wants to check the numbers or measure again)</summary>
+<p>The results of August 7 are ones I measured with Almide 0.56.0, with Wasm run on Wasmtime 47.0.2, on a 14-core arm64 Mac, and wrote into the design record <a href="https://github.com/almide/almide/blob/main/docs/adr/0011-execution-substrate-is-a-free-variable.md">docs/adr/0011-execution-substrate-is-a-free-variable.md</a>. The fixture counts of 23 and 22 are in the same record; they combine the ones whose names start with <code>fan</code> and the ones whose names start with the name of the computation budget. Today's 50 is counted the same way, and breaks down into 33 and 17. The rules are in <a href="https://github.com/almide/almide/blob/main/docs/adr/0024-fan-effect-callbacks-run-concurrently-as-if-sequential.md">docs/adr/0024-fan-effect-callbacks-run-concurrently-as-if-sequential.md</a>.</p>
+<p>The runs on today's compiler were taken on December 1, 2026 with the release binary of <code>almide 0.70.1 (release, 64c6611ad)</code>. The machine is a GCE n2-standard-8 (Intel Xeon 2.80 GHz, 8 vCPUs, Ubuntu 24.04, Rust 1.100.1); native is <code>almide build</code>, and Wasm is <code>almide run --target wasm</code>.</p>
+<p>The run times are the median of 15 runs taken twice, and both times gave 0.062 and 0.092 seconds. The failing <code>fan.map</code> example, the one rewritten with <code>for</code>, and the abnormal stop example are small programs written for this post. The test that runs 30 times is <code>tests/fan_output_timeline_test.rs</code> in the repository.</p>
+<p>The August measurement was made on August 7. Only <code>arm</code> and <code>main</code> are kept in the record, so I wrote <code>spin</code> again for this post as a loop of the same weight. <code>fan.timeout</code> was brought back in its new form on August 2, the rules were set on September 30, and the implementation that holds output back natively went in on October 3.</p>
+<p>The Python in the take-away section was run on December 2, 2026 with Python 3.14.6 on an M4 Pro Mac (14 cores). Three rounds of ten runs each gave five, five and four different orders.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day09/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day10">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
