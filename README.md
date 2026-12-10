@@ -19,7 +19,7 @@ Built with Astro from the components in `src/`, and published by the `Verify and
 
 ## Components
 
-Run `npm run dev` and open `/workshop/en/` (or `ja`, `zh`) for the catalog: every component in light and dark, at full width and at phone width.
+Run `npm run dev` and open `/workshop/en/` (or `ja`, `zh`) for the catalog: every component in light and dark, at full width and at phone width. `npm run preview` shows the whole site as it would be published, with the workshop added.
 
 | Path | What |
 |---|---|

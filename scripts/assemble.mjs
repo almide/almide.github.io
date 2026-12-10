@@ -12,7 +12,8 @@ async function files(dir) {
   return (await Promise.all(entries.map(e => e.isDirectory() ? files(path.join(dir, e.name)) : [path.join(dir, e.name)]))).flat();
 }
 
-await rm(path.join(dist, 'workshop'), { recursive: true, force: true });
+const workshop = process.argv.includes('--with-workshop');
+if (!workshop) await rm(path.join(dist, 'workshop'), { recursive: true, force: true });
 let copied = 0;
 for (const name of kept) {
   if (!await exists(path.join(site, name))) continue;
@@ -23,4 +24,4 @@ for (const name of kept) {
     copied += 1;
   }
 }
-console.log(`dist/: ${copied} static files added, workshop left out`);
+console.log(`dist/: ${copied} static files added, workshop ${workshop ? 'kept for preview' : 'left out'}`);

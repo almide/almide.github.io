@@ -34,4 +34,9 @@ const { lang, links, nav, language, theme, localeHref } = Astro.props;
     .locale { gap: 4px; }
     .locale a { min-width: 44px; }
   }
+  @container (max-width: 360px) {
+    .sheet { column-gap: 6px; }
+    .locale { gap: 0; }
+    .locale a { min-width: 38px; }
+  }
 </style>
