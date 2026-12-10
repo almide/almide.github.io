@@ -18,7 +18,7 @@ const done = specimens.filter(s => s.adopted).length;
   <header class="sheet">
     <h1>{ja ? '部品のカタログ' : 'Component catalog'}</h1>
     <p>{ja ? `${specimens.length} 個のうち ${done} 個を採用済み。公開するページが使えるのは、採用済みの部品だけです。` : `${done} of ${specimens.length} adopted. A published page can use adopted components only.`}</p>
-    <nav>{langs.map(l => <a href={`/workshop/${l}/`} aria-current={l === lang ? 'true' : undefined}>{langName[l]}</a>)}<a href={`/workshop/${lang}/story/`}>{ja ? 'story の試作ページ' : 'Trial story page'}</a></nav>
+    <nav>{langs.map(l => <a href={`/workshop/${l}/`} aria-current={l === lang ? 'true' : undefined}>{langName[l]}</a>)}</nav>
   </header>
   <main class="sheet">
     {levels.map(level => <section>
