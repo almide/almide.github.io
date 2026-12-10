@@ -4,7 +4,7 @@ import { count, facts, url } from './shared';
 const home: Home = {
   title: 'Almide — 一门为 AI 编写代码的时代带来安心的语言',
   description: '一门为 AI 编写代码的时代带来安心的语言。安全由编译器来检查。',
-  nav: '主导航', language: '语言',
+  nav: '主导航', language: '语言', skip: '跳到正文', theme: { light: '切换为浅色模式', dark: '切换为深色模式' },
   links: [{ href: '/zh/story/', label: '开发历程' }, { href: url.docs, label: '文档' }, { href: url.play, label: '在线试用' }, { href: url.repo, label: 'GitHub' }],
   hero: {
     title: '一门为 AI 编写代码的时代带来安心的语言。',

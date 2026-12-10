@@ -1,0 +1,18 @@
+---
+import Button from '../atoms/Button.astro';
+interface Props { sentences: { when: string; quote: string; means?: string }[]; actions: { href: string; label: string }[] }
+const { sentences, actions } = Astro.props;
+---
+<ol>{sentences.map(s => <li><p>{s.when}</p><div><q lang="en">{s.quote}</q>{s.means && <p>{s.means}</p>}</div></li>)}</ol>
+<div class="actions">{actions.map((a, i) => <Button href={a.href} kind={i ? 'line' : 'solid'}>{a.label}</Button>)}</div>
+<style>
+  li { display: grid; gap: 4px var(--space-3); padding: 20px 0; border-top: 1px solid var(--line); color: var(--muted); }
+  li > p { font-weight: 600; }
+  p { font-size: 17px; line-height: 1.5; }
+  q { display: block; quotes: none; font: 500 clamp(20px, 2.2cqi, 28px)/1.3 var(--sans); letter-spacing: -.025em; }
+  li:last-child { color: var(--ink); border-top-width: 2px; border-color: var(--accent); }
+  li:last-child q { font-weight: 600; font-size: clamp(30px, 4.6cqi, 58px); line-height: 1.08; letter-spacing: -.04em; color: var(--accent); }
+  li:last-child div p { margin-top: 8px; }
+  .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 16px; }
+  @container (min-width: 820px) { li { grid-template-columns: 110px 1fr; } }
+</style>

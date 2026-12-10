@@ -14,3 +14,5 @@ a { color: inherit; text-underline-offset: 4px; text-decoration-thickness: 1px; 
 .sheet { width: min(100% - 2 * clamp(18px, 5cqi, 72px), 1200px); margin-inline: auto; }
 .band { padding-block: var(--space-6); }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, *::before, *::after { transition: none !important; animation: none !important; } }
+.skip { position: fixed; top: 8px; left: 8px; z-index: 9; padding: 12px 18px; border-radius: var(--radius); background: var(--ink); color: var(--bg); }
+.skip:not(:focus) { width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }

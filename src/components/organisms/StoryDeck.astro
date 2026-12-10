@@ -1,0 +1,104 @@
+---
+import GrowthLine from '../molecules/GrowthLine.astro';
+interface Props { tabs: { id: string; label: string }[]; text: { region: string; tabs: string; prev: string; next: string; count: string }; day: number; when: string }
+const { tabs, text, day, when } = Astro.props;
+---
+<div class="deck" data-deck>
+  <div class="top">
+    <div class="sheet">
+      <GrowthLine day={day} when={when} />
+      <div class="bar">
+        <nav aria-label={text.tabs}>{tabs.map((t, i) => <a href={`#${t.id}`} aria-current={i === 0 ? 'true' : undefined}>{t.label}</a>)}</nav>
+        <p class="count" data-count data-of={text.count}>{`1 ${text.count} ${tabs.length}`}</p>
+        <div class="buttons" hidden>
+          <button type="button" data-go="-1" aria-label={text.prev}><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M16 10H4M9 5l-5 5 5 5" /></svg></button>
+          <button type="button" data-go="1" aria-label={text.next}><svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M4 10h12M11 5l5 5-5 5" /></svg></button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="track" data-track tabindex="0" role="region" aria-label={text.region}><slot /></div>
+</div>
+<script>
+  const shell = document.querySelector<HTMLElement>('[data-deck]');
+  const track = shell?.querySelector<HTMLElement>('[data-track]');
+  if (shell && track) {
+    const slides = [...track.querySelectorAll<HTMLElement>('.slide')];
+    const links = [...shell.querySelectorAll<HTMLAnchorElement>('nav a')];
+    const buttons = [...shell.querySelectorAll<HTMLButtonElement>('[data-go]')];
+    const count = shell.querySelector<HTMLElement>('[data-count]')!;
+    const line = shell.querySelector<HTMLElement>('.line')!;
+    const calm = matchMedia('(prefers-reduced-motion: reduce)');
+    let now = -1;
+    let frame = 0;
+    let width = track.clientWidth;
+    const fit = () => { if (now >= 0) track.style.height = `${slides[now].firstElementChild!.scrollHeight}px`; };
+    const show = (index: number, first = false) => {
+      if (index === now) return;
+      now = index;
+      const { x, y, when } = slides[index].dataset;
+      line.style.setProperty('--x', x!);
+      line.style.setProperty('--y', y!);
+      line.dataset.side = Number(x) > 30 ? 'left' : 'right';
+      line.querySelector('span')!.textContent = when!;
+      links.forEach((a, i) => i === index ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+      count.textContent = `${index + 1} ${count.dataset.of} ${slides.length}`;
+      buttons[0].disabled = index === 0;
+      buttons[1].disabled = index === slides.length - 1;
+      slides.forEach((s, i) => { s.inert = i !== index; });
+      fit();
+      if (!first) {
+        try { history.replaceState(null, '', index ? `#${slides[index].id}` : location.pathname + location.search); } catch {}
+        if (shell.getBoundingClientRect().top < 0) shell.scrollIntoView({ behavior: 'instant', block: 'start' });
+      }
+    };
+    const go = (index: number, behavior: ScrollBehavior = calm.matches ? 'instant' : 'smooth') =>
+      track.scrollTo({ left: Math.max(0, Math.min(slides.length - 1, index)) * track.clientWidth, behavior });
+    const fromHash = () => slides.findIndex(s => `#${s.id}` === location.hash);
+    track.addEventListener('scroll', () => {
+      if (!frame) frame = requestAnimationFrame(() => { frame = 0; if (track.clientWidth === width) show(Math.round(track.scrollLeft / Math.max(1, track.clientWidth))); });
+    }, { passive: true });
+    links.forEach((a, i) => a.addEventListener('click', e => { e.preventDefault(); go(i); }));
+    buttons.forEach(b => b.addEventListener('click', () => go(now + Number(b.dataset.go))));
+    document.addEventListener('keydown', e => {
+      if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+      if ((e.target as Element).closest?.('pre, input')) return;
+      e.preventDefault();
+      go(now + (e.key === 'ArrowRight' ? 1 : -1));
+    });
+    new ResizeObserver(() => {
+      if (track.clientWidth === width) return;
+      width = track.clientWidth;
+      go(now, 'instant');
+      fit();
+    }).observe(track);
+    document.fonts.ready.then(fit);
+    addEventListener('hashchange', () => { const i = fromHash(); if (i >= 0) go(i, 'instant'); });
+    shell.querySelector<HTMLElement>('.buttons')!.hidden = false;
+    shell.dataset.live = '';
+    const start = Math.max(0, fromHash());
+    show(start, true);
+    go(start, 'instant');
+  }
+</script>
+<style>
+  .top { background: var(--flood); color: var(--flood-ink); }
+  .top .sheet { padding-top: 18px; }
+  .bar { display: flex; align-items: center; gap: 20px; min-height: 60px; }
+  nav { display: flex; flex: 1; gap: clamp(10px, 2.4cqi, 30px); overflow-x: auto; scrollbar-width: none; }
+  nav a { display: inline-flex; align-items: center; min-height: 60px; border-bottom: 3px solid transparent; color: var(--flood-muted); font-size: 16px; text-decoration: none; white-space: nowrap; }
+  nav a:hover { color: var(--flood-ink); }
+  nav a:focus-visible { outline-offset: -3px; }
+  nav a[aria-current] { color: var(--flood-ink); font-weight: 600; border-color: var(--plate-2); }
+  .count { display: none; flex: 1; font-size: 16px; font-weight: 600; }
+  .buttons { display: flex; gap: 8px; }
+  .buttons[hidden] { display: none; }
+  button { display: grid; place-items: center; width: 44px; height: 44px; border: 1.5px solid var(--flood-line); border-radius: var(--radius); background: transparent; color: var(--flood-ink); cursor: pointer; }
+  button:hover:not(:disabled) { background: var(--flood-ink); color: var(--flood); }
+  button:disabled { opacity: .4; cursor: default; }
+  button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .track { display: flex; overflow: auto hidden; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+  [data-live] .track { align-items: flex-start; transition: height .25s; }
+  .track:focus-visible { outline-offset: -3px; }
+  @container (max-width: 640px) { [data-live] nav { display: none; } [data-live] .count { display: block; } }
+</style>

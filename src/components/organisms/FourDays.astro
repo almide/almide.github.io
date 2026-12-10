@@ -1,0 +1,20 @@
+---
+interface Props { days: { date: string; what: string; value: string; note: string }[] }
+const { days } = Astro.props;
+---
+<ol>{days.map((d, i) => <li style={`--step:${i};--plate:var(--plate-${i + 1});--on:var(--plate-ink-${i < 2 ? 'dark' : 'light'})`}>
+  <p class="date">{d.date}</p><h3>{d.what}</h3><b>{d.value}</b><p>{d.note}</p>
+</li>)}</ol>
+<style>
+  ol { display: grid; gap: 6px; }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 18px; align-items: baseline; padding: 18px 20px; border-radius: var(--radius); background: var(--plate); color: var(--on); }
+  li > :not(b) { grid-column: 1; }
+  b { grid-column: 2; grid-row: 1 / span 2; align-self: center; font: 600 34px/1 var(--sans); letter-spacing: -.045em; white-space: nowrap; }
+  h3 { font-size: 22px; }
+  p { font-size: 16px; line-height: 1.45; }
+  @container (min-width: 820px) {
+    ol { grid-template-columns: repeat(4, 1fr); align-items: end; gap: 4px; }
+    li { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-height: calc(210px + var(--step) * 50px); padding: 22px 24px; border-radius: 10px 10px 0 0; }
+    b { align-self: flex-start; margin-top: auto; font-size: clamp(44px, 5cqi, 62px); }
+  }
+</style>

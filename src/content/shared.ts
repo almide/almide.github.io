@@ -11,3 +11,4 @@ export const url = {
   trust: 'https://github.com/almide/almide/blob/develop/docs/contracts/proven-vs-trusted.md',
   design: 'https://github.com/almide/almide/blob/develop/docs/design/DESIGN.md',
 };
+export const release = (v: string) => `https://github.com/almide/almide/releases/tag/${v}`;

@@ -7,7 +7,7 @@ type Link = { href: string; label: string };
 type Head = { title: string; lead?: string };
 export type Home = {
   title: string; description: string;
-  nav: string; language: string; links: Link[];
+  nav: string; language: string; skip: string; theme: { light: string; dark: string }; links: Link[];
   hero: { title: string; lead: string; actions: Link[] };
   bench: { checks: { name: string; asks: string }[]; bytes: string; flip: string; accepted: string; refused: string; caption: string };
   repair: Head & { wrote: string; says: string; fixed: string };

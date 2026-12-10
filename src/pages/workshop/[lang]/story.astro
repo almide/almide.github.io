@@ -1,0 +1,6 @@
+---
+import StoryPage from '../../../layouts/StoryPage.astro';
+import { langs, type Lang } from '../../../lib/lang';
+export const getStaticPaths = () => langs.map(lang => ({ params: { lang } }));
+---
+<StoryPage lang={Astro.params.lang as Lang} draft localeHref={l => `/workshop/${l}/story/`} />

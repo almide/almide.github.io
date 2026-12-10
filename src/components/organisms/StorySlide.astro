@@ -1,0 +1,24 @@
+---
+import SectionHead from '../molecules/SectionHead.astro';
+import SourceLinks from '../molecules/SourceLinks.astro';
+import { at } from '../../lib/growth';
+interface Props { id: string; slide: { title: string; lead: string; when: string; sources: { href: string; label: string }[] }; day: number; sources: string; first?: boolean }
+const { id, slide, day, sources, first = false } = Astro.props;
+const p = at(day);
+---
+<section id={id} class="slide" aria-label={slide.title} data-x={p.x.toFixed(2)} data-y={p.y.toFixed(2)} data-when={slide.when}>
+  <div class="sheet">
+    {first ? <div class="first"><h1>{slide.title}</h1><p>{slide.lead}</p></div> : <SectionHead title={slide.title} lead={slide.lead} />}
+    <div class="exhibit"><slot /></div>
+    <SourceLinks label={sources} links={slide.sources} />
+  </div>
+</section>
+<style>
+  section { flex: 0 0 100%; scroll-snap-align: start; scroll-snap-stop: always; }
+  .sheet { display: flex; flex-direction: column; padding-block: clamp(32px, 4cqi, 56px) var(--space-3); min-height: 100%; }
+  .exhibit { flex: 1; margin-bottom: var(--space-3); }
+  .first { margin-bottom: var(--space-4); }
+  h1 { font-size: clamp(38px, 6.6cqi, 84px); max-width: 12em; }
+  :lang(ja) h1, :lang(zh) h1 { font-size: clamp(34px, 5.4cqi, 68px); max-width: none; }
+  .first p { margin-top: var(--space-3); max-width: 34em; font-size: clamp(17px, 1.6cqi, 20px); color: var(--muted); }
+</style>

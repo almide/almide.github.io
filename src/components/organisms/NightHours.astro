@@ -1,0 +1,27 @@
+---
+import { growth } from '../../lib/growth';
+interface Props { value: string; label: string; axis: string; chart: string }
+const { value, label, axis, chart } = Astro.props;
+const top = Math.max(...growth.hours);
+---
+<div class="night">
+  <p class="figure"><b>{value}</b>{label}</p>
+  <div>
+    <div class="bars" role="img" aria-label={`${chart}: ${growth.hours.map((n, h) => `${h}:00 ${n}`).join(', ')}`}>
+      {growth.hours.map((n, h) => <i class:list={{ dark: h < 6 }} style={`height:${(n / top * 100).toFixed(1)}%`}></i>)}
+    </div>
+    <p class="hours" aria-hidden="true">{[0, 6, 12, 18].map(h => <span>{h}:00</span>)}</p>
+    <p class="axis">{axis}</p>
+  </div>
+</div>
+<style>
+  .night { display: grid; gap: var(--space-3) var(--space-5); align-items: end; }
+  .figure { max-width: 15em; font-size: 18px; line-height: 1.5; }
+  .figure b { display: block; margin-bottom: 8px; font: 600 clamp(60px, 9cqi, 118px)/.95 var(--sans); letter-spacing: -.06em; color: var(--accent); }
+  .bars { display: grid; grid-template-columns: repeat(24, 1fr); align-items: end; gap: 3px; height: clamp(170px, 25cqi, 300px); border-bottom: 1.5px solid var(--ink); }
+  i { background: var(--line); border-radius: 2px 2px 0 0; }
+  .dark { background: var(--accent); }
+  .hours { display: grid; grid-template-columns: repeat(4, 1fr); margin-top: 6px; font-size: 15px; font-variant-numeric: tabular-nums; }
+  .axis { font-size: 15px; color: var(--muted); }
+  @container (min-width: 820px) { .night { grid-template-columns: 4fr 8fr; } }
+</style>

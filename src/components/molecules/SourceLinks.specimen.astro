@@ -1,0 +1,8 @@
+---
+import C from './SourceLinks.astro';
+import { story, day } from '../../content/story';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const t = story[Astro.props.lang];
+---
+<C label={t.sources} links={t.core.sources} />

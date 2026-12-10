@@ -1,0 +1,6 @@
+---
+import HomePage from '../../layouts/HomePage.astro';
+import { langPaths } from '../../lib/lang';
+export const getStaticPaths = langPaths;
+---
+<HomePage lang={Astro.props.lang} />

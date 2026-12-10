@@ -6,8 +6,9 @@
     "test": "node --test test/*.test.mjs",
     "verify": "node scripts/verify-browser.mjs",
     "dev": "astro dev",
-    "build": "astro build",
-    "adopt": "node scripts/components.mjs"
+    "build": "astro build && node scripts/assemble.mjs",
+    "adopt": "node scripts/components.mjs",
+    "pretest": "npm run build"
   },
   "devDependencies": {
     "astro": "7.4.14",

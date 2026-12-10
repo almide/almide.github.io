@@ -1,4 +1,5 @@
-// Writes sitemap.xml with one entry for every index.html in the repository.
+// Writes sitemap.xml with one entry for every index.html in the repository and
+// every page built from src/pages in the three languages.
 // Run it after adding or removing a page: `node scripts/build-sitemap.mjs`.
 // test/sitemap.test.mjs fails when sitemap.xml and the pages disagree.
 import { readdir, writeFile } from 'node:fs/promises';
@@ -18,8 +19,14 @@ async function pages(dir = '') {
   return found;
 }
 
+async function built() {
+  const base = new URL('src/pages/[...lang]/', root);
+  const found = (await readdir(base, { recursive: true })).filter(file => /(^|\/)index\.astro$/.test(file));
+  return found.flatMap(file => ['', 'ja/', 'zh/'].map(prefix => prefix + file.replace(/index\.astro$/, '')));
+}
+
 export async function sitemapUrls() {
-  return (await pages()).sort().map(path => origin + path);
+  return [...await pages(), ...await built()].sort().map(path => origin + path);
 }
 
 export function sitemapXml(urls) {

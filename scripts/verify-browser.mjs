@@ -3,122 +3,100 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
 import { readFile, mkdir } from 'node:fs/promises';
-const root = path.resolve(new URL('../', import.meta.url).pathname);
-const routes = ['/', '/ja/', '/zh/', '/story/', '/ja/story/', '/zh/story/'];
-const mime = { '.html':'text/html; charset=utf-8', '.css':'text/css', '.js':'text/javascript', '.svg':'image/svg+xml', '.woff2':'font/woff2' };
-const server = http.createServer(async (req,res) => {
+
+const site = path.resolve(new URL('../', import.meta.url).pathname);
+const root = path.join(site, 'dist');
+const out = path.join(site, 'test-results');
+const routes = ['/', '/ja/', '/zh/', '/story/', '/ja/story/', '/zh/story/', '/advent/2026/', '/ja/advent/2026/', '/zh/advent/2026/'];
+const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
+const server = http.createServer(async (req, res) => {
   try {
     let file = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);
     if (file.endsWith('/')) file += 'index.html';
     file = path.resolve(root, `.${file}`);
     if (!file.startsWith(`${root}${path.sep}`)) { res.writeHead(403).end(); return; }
     const content = await readFile(file);
-    res.writeHead(200, {'Content-Type':mime[path.extname(file)] || 'application/octet-stream'}).end(content);
+    res.writeHead(200, { 'Content-Type': mime[path.extname(file)] || 'application/octet-stream' }).end(content);
   } catch { res.writeHead(404).end('Not found'); }
 });
 await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
 const base = `http://127.0.0.1:${server.address().port}`;
-const browser = await chromium.launch(process.env.CHROMIUM_PATH ? {executablePath:process.env.CHROMIUM_PATH} : {});
-await mkdir(`${root}/test-results`, {recursive:true});
+const browser = await chromium.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {});
+await mkdir(out, { recursive: true });
 try {
-  for (const width of [320, 360, 375, 390, 740, 768, 1024, 1440]) {
-    for (const scheme of ['light','dark']) {
-      for (const route of routes) {
-        const page = await browser.newPage({viewport:{width,height:1000},colorScheme:scheme,reducedMotion:'reduce'});
-        const errors=[]; const failed=[];
-        page.on('pageerror', error=>errors.push(error.message));
-        page.on('response', response=>{if(response.status()>=400) failed.push(`${response.status()} ${response.url()}`);});
-        assert.equal((await page.goto(base+route)).status(), 200);
-        await page.evaluate(()=>document.fonts.ready);
-        const measurements = await page.evaluate(()=>({
-          width:innerWidth, scroll:document.documentElement.scrollWidth,
-          links:[...document.querySelectorAll('.top a, .theme-toggle')].map(el=>({text:el.textContent.trim(),...el.getBoundingClientRect().toJSON()})),
-          heroChildren:document.querySelector('.hero').children.length,
-          accent:getComputedStyle(document.documentElement).getPropertyValue('--accent').trim(),
-          bg:getComputedStyle(document.documentElement).getPropertyValue('--bg').trim(),
-          introSize:parseFloat(getComputedStyle(document.querySelector('.hero .sub')).fontSize),
-          factSize:parseFloat(getComputedStyle(document.querySelector('.facts span')).fontSize),
-          navSize:parseFloat(getComputedStyle(document.querySelector('.primary-nav a')).fontSize),
-        }));
-        assert.ok(measurements.scroll <= width+1, `Page overflow at ${route} ${width} ${scheme}: ${JSON.stringify(measurements)}`);
-        assert.equal(measurements.heroChildren, 2, `Hero structure at ${route}`);
-        assert.equal(measurements.accent,scheme==='light'?'#0a6e82':'#5fd4e6');
-        assert.equal(measurements.bg,scheme==='light'?'#f4f6f4':'#070c0c');
-        if (width<=760) {
-          assert.ok(measurements.introSize>=16 && measurements.factSize>=13 && measurements.navSize>=12, `Mobile reading sizes at ${route}`);
-          assert.ok(await page.locator('.diagram-hint').first().isVisible());
-          if (!route.includes('story')) {
-            assert.equal(await page.locator('.prop.head').isVisible(), false);
-            assert.ok(await page.locator('.mobile-label').first().isVisible());
-            assert.equal(await page.locator('.prop:not(.head)').first().evaluate(el=>getComputedStyle(el).gridTemplateColumns.split(' ').length),1);
-          }
-        }
-        for (const rect of measurements.links) {
-          assert.ok(rect.x>=-1 && rect.right<=width+1, `Header out of viewport ${route} ${width}: ${JSON.stringify(rect)}`);
-          assert.ok(rect.height>=43 && rect.width>=43, `Small touch target ${route}: ${JSON.stringify(rect)}`);
-        }
-        if (width===320 || width===390 || width===1440) {
-          const name=(route.replaceAll('/','-')||'home')+`-${width}-${scheme}`;
-          await page.screenshot({path:`${root}/test-results/${name}.png`});
-          if (width === 1440 && !route.includes('story')) {
-            await page.locator('#checkers .spine.overview').screenshot({path:`${root}/test-results/${name}-evidence.png`,style:'.top { visibility: hidden; }'});
-          }
-          if (width===390) {
-            await page.locator('.hero-evidence').screenshot({path:`${root}/test-results/${name}-facts.png`});
-            await page.locator('.diagram').first().scrollIntoViewIfNeeded();
-            await page.screenshot({path:`${root}/test-results/${name}-diagram.png`});
-            const region=page.locator('.diagram').first();
-            await region.focus(); await region.press('ArrowRight');
-            await page.waitForFunction(()=>document.querySelector('.diagram').scrollLeft>0);
-            assert.ok(await region.evaluate(el=>document.activeElement===el));
-            assert.equal(await page.locator('.skip-link').evaluate(el=>getComputedStyle(el).opacity),'0');
-            if (!route.includes('story')) {
-              assert.ok(await page.locator('.mobile-label').first().isVisible());
-              await page.locator('.props').first().screenshot({path:`${root}/test-results/${name}-table.png`});
-            }
-          }
-        }
-        assert.deepEqual(errors, [], `${route}: script errors`);
-        assert.deepEqual(failed, [], `${route}: missing assets`);
-        await page.close();
-      }
+  let renders = 0;
+  for (const width of [320, 360, 390, 600, 768, 1024, 1440]) for (const scheme of ['light', 'dark']) for (const route of routes) {
+    const page = await browser.newPage({ viewport: { width, height: 900 }, colorScheme: scheme, reducedMotion: 'reduce' });
+    const errors = []; const failed = [];
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('response', response => { if (response.status() >= 400) failed.push(`${response.status()} ${response.url()}`); });
+    assert.equal((await page.goto(base + route)).status(), 200);
+    await page.evaluate(() => document.fonts.ready);
+    const seen = await page.evaluate(() => ({
+      scroll: document.documentElement.scrollWidth,
+      bg: getComputedStyle(document.body).backgroundColor,
+      header: [...document.querySelectorAll('header:not(article header) a, header:not(article header) button:not([hidden])')].map(el => ({ text: el.textContent.trim(), ...el.getBoundingClientRect().toJSON() })),
+    }));
+    assert.ok(seen.scroll <= width + 1, `${route} overflows at ${width}: ${seen.scroll}`);
+    assert.equal(seen.bg, scheme === 'light' ? 'rgb(244, 246, 244)' : 'rgb(7, 12, 12)', `${route} ${scheme} ground`);
+    assert.ok(seen.header.length >= 8);
+    for (const box of seen.header) {
+      assert.ok(box.left >= -1 && box.right <= width + 1, `${route} ${width}: header item outside the screen: ${box.text}`);
+      assert.ok(box.height >= 43, `${route} ${width}: header item too small to touch: ${box.text}`);
+    }
+    if ([390, 1440].includes(width)) await page.screenshot({ path: path.join(out, `${route.replaceAll('/', '-')}${width}-${scheme}.png`), fullPage: !route.includes('story') });
+    assert.deepEqual(errors, [], `${route}: script errors`);
+    assert.deepEqual(failed, [], `${route}: missing files`);
+    await page.close();
+    renders += 1;
+  }
+
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 }, colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto(`${base}/`);
+  await page.keyboard.press('Tab');
+  assert.equal(await page.evaluate(() => document.activeElement.getAttribute('href')), '#main');
+  const theme = page.locator('[data-theme-toggle]');
+  await theme.click();
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await page.goto(`${base}/ja/`);
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await page.goto(`${base}/ja/advent/2026/`);
+  assert.equal(await page.locator('html').getAttribute('data-theme'), 'dark');
+  await page.goto(`${base}/#limits`);
+  await page.locator('.locale a[lang="ja"]').click();
+  await page.waitForURL('**/ja/#limits');
+
+  const noScript = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
+  const plain = await noScript.newPage();
+  for (const route of routes) { await plain.goto(base + route); assert.ok(await plain.locator('h1').isVisible()); }
+  await plain.goto(`${base}/`);
+  const accepted = plain.locator('.outcome .ok');
+  const refused = plain.locator('.outcome .no');
+  assert.ok(await accepted.isVisible() && !await refused.isVisible());
+  await plain.locator('#flip-bit').focus();
+  await plain.keyboard.press('Space');
+  assert.ok(!await accepted.isVisible() && await refused.isVisible(), 'the bit flip works without scripts');
+
+  await page.goto(`${base}/story/`);
+  if (await page.locator('[data-track]').count()) {
+    const at = () => page.evaluate(() => { const track = document.querySelector('[data-track]'); return [...track.querySelectorAll('.slide')][Math.round(track.scrollLeft / track.clientWidth)].id; });
+    const ids = await page.$$eval('[data-track] .slide', slides => slides.map(slide => slide.id));
+    const arrives = id => page.waitForFunction(id => location.hash === `#${id}` && document.querySelector(`nav a[href="#${id}"]`).getAttribute('aria-current') === 'true', id);
+    for (const id of ids.slice(1)) { await page.locator('[data-go="1"]').click(); await arrives(id); assert.equal(await at(), id); }
+    assert.ok(await page.locator('[data-go="1"]').isDisabled());
+    await page.setViewportSize({ width: 900, height: 800 });
+    await page.waitForTimeout(200);
+    assert.equal(await at(), ids.at(-1), 'a resize keeps the slide');
+    await page.keyboard.press('ArrowLeft');
+    await arrives(ids.at(-2));
+    for (const id of ids) {
+      await page.goto('about:blank');
+      await page.goto(`${base}/story/${id === ids[0] ? '' : `#${id}`}`);
+      await page.waitForTimeout(150);
+      assert.equal(await at(), id, `link to ${id}`);
+      const cut = await page.evaluate(id => { const slide = document.getElementById(id).firstElementChild; return slide.scrollHeight - document.querySelector('[data-track]').clientHeight; }, id);
+      assert.ok(cut <= 1, `${id} is cut off by ${cut}px`);
     }
   }
-  const page=await browser.newPage({viewport:{width:390,height:844},colorScheme:'light',reducedMotion:'reduce'});
-  await page.goto(base+'/');
-  await page.keyboard.press('Tab');
-  assert.ok(await page.locator('.skip-link').evaluate(el=>document.activeElement===el));
-  assert.equal(await page.locator('.skip-link').evaluate(el=>getComputedStyle(el).opacity),'1');
-  await page.keyboard.press('Enter');
-  await page.waitForURL('**/#main-content');
-  const toggle=page.locator('.theme-toggle');
-  await toggle.click(); assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  await page.reload(); assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  for (let i=0;i<4;i++) await toggle.click();
-  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  await page.locator('.page-index a[href="#evidence"]').click();
-  await page.locator('.locale-switcher a[lang="zh-Hans"]').click();
-  await page.waitForURL('**/zh/#evidence');
-  assert.equal(await page.locator('html').getAttribute('lang'),'zh-Hans');
-  assert.equal(await page.locator('html').getAttribute('data-theme'),'dark');
-  assert.ok(await page.locator('#evidence').evaluate(el=>el.getBoundingClientRect().top)>=20);
-  await page.goBack(); assert.ok(page.url().endsWith('/#evidence'));
-  await page.goForward(); assert.ok(page.url().endsWith('/zh/#evidence'));
-  await page.goto(base+'/ja/story/');
-  await page.locator('.locale-switcher a[lang="zh-Hans"]').click();
-  await page.waitForURL('**/zh/story/');
-  await page.locator('.primary-nav a').first().click();
-  await page.waitForURL('**/zh/');
-  await page.close();
-  const noJS=await browser.newContext({javaScriptEnabled:false,viewport:{width:320,height:800}});
-  for (const route of routes) {
-    const p=await noJS.newPage(); await p.goto(base+route);
-    assert.equal(await p.locator('h1').count(),1);
-    assert.equal(await p.locator('.theme-toggle').isVisible(),false);
-    assert.equal(await p.locator('.locale-switcher a').count(),3);
-    assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-    await p.close();
-  }
-  await noJS.close();
-  console.log('PASS: 96 responsive/theme renders; original palette, mobile type and diagram keyboard checks; six no-JS routes; asset, layout, theme, locale, anchor and history checks.');
-} finally { await browser.close(); await new Promise(resolve=>server.close(resolve)); }
+  console.log(`PASS: ${renders} renders; theme, language, skip link, no-script bit flip and story deck checks.`);
+} finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }

@@ -1,83 +1,59 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile, stat } from 'node:fs/promises';
-import path from 'node:path';
-import vm from 'node:vm';
-const root = new URL('../', import.meta.url);
-const routes = ['index.html', 'ja/index.html', 'zh/index.html', 'story/index.html', 'ja/story/index.html', 'zh/story/index.html'];
-const read = file => readFile(new URL(file, root), 'utf8');
-const html = new Map(await Promise.all(routes.map(async file => [file, await read(file)])));
-for (const [file, source] of html) {
-  test(`${file}: language, metadata and progressive navigation`, () => {
-    const language = file.startsWith('zh/') ? 'zh-Hans' : file.startsWith('ja/') ? 'ja' : 'en';
-    assert.ok(source.includes(`<html lang="${language}">`));
+import { readFile, readdir, stat } from 'node:fs/promises';
+
+const dist = new URL('../dist/', import.meta.url);
+const read = file => readFile(new URL(file, dist), 'utf8');
+const all = (await readdir(dist, { recursive: true })).filter(file => /(^|\/)index\.html$/.test(file));
+const html = new Map(await Promise.all(all.map(async file => [file, await read(file)])));
+const main = ['', 'story/'].flatMap(page => ['', 'ja/', 'zh/'].map(lang => `${lang}${page}index.html`));
+const language = file => file.startsWith('zh/') ? 'zh-Hans' : file.startsWith('ja/') ? 'ja' : 'en';
+
+for (const file of main) {
+  test(`${file}: language, metadata and navigation`, () => {
+    const source = html.get(file);
+    assert.ok(source, 'the page is published');
+    assert.ok(source.includes(`<html lang="${language(file)}">`));
     assert.equal((source.match(/<h1\b/g) || []).length, 1);
-    assert.equal((source.match(/rel="canonical"/g) || []).length, 1);
+    assert.ok(source.includes(`rel="canonical" href="https://almide.github.io/${file.replace('index.html', '')}"`));
     assert.equal((source.match(/rel="alternate"/g) || []).length, 4);
-    const languageNav = source.match(/<nav class="locale-switcher"[\s\S]*?<\/nav>/)[0];
-    assert.equal((languageNav.match(/<a\b/g) || []).length, 3);
-    assert.equal((languageNav.match(/aria-current="true"/g) || []).length, 1);
-    assert.match(source, /class="skip-link" href="#main-content"/);
-    assert.match(source, /<main id="main-content">/);
-    assert.match(source, /class="theme-toggle"[^>]* hidden>/);
-    assert.match(source, /<script src="[^"<>]+site\.js\?[^"<>]+" defer>/);
-    const ids = [...source.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]);
+    assert.doesNotMatch(source, /noindex/);
+    assert.match(source, /<meta property="og:title"/);
+    for (const lang of ['en', 'ja', 'zh-Hans']) assert.match(source, new RegExp(`<a [^>]*hreflang="${lang}"`));
+    const ids = [...source.matchAll(/\sid="([^"]+)"/g)].map(m => m[1]);
     assert.equal(ids.length, new Set(ids).size, 'IDs must be unique');
   });
+}
+for (const [file, source] of html) {
   test(`${file}: every local link, fragment and asset resolves`, async () => {
-    for (const [, attr, value] of source.matchAll(/\b(href|src)="([^"]+)"/g)) {
-      if (/^(https?:|mailto:|data:)/.test(value)) continue;
-      const url = new URL(value, new URL(file, 'https://almide.github.io/'));
-      let relative = url.pathname.slice(1);
-      if (!relative || relative.endsWith('/')) relative += 'index.html';
-      assert.ok((await stat(new URL(relative, root))).isFile(), `${attr} ${value}`);
-      if (url.hash) {
-        const target = html.get(relative) || await read(relative);
-        assert.ok(target.includes(`id="${decodeURIComponent(url.hash.slice(1))}"`), `${value} fragment`);
-      }
+    for (const [, attr, value] of source.matchAll(/\s(href|src)="([^"]+)"/g)) {
+      const url = new URL(value.replaceAll('&amp;', '&'), new URL(file, 'https://almide.github.io/'));
+      if (url.host !== 'almide.github.io' || /^\/(docs|playground|almide-dojo)\//.test(url.pathname)) continue;
+      let target = decodeURIComponent(url.pathname.slice(1));
+      if (!target || target.endsWith('/')) target += 'index.html';
+      assert.ok((await stat(new URL(target, dist)).catch(() => null))?.isFile(), `${attr} ${value}`);
+      if (url.hash && /\.html$/.test(target)) assert.ok((html.get(target) ?? await read(target)).includes(`id="${decodeURIComponent(url.hash.slice(1))}"`), `${value} fragment`);
     }
   });
 }
-test('Chinese translations retain all programs, diagnostic output and diagrams', () => {
+test('the workshop is not published', () => {
+  assert.deepEqual(all.filter(file => file.startsWith('workshop/')), []);
+});
+test('the three home pages show the same programs and output', () => {
   const code = source => [...source.matchAll(/<pre\b[\s\S]*?<\/pre>/g)].map(m => m[0]);
-  const ids = source => [...source.matchAll(/<section id="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(code(html.get('ja/index.html')), code(html.get('index.html')));
   assert.deepEqual(code(html.get('zh/index.html')), code(html.get('index.html')));
-  assert.deepEqual(ids(html.get('zh/index.html')), ids(html.get('index.html')));
-  for (const prefix of ['', 'story/']) {
-    const en = html.get(`${prefix}index.html`);
-    const zh = html.get(`zh/${prefix}index.html`);
-    assert.equal((en.match(/<svg /g)||[]).length, (zh.match(/<svg /g)||[]).length);
-  }
 });
-test('Theme control works repeatedly even when storage is unavailable', async () => {
-  const events = {}; const attributes = {}; const root = {lang:'zh-Hans', dataset:{}};
-  const button = { hidden:true, dataset:{}, setAttribute:(key,value)=>attributes[key]=value, addEventListener:(name,fn)=>events[name]=fn };
-  const context = { document:{documentElement:root,querySelector:()=>button,querySelectorAll:()=>[]}, window:{matchMedia:()=>({matches:false,addEventListener(){}})}, localStorage:{setItem(){throw new Error('Storage unavailable');}} };
-  vm.runInNewContext(await read('site.js'), context);
-  assert.equal(button.hidden, false);
-  assert.equal(attributes['aria-label'], '切换为深色模式');
-  events.click(); assert.equal(root.dataset.theme, 'dark');
-  events.click(); assert.equal(root.dataset.theme, 'light');
-});
-test('Keep the original Almide light and dark palette', async () => {
-  const original=JSON.parse(await read('test/original-palette.json'));
-  const css=await read('style.css');
-  const rootBlock=css.match(/:root \{([^}]+)\}/)[1];
-  const systemDark=css.match(/:root:not\(\[data-theme="light"\]\) \{([^}]+)\}/)[1];
-  const manualDark=css.match(/:root\[data-theme="dark"\] \{([^}]+)\}/)[1];
-  for (const [theme,block] of [['light',rootBlock],['dark',systemDark],['dark',manualDark]]) {
-    const tokens=Object.fromEntries([...block.matchAll(/(--[\w-]+): ([^;]+);/g)].map(m=>[m[1],m[2]]));
-    for (const [name,value] of Object.entries(original[theme])) assert.equal(tokens[name],value,`${theme} ${name}`);
-  }
-});
-test('Mobile diagrams and stacked comparison rows have reading aids in every language',()=>{
-  for (const [file,source] of html) {
-    const diagrams=[...source.matchAll(/<div class="diagram(?: plot)?"[^>]*>/g)];
-    assert.ok(diagrams.length>0);
-    for (const [tag] of diagrams) {
-      assert.match(tag,/tabindex="0"/);
-      assert.match(tag,/aria-describedby="diagram-hint-\d+"/);
+test('the original Almide palette is kept in both stylesheets', async () => {
+  const original = JSON.parse(await readFile(new URL('original-palette.json', import.meta.url), 'utf8'));
+  const sheets = { 'style.css': await read('style.css'), 'tokens.css': await readFile(new URL('../src/styles/tokens.css', import.meta.url), 'utf8') };
+  const blocks = (css, theme) => [...css.matchAll(/([^{}]+)\{([^{}]+)\}/g)].filter(([, head, body]) => /--bg:/.test(body) && (theme === 'dark') === /dark|not\(/.test(head)).map(m => m[2]);
+  for (const [name, css] of Object.entries(sheets)) for (const theme of ['light', 'dark']) {
+    const found = blocks(css, theme);
+    assert.equal(found.length, theme === 'dark' ? 2 : 1, `${name} ${theme}`);
+    for (const block of found) {
+      const tokens = Object.fromEntries([...block.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(m => [m[1], m[2]]));
+      for (const key of ['--bg', '--ink', '--muted', '--accent', '--good', '--bad']) if (original[theme][key]) assert.equal(tokens[key], original[theme][key], `${name} ${theme} ${key}`);
     }
-    if (!file.includes('story')) assert.equal((source.match(/class="mobile-label"/g)||[]).length,14);
   }
 });

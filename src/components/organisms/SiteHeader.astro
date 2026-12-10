@@ -1,16 +1,23 @@
 ---
 import Logo from '../atoms/Logo.astro';
+import ThemeToggle from '../atoms/ThemeToggle.astro';
 import { langs, langName, htmlLang, type Lang } from '../../lib/lang';
-interface Props { lang: Lang; links: { href: string; label: string }[]; nav: string; language: string; localeHref: (lang: Lang) => string }
-const { lang, links, nav, language, localeHref } = Astro.props;
+interface Props { lang: Lang; links: { href: string; label: string }[]; nav: string; language: string; theme: { light: string; dark: string }; localeHref: (lang: Lang) => string }
+const { lang, links, nav, language, theme, localeHref } = Astro.props;
 ---
 <header>
   <div class="sheet">
     <a class="brand" href={localeHref(lang)}><Logo size={30} />Almide</a>
     <nav aria-label={nav} class="main">{links.map(l => <a href={l.href}>{l.label}</a>)}</nav>
     <nav aria-label={language} class="locale">{langs.map(l => <a href={localeHref(l)} lang={htmlLang[l]} hreflang={htmlLang[l]} aria-current={l === lang ? 'true' : undefined}>{langName[l]}</a>)}</nav>
+    <ThemeToggle {...theme} />
   </div>
 </header>
+<script>
+  document.querySelectorAll<HTMLAnchorElement>('.locale a').forEach(a => a.addEventListener('click', () => {
+    a.hash = location.hash && document.getElementById(location.hash.slice(1)) ? location.hash : '';
+  }));
+</script>
 <style>
   header { --logo-body: var(--flood-ink); background: var(--flood); color: var(--flood-ink); }
   .sheet { display: flex; flex-wrap: wrap; align-items: center; gap: 0 clamp(16px, 3cqi, 36px); padding-block: 10px; }
@@ -19,7 +26,7 @@ const { lang, links, nav, language, localeHref } = Astro.props;
   a[aria-current] { font-weight: 600; }
   .brand { gap: 10px; color: var(--flood-ink); font-weight: 600; font-size: 20px; letter-spacing: -.03em; }
   nav { display: flex; gap: 0 clamp(14px, 2.4cqi, 28px); }
-  .locale { margin-left: auto; }
+  .locale { margin-left: auto; margin-right: -10px; }
   .locale a { justify-content: center; min-width: 36px; font-size: 15px; }
   @container (max-width: 640px) {
     .main { order: 3; width: 100%; justify-content: space-between; }
