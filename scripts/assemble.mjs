@@ -19,6 +19,10 @@ for (const name of kept) {
   if (!await exists(path.join(site, name))) continue;
   const list = (await stat(path.join(site, name))).isDirectory() ? await files(name) : [name];
   for (const file of list) {
+    if (/(^|\/)advent\/2026\/(day\d\d\/)?index\.html$/.test(file)) {
+      if (!await exists(path.join(dist, file))) throw new Error(`${file} has no page built from it`);
+      continue;
+    }
     if (await exists(path.join(dist, file))) throw new Error(`${file} is both built from src/ and kept as a static file`);
     await cp(path.join(site, file), path.join(dist, file));
     copied += 1;

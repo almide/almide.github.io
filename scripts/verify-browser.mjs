@@ -7,7 +7,7 @@ import { readFile, mkdir } from 'node:fs/promises';
 const site = path.resolve(new URL('../', import.meta.url).pathname);
 const root = path.join(site, 'dist');
 const out = path.join(site, 'test-results');
-const routes = ['/', '/ja/', '/zh/', '/story/', '/ja/story/', '/zh/story/', '/advent/2026/', '/ja/advent/2026/', '/zh/advent/2026/'];
+const routes = ['/', '/ja/', '/zh/', '/story/', '/ja/story/', '/zh/story/', '/advent/2026/', '/ja/advent/2026/', '/zh/advent/2026/', '/advent/2026/day03/', '/zh/advent/2026/day06/'];
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
 const server = http.createServer(async (req, res) => {
   try {
@@ -65,6 +65,17 @@ try {
   await page.goto(`${base}/#limits`);
   await page.locator('.locale a[lang="ja"]').click();
   await page.waitForURL('**/ja/#limits');
+
+  for (const route of ['/advent/2026/', '/ja/advent/2026/', '/zh/advent/2026/']) {
+    await page.goto(base + route);
+    const wrong = await page.evaluate(() => {
+      const heads = [...document.querySelectorAll('.week span')].map(el => Math.round(el.getBoundingClientRect().left));
+      const days = [...document.querySelectorAll('.calendar li[data-date]')];
+      if (heads.length !== 7 || days.length !== 25) return [`${heads.length} weekdays, ${days.length} days`];
+      return days.filter((el, i) => Math.round(el.getBoundingClientRect().left) !== heads[new Date(Date.UTC(2026, 11, i + 1)).getUTCDay()]).map(el => el.dataset.date);
+    });
+    assert.deepEqual(wrong, [], `${route}: days under the wrong weekday`);
+  }
 
   const noScript = await browser.newContext({ javaScriptEnabled: false, viewport: { width: 1280, height: 900 } });
   const plain = await noScript.newPage();

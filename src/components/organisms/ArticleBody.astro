@@ -1,0 +1,79 @@
+---
+interface Props { html: string; sections: { id: string; title: string }[]; contents: string }
+const { html, sections, contents } = Astro.props;
+---
+<div class="sheet article">
+  <nav aria-label={contents}><h2>{contents}</h2><ol>{sections.map(s => <li><a href={`#${s.id}`}>{s.title}</a></li>)}</ol></nav>
+  <article set:html={html} />
+</div>
+<script>
+  const links = [...document.querySelectorAll<HTMLAnchorElement>('.article nav a')];
+  const heads = links.map(a => document.getElementById(a.hash.slice(1))).filter(h => h !== null);
+  if (heads.length) {
+    let frame = 0;
+    const mark = () => {
+      frame = 0;
+      const now = heads.findLast(h => h.getBoundingClientRect().top < 140);
+      links.forEach(a => a.hash === `#${now?.id}` ? a.setAttribute('aria-current', 'true') : a.removeAttribute('aria-current'));
+    };
+    addEventListener('scroll', () => { frame ||= requestAnimationFrame(mark); }, { passive: true });
+    mark();
+  }
+</script>
+<style>
+  .article { display: grid; gap: var(--space-4) clamp(40px, 5cqi, 88px); padding-block: clamp(32px, 4.4cqi, 64px) var(--space-5); }
+  nav h2 { margin-bottom: 6px; font-size: 17px; letter-spacing: 0; }
+  nav a { display: block; padding: 7px 0 7px 14px; border-left: 2px solid var(--line); color: var(--muted); font-size: 15px; line-height: 1.45; text-decoration: none; }
+  nav a:hover { color: var(--ink); }
+  nav a[aria-current] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  article { font-size: 17.5px; line-height: 1.75; }
+  :lang(zh) article { line-height: 1.95; }
+  article > :global(*) { max-width: 43rem; }
+  article > :global(* + *) { margin-top: 1.25em; }
+  article :global(h2) { margin-top: 2.2em; font-size: clamp(25px, 2.7cqi, 33px); line-height: 1.22; scroll-margin-top: 28px; }
+  article :global(h3) { margin-top: 1.9em; font-size: 21px; line-height: 1.35; }
+  :lang(zh) article :global(h2), :lang(zh) article :global(h3) { line-height: 1.45; }
+  article :global(:is(h2, h3) + *) { margin-top: .8em; }
+  article :global(a) { color: var(--accent); overflow-wrap: anywhere; }
+  article :global(a:hover) { text-decoration-thickness: 2px; }
+  article :global(strong) { font-weight: 650; }
+  article :global(:is(ul, ol)) { padding-left: 1.3em; list-style: disc; }
+  article :global(ol) { list-style: decimal; }
+  article :global(li + li) { margin-top: .5em; }
+  article :global(li::marker) { color: var(--accent); }
+  article :global(code) { font: 450 .88em/1.5 var(--mono); letter-spacing: -.02em; overflow-wrap: anywhere; }
+  article :global(:is(p, li, td, th, summary) > code) { padding: .12em .34em; border-radius: 4px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+  article :global(pre) { max-width: 52rem; overflow-x: auto; border-radius: var(--radius); background: var(--code-bg); color: var(--code-ink); box-shadow: var(--code-edge); font: 400 14px/1.7 var(--mono); letter-spacing: -.01em; tab-size: 2; }
+  article :global(pre::before) { content: attr(data-title); position: sticky; left: 0; display: block; padding: 10px 20px; border-bottom: 1px solid var(--code-line); color: var(--code-dim); font-weight: 500; }
+  article :global(pre code) { display: block; width: max-content; min-width: 100%; padding: 16px 20px 20px; font: inherit; overflow-wrap: normal; }
+  article :global(pre:focus-visible) { outline-color: var(--code-key); outline-offset: -3px; }
+  article :global(pre + pre) { margin-top: 6px; }
+  article :global(:is(.tok-keyword, .tok-interp, .tok-function, .tok-builtin)) { color: var(--code-key); }
+  article :global(:is(.tok-string, .g)) { color: var(--code-good); }
+  article :global(:is(.tok-type, .tok-number, .tok-module)) { color: var(--plate-1); }
+  article :global(:is(.tok-comment, .c)) { color: var(--code-dim); }
+  article :global(.e) { color: var(--code-bad); font-weight: 600; }
+  article :global(figure) { max-width: none; margin-block: 2.2em; overflow-x: auto; }
+  article :global(figure a) { display: block; }
+  article :global(figure img) { display: block; width: 100%; min-width: 620px; height: auto; border: 1px solid var(--line); border-radius: 10px; background: var(--flood-ink); }
+  article :global(figcaption) { position: sticky; left: 0; max-width: 43rem; margin-top: 12px; font-size: 15px; line-height: 1.6; color: var(--muted); }
+  article :global(.tcap) { margin-bottom: -.5em; font-size: 15.5px; line-height: 1.6; color: var(--muted); }
+  article :global(.tcap strong) { color: var(--ink); }
+  article :global(.tbl) { max-width: 52rem; overflow-x: auto; border-block: 2px solid var(--ink); }
+  article :global(table) { width: 100%; border-collapse: collapse; font-size: 15.5px; line-height: 1.5; }
+  article :global(:is(th, td)) { padding: 11px 18px 11px 0; border-top: 1px solid var(--line); text-align: left; vertical-align: top; }
+  article :global(thead th) { border-top: 0; font-weight: 600; }
+  article :global(:is(th, td).r) { text-align: right; font-variant-numeric: tabular-nums; }
+  article :global(td strong) { color: var(--accent); }
+  article :global(.note) { padding: 20px 24px; border-radius: 10px; background: color-mix(in srgb, var(--accent) 9%, var(--bg)); font-size: 16.5px; line-height: 1.7; }
+  article :global(:is(.note, details) > * + *) { margin-top: 1em; }
+  article :global(details) { max-width: 52rem; border-block: 1px solid var(--line); }
+  article :global(summary) { padding: 14px 0; font-weight: 600; cursor: pointer; }
+  article :global(details[open]) { padding-bottom: 22px; }
+  @container (max-width: 1099px) { nav { display: none; } }
+  @container (min-width: 1100px) {
+    .article { grid-template-columns: minmax(0, 1fr) 250px; align-items: start; }
+    article { grid-area: 1 / 1; }
+    nav { position: sticky; top: 28px; grid-area: 1 / 2; max-height: calc(100vh - 56px); overflow-y: auto; }
+  }
+</style>

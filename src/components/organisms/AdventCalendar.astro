@@ -1,0 +1,55 @@
+---
+interface Day { day: number; date: string; kind: string; title: string; href: string }
+interface Props { title: string; lead: string; weekdays: string[]; pads: number; days: Day[]; latest: string }
+const { title, lead, weekdays, pads, days, latest } = Astro.props;
+const newest = days.filter(d => d.href).at(-1)!;
+---
+<div class="calendar">
+  <div class="sheet">
+    <div class="head">
+      <div><h1>{title}</h1><p>{lead}</p></div>
+      <a class="newest" href={newest.href}><span>{latest}</span><b>{newest.day}</b><strong>{newest.title}</strong></a>
+    </div>
+    <p class="week" aria-hidden="true">{weekdays.map(w => <span>{w}</span>)}</p>
+    <ol>
+      {Array.from({ length: pads }, () => <li class="pad" aria-hidden="true"></li>)}
+      {days.map(d => <li class:list={{ open: d.href, now: d === newest }} data-date={d.date}>{d.href
+        ? <a href={d.href}><b>{d.day}</b><i>{d.kind}</i><span>{d.title}</span></a>
+        : <div><b>{d.day}</b><i>{d.kind}</i><span>{d.title}</span></div>}</li>)}
+    </ol>
+  </div>
+</div>
+<style>
+  .calendar { background: var(--flood); color: var(--flood-ink); }
+  .sheet { padding-block: clamp(28px, 4cqi, 56px) clamp(40px, 6cqi, 88px); }
+  .head { display: grid; gap: var(--space-3) var(--space-5); align-items: end; margin-bottom: var(--space-4); }
+  h1 { font-size: clamp(36px, 5.6cqi, 72px); line-height: 1.06; }
+  :lang(ja) :is(li span, strong) { word-break: auto-phrase; line-break: strict; }
+  .head p { margin-top: 14px; max-width: 32em; font-size: clamp(17px, 1.5cqi, 19px); color: var(--flood-muted); }
+  .newest { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 18px; padding: 20px 22px; border-radius: 10px; background: var(--flood-ink); color: var(--flood); text-decoration: none; }
+  .newest span { grid-column: 2; font-size: 15px; font-weight: 600; }
+  .newest b { grid-row: 1 / 3; grid-column: 1; font: 600 64px/1 var(--sans); letter-spacing: -.06em; color: var(--plate-4); }
+  .newest strong { grid-column: 2; font-size: 19px; font-weight: 600; line-height: 1.4; letter-spacing: -.015em; }
+  .newest:hover strong { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 4px; }
+  .week { display: none; }
+  ol { display: grid; gap: 4px; }
+  .pad { display: none; }
+  li > * { display: grid; grid-template-columns: 38px minmax(0, 1fr); align-items: baseline; padding: 12px 14px; border-radius: var(--radius); border: 1.5px solid var(--flood-line); color: var(--flood-muted); text-decoration: none; }
+  li b { font: 600 22px/1.2 var(--sans); letter-spacing: -.04em; }
+  li i { display: none; font: 500 13px/1.2 var(--sans); }
+  li span { font-size: 16px; line-height: 1.45; }
+  .open > a { border-color: var(--plate-1); background: var(--plate-1); color: var(--plate-ink-dark); transition: background .15s, border-color .15s; }
+  .now > a { border-color: var(--flood-ink); background: var(--flood-ink); }
+  .open > a:hover { border-color: var(--flood-ink); background: var(--flood-ink); }
+  @container (min-width: 820px) { .head { grid-template-columns: 7fr 5fr; } }
+  @container (min-width: 1000px) {
+    .week, ol { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+    .week { margin-bottom: 6px; font-size: 15px; color: var(--flood-muted); }
+    .week span { padding-left: 14px; }
+    .pad { display: block; }
+    li > * { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); gap: 10px 8px; height: 100%; min-height: 148px; }
+    li b { font-size: 28px; }
+    li i { display: block; }
+    li span { grid-column: 1 / -1; font-size: 14.5px; text-wrap: pretty; }
+  }
+</style>

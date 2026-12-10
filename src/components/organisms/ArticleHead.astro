@@ -1,0 +1,24 @@
+---
+interface Props { day: number; when: string; title: string; back: { href: string; label: string } }
+const { day, when, title, back } = Astro.props;
+---
+<header>
+  <div class="sheet">
+    <b aria-hidden="true">{day}</b>
+    <div>
+      <p><a href={back.href}>{back.label}</a><span>{when}</span></p>
+      <h1>{title}</h1>
+    </div>
+  </div>
+</header>
+<style>
+  header { background: var(--flood); color: var(--flood-ink); }
+  .sheet { display: grid; gap: 6px clamp(24px, 4cqi, 64px); align-items: end; padding-block: clamp(20px, 3cqi, 40px) clamp(32px, 4.4cqi, 60px); }
+  b { font: 600 clamp(88px, 17cqi, 236px)/.8 var(--sans); letter-spacing: -.08em; color: var(--plate-2); }
+  p { display: flex; flex-wrap: wrap; align-items: center; gap: 0 20px; font-size: 16px; color: var(--flood-muted); }
+  a { display: inline-flex; align-items: center; min-height: 44px; }
+  a:hover { color: var(--flood-ink); }
+  h1 { margin-top: 4px; font-size: clamp(29px, 4.1cqi, 54px); line-height: 1.14; }
+  :lang(zh) h1 { font-size: clamp(27px, 3.6cqi, 48px); line-height: 1.32; }
+  @container (min-width: 820px) { .sheet { grid-template-columns: auto minmax(0, 1fr); } }
+</style>
