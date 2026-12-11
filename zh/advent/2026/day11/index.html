@@ -203,7 +203,7 @@ locked.conf: 失败 fs.read_text_if_exists("locked.conf"): Permission denied (os
 <p>在 <code>?.</code> 和 <code>??</code> 连着写的地方，请数一数“没有”的是什么。如果有 2 个，把显示分开，之后找原因的人会轻松一些。</p>
 <h2 id="sec-12">符号是给读代码的人的回答</h2>
 <p><code>!</code>、<code>??</code>、<code>?</code>，都是对“不行的话怎么办”的回答。返回、用别的代替、丢掉理由。读 AI 写的代码时，我看的是这些回答对不对。没有回答的行，编译器会先找出来。</p>
-<p>以前的 Almide，不写 <code>!</code> 失败也会传递。明天写的是那时候发生了什么：“从可以省略“!”，到不能再省略”。</p>
+<p>以前的 Almide，不写 <code>!</code> 失败也会传递。明天写的是那时候发生了什么：“写下一个“!”，编译器要收拾什么”。</p>
 <details><summary>运行的条件（给想自己试一试的人）</summary>
 <p>都是 2026 年 12 月 11 日在 M4 Pro 的 Mac 上运行的。Almide 是 <code>almide 0.70.1 (release, 64c6611ad)</code> 的发布二进制，用 <code>almide run --target wasm</code> 运行。其他的是 Python 3.14.6、Node.js 26.15.0、Go 1.27rc2、rustc 1.98.1、Swift 6.3.3、OpenJDK 25.0.3。</p>
 <p><code>if let</code> 的例子，在 JavaScript 和 Python 上也传入了 <code>port</code> 为 0 的配置来运行。在“没有”的例子里，JavaScript 读的是没找到的用户的 <code>.email</code>，Java 读的是 <code>Map.get</code> 的结果的 <code>length()</code>。除以 0 和下标，是 12 月 1 日用同样的二进制，在原生和 Wasm 两边确认过的。hew 是 0.4.17。</p>
