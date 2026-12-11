@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { load, parts, problems, fingerprint } from '../scripts/components.mjs';
 
 const real = await load();
@@ -39,3 +40,11 @@ const breaks = {
 for (const [name, [change, expected]] of Object.entries(breaks)) {
   test(`refused: ${name}`, () => assert.match(edit(change).join('\n'), expected));
 }
+
+test('the logo has every shape of the original drawing', async () => {
+  const shapes = svg => [...svg.matchAll(/<(?:path|circle)\b[^>]*?(?:\sd="([^"]+)"|\bcx="([^"]+)" cy="([^"]+)" r="([^"]+)")/g)].map(m => m.slice(1).filter(Boolean).join(' ')).sort();
+  const read = file => readFile(new URL(`../${file}`, import.meta.url), 'utf8');
+  const original = shapes(await read('favicon.svg'));
+  assert.equal(original.length, 7);
+  assert.deepEqual(shapes(await read('src/components/atoms/Logo.astro')), original);
+});
