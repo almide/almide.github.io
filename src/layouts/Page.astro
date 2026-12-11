@@ -24,6 +24,12 @@ const locale = { en: 'en_US', ja: 'ja_JP', zh: 'zh_CN' }[lang];
       <meta property="og:type" content={type} />
       <meta property="og:url" content={full(lang)} />
       <meta property="og:locale" content={locale} />
+      <meta property="og:site_name" content="Almide" />
+      <meta property="og:image" content={new URL(`/share${path(lang)}card.png`, Astro.site).href} />
+      <meta property="og:image:width" content="1200" />
+      <meta property="og:image:height" content="630" />
+      <meta property="og:image:alt" content={share} />
+      <meta name="twitter:card" content="summary_large_image" />
     </Fragment>}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script is:inline>try { const t = localStorage.getItem('almide-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>

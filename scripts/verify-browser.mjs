@@ -2,13 +2,22 @@ import { chromium } from 'playwright';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import path from 'node:path';
-import { readFile, mkdir } from 'node:fs/promises';
+import { readFile, readdir, mkdir } from 'node:fs/promises';
 
 const site = path.resolve(new URL('../', import.meta.url).pathname);
 const root = path.join(site, 'dist');
 const out = path.join(site, 'test-results');
 const routes = ['/', '/ja/', '/zh/', '/story/', '/ja/story/', '/zh/story/', '/advent/2026/', '/ja/advent/2026/', '/zh/advent/2026/', '/advent/2026/day03/', '/zh/advent/2026/day06/'];
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
+const shared = [];
+for (const file of (await readdir(root, { recursive: true })).filter(f => f.endsWith('index.html') && !f.startsWith('workshop'))) {
+  const image = /property="og:image" content="([^"]+)"/.exec(await readFile(path.join(root, file), 'utf8'))?.[1];
+  if (!image) continue;
+  const png = await readFile(path.join(root, new URL(image).pathname));
+  assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], `${file}: share card has the wrong size`);
+  shared.push(file);
+}
+for (const route of ['index.html', 'ja/index.html', 'story/index.html', 'advent/2026/index.html', 'advent/2026/day03/index.html']) assert.ok(shared.includes(route), `${route} has no share card`);
 const server = http.createServer(async (req, res) => {
   try {
     let file = decodeURIComponent(new URL(req.url, 'http://localhost').pathname);

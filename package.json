@@ -5,6 +5,7 @@
   "scripts": {
     "test": "node --test test/*.test.mjs",
     "verify": "node scripts/verify-browser.mjs",
+    "share": "node scripts/share-cards.mjs",
     "dev": "astro dev",
     "build": "astro build && node scripts/assemble.mjs",
     "adopt": "node scripts/components.mjs",
