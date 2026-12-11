@@ -90,12 +90,26 @@ try {
   const plain = await noScript.newPage();
   for (const route of routes) { await plain.goto(base + route); assert.ok(await plain.locator('h1').isVisible()); }
   await plain.goto(`${base}/`);
-  const accepted = plain.locator('.outcome .ok');
-  const refused = plain.locator('.outcome .no');
-  assert.ok(await accepted.isVisible() && !await refused.isVisible());
-  await plain.locator('#flip-bit').focus();
-  await plain.keyboard.press('Space');
-  assert.ok(!await accepted.isVisible() && await refused.isVisible(), 'the bit flip works without scripts');
+  const certified = plain.locator('.outcome .certified');
+  assert.ok(await certified.isVisible() && await plain.locator('.refused:visible').count() === 0);
+  const kinds = await plain.$$eval('[data-check]', rows => rows.map(row => row.dataset.check));
+  assert.equal(kinds.length, 7);
+  for (const kind of kinds) {
+    await plain.locator(`[data-check="${kind}"] label`).click();
+    const stopped = await plain.$$eval('[data-check]', rows => rows.filter(row => row.querySelector('.stop').checkVisibility()).map(row => row.dataset.check));
+    assert.deepEqual(stopped, [kind], 'only the check that was broken refuses');
+    assert.equal(await plain.locator('[data-check] label > .pass:visible').count(), kind === 'file' ? 0 : 6);
+    assert.ok(!await certified.isVisible() && await plain.locator(`[data-for="${kind}"]`).isVisible(), 'the refusal says which check');
+  }
+  await plain.locator('[data-for="file"] .reset').click();
+  assert.ok(await certified.isVisible(), 'the demo goes back without scripts');
+
+  await page.goto(`${base}/`);
+  const row = page.locator('[data-check="bounds"]');
+  await row.locator('label').click();
+  assert.ok(await page.locator('[data-for="bounds"]').isVisible() && await row.locator('.stop').isVisible(), 'a switch stays on after a click');
+  await row.locator('label').click();
+  assert.ok(await page.locator('.outcome .certified').isVisible(), 'the same switch turns it back off');
 
   await page.goto(`${base}/story/`);
   if (await page.locator('[data-track]').count()) {
@@ -142,5 +156,5 @@ try {
       await screen.close();
     }
   }
-  console.log(`PASS: ${renders} renders; theme, language, skip link, no-script bit flip and story deck checks.`);
+  console.log(`PASS: ${renders} renders; theme, language, skip link, no-script broken evidence and story deck checks.`);
 } finally { await browser.close(); await new Promise(resolve => server.close(resolve)); }
