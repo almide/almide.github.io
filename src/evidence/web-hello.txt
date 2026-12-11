@@ -1,0 +1,5 @@
+$ curl -i localhost:8080/hello/almide
+HTTP/1.1 200 OK
+Content-Type: text/plain
+
+Hello, almide!

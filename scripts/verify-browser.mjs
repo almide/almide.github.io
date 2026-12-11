@@ -92,7 +92,7 @@ try {
   if (await page.locator('[data-track]').count()) {
     const at = () => page.evaluate(() => { const track = document.querySelector('[data-track]'); return [...track.querySelectorAll('.slide')][Math.round(track.scrollLeft / track.clientWidth)].id; });
     const ids = await page.$$eval('[data-track] .slide', slides => slides.map(slide => slide.id));
-    const arrives = id => page.waitForFunction(id => location.hash === `#${id}` && document.querySelector(`nav a[href="#${id}"]`).getAttribute('aria-current') === 'true', id);
+    const arrives = id => page.waitForFunction(id => location.hash === `#${id}` && [...document.querySelectorAll('[data-deck] nav a')].filter(a => a.getAttribute('aria-current') === 'true').map(a => a.hash).join() === `#${id === 'hope' ? 'dec' : id}`, id);
     for (const id of ids.slice(1)) { await page.locator('[data-go="1"]').click(); await arrives(id); assert.equal(await at(), id); }
     assert.ok(await page.locator('[data-go="1"]').isDisabled());
     await page.setViewportSize({ width: 900, height: 800 });
@@ -118,12 +118,13 @@ try {
         for (const slide of document.querySelectorAll('[data-track] .slide')) {
           const box = slide.getBoundingClientRect();
           if (slide.scrollHeight > slide.clientHeight) found.push(`${slide.id} scrolls by ${slide.scrollHeight - slide.clientHeight}px`);
-          for (const el of slide.querySelectorAll('h1, h2, h3, p, b, li, a, s, code, figure, .exhibit div')) {
+          for (const el of slide.querySelectorAll('h1, h2, h3, p, b, li, a, s, code, figure, figcaption, blockquote, dt, dd, .exhibit div')) {
             const at = el.getBoundingClientRect();
             if (!at.width || el.closest('pre')) continue;
-            const holder = el.parentElement.closest('li, .exhibit div')?.getBoundingClientRect() ?? box;
+            const holder = el.parentElement.closest('li, figure, .exhibit div')?.getBoundingClientRect() ?? box;
             if (at.bottom > holder.bottom + 1 || at.right > holder.right + 1 || at.top < holder.top - 1) found.push(`${slide.id}: ${el.tagName} "${el.textContent.trim().slice(0, 24)}" leaves its box`);
           }
+          for (const p of slide.querySelectorAll('.exhibit p, .exhibit ul')) if (p.scrollHeight > p.clientHeight + 2 && getComputedStyle(p).display !== 'inline') found.push(`${slide.id}: text runs out of its panel`);
           for (const pre of slide.querySelectorAll('pre')) if (pre.scrollHeight > pre.clientHeight + 1 || pre.scrollWidth > pre.clientWidth + 1) found.push(`${slide.id}: code is cut`);
         }
         return found;

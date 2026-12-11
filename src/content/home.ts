@@ -11,6 +11,7 @@ export type Home = {
   hero: { title: string; lead: string; actions: Link[] };
   bench: { checks: { name: string; asks: string }[]; bytes: string; flip: string; accepted: string; refused: string; caption: string };
   repair: Head & { wrote: string; says: string; fixed: string };
+  freed: Head & { wrote: string; placed: string; stats: { value: string; label: string }[]; caption: string };
   plates: Head & { items: { name: string; what: string; stops: string; where: string }[] };
   same: Head & { native: string; wasm: string; same: string };
   stats: { items: { value: string; label: string }[]; source: string };

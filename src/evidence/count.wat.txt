@@ -1,0 +1,12 @@
+loop i64
+  …
+  local.get $name
+  call $release
+  local.set $name
+  …
+  local.get $loud
+  call $release
+  local.set $loud
+  …
+  br 1
+end

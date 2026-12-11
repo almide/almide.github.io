@@ -1,66 +1,78 @@
 import type { Story } from './story';
-import { count, url } from './shared';
-import { growth, night } from '../lib/growth';
+import { url } from './shared';
+import { growth } from '../lib/growth';
 
 const story: Story = {
-  title: 'Almide — 274 days', description: 'From 10,000 lines to 780,000 in 274 days: what was thrown away, what shipped wrong, and what it turned into.',
+  title: 'Almide — the story so far', description: 'March to December 2026: what became possible, month by month.',
   region: 'The story so far, as slides', tabs: 'Slides', prev: 'Previous slide', next: 'Next slide', count: 'of',
-  cover: {
-    tab: 'Start', when: 'December 5', title: '274 days, from 10,000 lines to 780,000.',
-    lead: 'What got thrown away, what shipped wrong, and what it turned into. All of it is in the repository’s own history.',
-    stats: [
-      { value: count(growth.commits), label: `commits, on ${growth.activeDays} of those ${growth.days} days` },
-      { value: count(growth.releases), label: 'releases, the first one two days in' },
-      { value: '77×', label: 'growth in lines of Rust' },
-    ],
+  mar: {
+    tab: 'Mar', when: 'March 7', title: 'It began as a language AI would not get lost in',
+    lead: 'AI models mix up how each language says things: null, nil, None. So the first rule, on the first day, was one way to write each thing.',
+    from: 'README, March 7, 19:08. The name was still Selmite', line: ['Not a language for humans to write freely.', 'A language for AI to converge correctly.'],
+    pillars: [{ name: 'Predictable', means: 'few valid things can come next' }, { name: 'Local', means: 'what you need is nearby' }, { name: 'Repairable', means: 'an error points to one fix' }, { name: 'Compact', means: 'strict without being long' }],
   },
-  cuts: {
-    tab: 'Cut', when: 'March 28', title: 'Seven things removed in eleven days',
-    lead: 'Two targets was never the plan. I kept adding and throwing away, and this is what was left standing.',
-    items: [{ name: '++', version: 'v0.7.0' }, { name: 'uuid and crypto', version: 'v0.8.0' }, { name: 'JavaScript output', version: 'v0.9.0' }, { name: 'do blocks', version: 'v0.9.1' }, { name: 'newtype', version: 'v0.9.3' }, { name: 'implicit conversion', version: 'v0.9.4' }, { name: 'TypeScript output', version: 'v0.9.5' }],
-    left: 'Left standing', kept: ['Native', 'WebAssembly'],
+  apr: {
+    tab: 'Apr', when: 'April 21', title: 'A language model ran in the browser',
+    lead: 'Day 46. The inference code is written in Almide, compiled to WebAssembly, and it ran a model with 1.7 billion parameters. Whisper speech recognition ran that month too.',
+    asked: 'The capital of Japan is', said: 'Tokyo',
+    stats: [{ value: '1.7 B', label: 'parameters in the model' }, { value: '32 KB', label: 'size of the program' }, { value: 'CPU only', label: 'no GPU involved' }],
+    link: { href: 'https://almide.github.io/bonsai-almide/', label: 'Open the demo (the model is 248 MB)' },
   },
-  core: {
-    tab: 'Core', when: 'May 26', title: 'Speed, size, memory, proof. Four days.',
-    lead: 'The first proof arrived on day 80. It is about the memory design, and everything checked today grew out of it.',
+  may: {
+    tab: 'May', when: 'May 26', title: 'Speed, size, memory, proof. Four days.',
+    lead: 'No garbage collector: I chose Perceus, where the compiler decides each place memory is freed. The first proof, on day 80, is about that design.',
     days: [
       { date: 'May 23', what: 'Speed', value: '1:1', note: 'level with Rust’s WebAssembly' },
       { date: 'May 24', what: 'Size', value: '336 B', note: 'for hello world' },
-      { date: 'May 25', what: 'Memory', value: '0', note: 'annotations to write, and no garbage collector' },
+      { date: 'May 25', what: 'Perceus', value: '0', note: 'annotations, no GC' },
       { date: 'May 26', what: 'Proof', value: 'Lean 4', note: 'every allocation is freed' },
     ],
   },
-  wrong: {
-    tab: 'Wrong', when: 'July 16', title: 'Then the safe version gave wrong answers',
-    lead: 'v0.29.0 made the verified compiler the default. It threw this write away, reported the build as verified, and said nothing.',
-    code: 'The program', printed: 'v0.29.0 printed', expected: 'v0.30.0 printed', said: 'and called the build “v1-verified”', fixed: 'the next day',
+  jun: {
+    tab: 'Jun', when: 'June 7', title: 'The same answer, wherever it runs',
+    lead: 'One source builds both native and WebAssembly. v0.25.0 numbered the 58 promises that the two agree, and tied each one to evidence that runs.',
+    ways: ['Native', 'WebAssembly', 'WebAssembly on Node.js'], same: 'All three print the same',
   },
-  green: {
-    tab: 'Green', when: 'July 30', title: 'Sixteen green checks measured nothing',
-    lead: 'Afterwards I went through the checks themselves. Sixteen of them only said “passed”. Some of them:',
-    passed: 'PASSED',
-    cases: [
-      { name: 'output-parity', truth: 'Skipped itself on every run it ever had' },
-      { name: 'frees-churn', truth: 'Was never called by anything' },
-      { name: 'wasm cross-target', truth: 'Stopped halfway and reported a pass' },
-      { name: 'exercises', truth: 'Looked in a folder that no longer existed' },
-      { name: 'receipt.sh', truth: 'Wrote FAIL, then exited with success' },
-      { name: 'measured-TCB', truth: 'Copied the answer it was checking' },
-    ],
+  jul: {
+    tab: 'Jul', when: 'July 15', title: 'Every build comes with a certificate',
+    lead: 'Since v0.29.0, each WebAssembly build has its certificates checked. That the checker counts correctly is backed by a proof a machine has verified.',
+    passed: 'PASSED', total: 'CERTIFIED — 44 of 44 accepted',
+    checks: [{ name: 'Ownership', asks: 'Every value is freed once and never used after' }, { name: 'Bounds', asks: 'Every list index is checked before the read' }, { name: 'Initialization', asks: 'Every slot is written before it is read' }, { name: 'Fields', asks: 'Every field access fits the record' }, { name: 'Names', asks: 'Everything that is used is defined' }, { name: 'Capabilities', asks: 'It reaches only what it declares' }],
   },
-  night: {
-    tab: 'Night', when: 'November 7', title: 'It kept growing while I slept',
-    lead: 'Agents were writing it. The code doubled in ten weeks, past the point where I can read it. That is the problem the whole design is now about.',
-    value: count(night), label: 'commits between midnight and six in the morning', axis: 'Hour of the day, Japan time', chart: 'Commits by hour of the day',
+  aug: {
+    tab: 'Aug', when: 'August 8', title: '50 million lines in 0.95 seconds',
+    lead: 'Read 632 MB of text and report the lowest, mean and highest value per place. It runs in parallel with no threads or locks in the code, in 2 MB of memory.',
+    rows: [{ what: 'Read and add up line by line', seconds: 15.2, value: '15.2 s' }, { what: 'Split and update in one pass', seconds: 8.2, value: '8.2 s' }, { what: 'Divide the file, 8 at a time', seconds: 1.27, value: '1.27 s' }, { what: '12 at a time', seconds: 0.95, value: '0.95 s' }],
+    caption: 'Recorded on August 8 with a development build. M4 Pro Mac, native',
   },
-  now: {
-    tab: 'Now', when: 'December 5', title: 'The last thing I cut was the first goal',
-    lead: 'Give a strong model any language and it scores near full marks, so “easy to write” proved nothing. What matters is what happens when it gets something wrong.',
-    before: 'A language that is easy for AI to write',
-    after: 'A language that tells you when the AI is wrong, and what to fix',
+  sep: {
+    tab: 'Sep', when: 'September 27', title: 'An HTTP server, and this is all of it',
+    lead: 'v0.64.0 brought a router. A handler is an ordinary function, so it can be tested without starting a server.',
+    labels: ['Call it from a browser or curl', 'An unknown URL is a 404, with nothing to write'],
+  },
+  oct: {
+    tab: 'Oct', when: 'October 10', title: 'Hello World, all of it',
+    lead: 'This is the whole WebAssembly file that v0.67.0 writes, with nothing left out. The green part is “Hello, World!”.',
+    size: '325', unit: 'bytes', note: 'The printing and the memory handling are both in there. It runs as it is wherever WASI is available.',
+  },
+  nov: {
+    tab: 'Nov', when: 'November 29', title: 'The standard library, checked one by one',
+    lead: 'For v0.70.0, each function was examined: the same answer on native and WebAssembly, no wasted copies, no memory left behind.',
+    label: 'functions inspected on both outputs',
+  },
+  dec: {
+    tab: 'Dec', when: 'December 9', title: 'Decide what the code may touch',
+    lead: 'Write down which folder AI-written code may read. If a line reaches outside it, v0.71.0 refuses before anything runs.',
+    labels: ['What it was granted: read ./data, nothing else', 'What the build says'],
+  },
+  hope: {
+    tab: 'Dec', when: 'Now', title: 'When you can no longer read it all, what do you trust?',
+    lead: 'I started this language over a weekend in March, and I am still making it. The code has outgrown what I can read. So I keep adding ways to check it without reading.',
+    line: ['To build a way', 'to trust software', 'that AI wrote.'],
+    why: 'AI writing software has already begun. The means of trusting that software are not all here yet. Making them is, I think, the work of this language.',
     actions: [{ href: url.play, label: 'Try it in your browser' }, { href: '/advent/2026/', label: 'Advent Calendar' }],
   },
   advent: { title: 'The story goes on, one article a day', lead: 'Odd days show Almide running. Even days explain how the day before works. Through December 25.', open: 'Open the calendar', latest: 'Latest' },
-  footer: `Counts are from the commit history at ${growth.commit}, and the two outputs are from running the released compilers. The text was drafted with an AI assistant and checked against that history.`,
+  footer: `The graph is lines of Rust, from the history up to commit ${growth.commit}. The outputs come from running the released compilers: v0.64.0 for September, v0.71.1 for the rest. The April and August figures were recorded on the day. The text was drafted with an AI assistant and checked against that history.`,
 };
 export default story;

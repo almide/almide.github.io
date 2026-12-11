@@ -1,8 +1,8 @@
 ---
-import C from './LastCut.astro';
+import C from './Panels.astro';
 import { story } from '../../content/story';
 import type { Lang } from '../../lib/lang';
 interface Props { lang: Lang }
 const t = story[Astro.props.lang];
 ---
-<div style="height:380px"><C {...t.now} /></div>
+<div style="height:420px"><C of="web" {...t.sep} /></div>

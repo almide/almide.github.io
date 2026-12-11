@@ -1,0 +1,28 @@
+---
+import Verdict from '../atoms/Verdict.astro';
+interface Props { passed: string; checks: { name: string; asks: string }[]; total: string }
+const { passed, checks, total } = Astro.props;
+---
+<div class="list">
+  <ul>{checks.map(c => <li><b>{c.name}</b><Verdict state="pass">{passed}</Verdict><p>{c.asks}</p></li>)}</ul>
+  <p class="total">{total}</p>
+</div>
+<style>
+  .list { --verdict-pass: var(--code-good); display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100%; max-height: 420px; border-radius: 10px; overflow: hidden; background: var(--code-bg); color: var(--code-ink); box-shadow: var(--code-edge); }
+  ul { display: grid; grid-auto-rows: minmax(0, 1fr); min-height: 0; }
+  li { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-content: center; align-items: baseline; gap: 0 12px; padding: 2px 14px; }
+  li + li { border-top: 1px solid var(--code-line); }
+  b { font: 600 clamp(14px, min(4.2cqi, 3cqh), 18px)/1.35 var(--sans); }
+  li :global(span) { font-size: 13px; line-height: 1.35; }
+  p { grid-column: 1 / -1; font-size: clamp(13px, min(3.4cqi, 2.5cqh), 15px); line-height: 1.35; color: var(--code-dim); }
+  .total { padding: clamp(4px, 1.4cqh, 12px) 14px; background: var(--code-good); color: var(--code-bg); font: 600 clamp(14px, min(4cqi, 3cqh), 18px)/1.4 var(--mono); letter-spacing: -.03em; }
+  @container (max-height: 470px) and (max-width: 819px) { li p { display: none; } }
+  @container (min-width: 820px) {
+    .list { max-height: none; }
+    li { grid-template-columns: 2.4fr 6fr auto; align-items: center; gap: 0 clamp(20px, 3cqi, 48px); padding: 0 clamp(18px, 2.4cqi, 36px); }
+    b { font-size: clamp(18px, min(2cqi, 4.8cqh), 30px); }
+    li :global(span) { order: 1; font-size: clamp(15px, min(1.5cqi, 3.6cqh), 22px); }
+    p { grid-column: auto; font-size: clamp(14px, min(1.5cqi, 3.6cqh), 22px); }
+    .total { padding: clamp(6px, 1.8cqh, 16px) clamp(18px, 2.4cqi, 36px); font-size: clamp(16px, min(1.7cqi, 4.2cqh), 26px); }
+  }
+</style>

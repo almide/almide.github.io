@@ -1,66 +1,78 @@
 import type { Story } from './story';
-import { count, url } from './shared';
-import { growth, night } from '../lib/growth';
+import { url } from './shared';
+import { growth } from '../lib/growth';
 
 const story: Story = {
-  title: 'Almide — 274日', description: '274日で、1万行から78万行へ。何を捨て、何を間違えて出し、何に変わったか。',
+  title: 'Almide — これまで', description: '2026年3月から12月まで。月ごとに、何ができるようになったか。',
   region: 'これまでの話（スライド）', tabs: 'スライドの一覧', prev: '前のスライド', next: '次のスライド', count: '/',
-  cover: {
-    tab: 'はじめに', when: '12月5日', title: '274日で、1万行から78万行へ。',
-    lead: '何を捨て、何を間違えて出し、何に変わったか。すべて、リポジトリの履歴に残っています。',
-    stats: [
-      { value: count(growth.commits), label: `コミット。${growth.days}日のうち${growth.activeDays}日にあります` },
-      { value: count(growth.releases), label: 'リリース。最初の1つは2日目でした' },
-      { value: '77倍', label: 'Rust の行数の伸び' },
-    ],
+  mar: {
+    tab: '3月', when: '3月7日', title: 'AI を迷わせない言語を、作り始めた',
+    lead: 'AI は、null と nil と None のような、言語ごとに違う書き方を混ぜてきます。そこで、最初の決まりは「同じ意味の書き方は、原則1つ」でした。',
+    from: '3月7日 18:59、最初のコミットの仕様書から。当時の名前は Selmite', line: ['自由に書くための', '言語ではなく、', '正しく収束するための', '言語'],
+    pillars: [{ name: '予測できる', means: '次に書くものが、狭く絞れる' }, { name: '近くで分かる', means: '必要な情報が、そばにある' }, { name: '直せる', means: '間違えても、直し方が1つに近い' }, { name: '短い', means: '厳しくても、長くならない' }],
   },
-  cuts: {
-    tab: '捨てる', when: '3月28日', title: '11日間で、7つ捨てた',
-    lead: '2つのターゲットは、最初からの計画ではありません。足しては捨てて、最後に残ったのがこの2つでした。',
-    items: [{ name: '++', version: 'v0.7.0' }, { name: 'uuid と crypto', version: 'v0.8.0' }, { name: 'JavaScript 出力', version: 'v0.9.0' }, { name: 'do ブロック', version: 'v0.9.1' }, { name: 'newtype', version: 'v0.9.3' }, { name: '暗黙の型変換', version: 'v0.9.4' }, { name: 'TypeScript 出力', version: 'v0.9.5' }],
-    left: '残ったもの', kept: ['ネイティブ', 'WebAssembly'],
+  apr: {
+    tab: '4月', when: '4月21日', title: '言語モデルが、ブラウザで動いた',
+    lead: '作り始めて46日目。Almide で書いた推論のプログラムを WebAssembly にして、17億パラメータのモデルを動かしました。同じ月に、音声認識の Whisper も動いています。',
+    asked: 'The capital of Japan is', said: 'Tokyo',
+    stats: [{ value: '17億', label: 'モデルのパラメータ数' }, { value: '32 KB', label: 'プログラムの大きさ' }, { value: 'CPU だけ', label: 'GPU は使っていません' }],
+    link: { href: 'https://almide.github.io/bonsai-almide/', label: 'デモを開く（モデルは 248 MB）' },
   },
-  core: {
-    tab: '芯', when: '5月26日', title: '速さ、小ささ、メモリ、証明。4日間で。',
-    lead: '最初の証明が入ったのは、80日目でした。メモリ管理の設計についての証明です。いまの検査は、ここから育ちました。',
+  may: {
+    tab: '5月', when: '5月26日', title: '速さ、小ささ、メモリ、証明。4日間で。',
+    lead: 'ガベージコレクタは入れず、解放する場所をコンパイラが決める Perceus という方式を選びました。80日目に入った最初の証明は、その設計についてのものです。',
     days: [
       { date: '5月23日', what: '速さ', value: '1:1', note: 'Rust の WebAssembly に並ぶ' },
       { date: '5月24日', what: '小ささ', value: '336 B', note: 'hello world の大きさ' },
-      { date: '5月25日', what: 'メモリ', value: '0', note: '書く注釈の数。GC もなし' },
+      { date: '5月25日', what: 'Perceus', value: '0', note: '書く注釈の数。GC はなし' },
       { date: '5月26日', what: '証明', value: 'Lean 4', note: '確保した分は、すべて解放' },
     ],
   },
-  wrong: {
-    tab: '間違い', when: '7月16日', title: '安全なはずの版が、間違った答えを出した',
-    lead: 'v0.29.0 で、検証つきのコンパイラを既定にしました。それがこの書き込みを捨て、検証済みと表示して、何も言いませんでした。',
-    code: 'プログラム', printed: 'v0.29.0 の出力', expected: 'v0.30.0 の出力', said: '表示は「v1-verified」', fixed: '翌日',
+  jun: {
+    tab: '6月', when: '6月7日', title: 'どこで動かしても、同じ答え',
+    lead: '1つのソースから、ネイティブと WebAssembly の両方を出します。v0.25.0 で、2つがそろうという約束58個に番号を付け、1つずつ動く証拠を付けました。',
+    ways: ['ネイティブ', 'WebAssembly', 'Node.js の WebAssembly'], same: '3つとも同じ出力',
   },
-  green: {
-    tab: '緑', when: '7月30日', title: '緑の検査16個が、何も測っていなかった',
-    lead: 'そのあと、検査のほうを調べました。16個は「合格」と表示するだけでした。たとえば、こうです。',
-    passed: '合格',
-    cases: [
-      { name: 'output-parity', truth: '一度も動かず、毎回自分を飛ばしていた' },
-      { name: 'frees-churn', truth: 'どこからも呼ばれていなかった' },
-      { name: 'wasm cross-target', truth: '途中で止まっても、合格にしていた' },
-      { name: 'exercises', truth: 'もう無いフォルダを探していた' },
-      { name: 'receipt.sh', truth: 'FAIL と書いて、成功で終わっていた' },
-      { name: 'measured-TCB', truth: '答えを、検査する相手から写していた' },
-    ],
+  jul: {
+    tab: '7月', when: '7月15日', title: 'ビルドのたびに、証明書が付く',
+    lead: 'v0.29.0 から、WebAssembly を出すたびに証明書を検査します。検査の数え方が正しいことは、機械が確かめた証明で裏づけています。',
+    passed: '合格', total: 'CERTIFIED — 44件のうち44件が合格',
+    checks: [{ name: '所有権', asks: 'どの値も一度だけ解放され、そのあと使われない' }, { name: '境界', asks: 'リストの添字は、読む前に確かめられている' }, { name: '初期化', asks: 'どの場所も、読まれる前に書かれている' }, { name: 'フィールド', asks: '読み書きは、レコードの形に合っている' }, { name: '名前', asks: '使われているものは、すべて定義されている' }, { name: '権限', asks: '宣言したもの以外に触れていない' }],
   },
-  night: {
-    tab: '夜', when: '11月7日', title: '寝ているあいだも、増え続けた',
-    lead: '書いていたのはエージェントです。10週間で倍になり、私が読める量を超えました。いまの設計は、この問題に答えるためのものです。',
-    value: count(night), label: '午前0時から6時までに入ったコミット', axis: '1日の時刻（日本時間）', chart: '時刻ごとのコミット数',
+  aug: {
+    tab: '8月', when: '8月8日', title: '5,000万行を、0.95秒で',
+    lead: '632 MB のテキストを読んで、地点ごとの最低・平均・最高を出す集計です。スレッドもロックも書かずに、並列で動きます。使うメモリは 2 MB です。',
+    rows: [{ what: '1行ずつ読んで集計する', seconds: 15.2, value: '15.2秒' }, { what: '分割と更新を、1回の走査にまとめる', seconds: 8.2, value: '8.2秒' }, { what: 'ファイルを分けて、8並列', seconds: 1.27, value: '1.27秒' }, { what: '12並列', seconds: 0.95, value: '0.95秒' }],
+    caption: '8月8日の開発中のビルドで測った記録。M4 Pro の Mac、ネイティブ',
   },
-  now: {
-    tab: 'いま', when: '12月5日', title: '最後に捨てたのは、最初の目標だった',
-    lead: '強いモデルに書かせると、どの言語でもほぼ満点で、「書きやすさ」の差は示せませんでした。大事なのは、間違えたときに何が起きるかです。',
-    before: 'AI が書きやすい言語',
-    after: 'AI が間違えたら、どこをどう直すかまで教える言語',
+  sep: {
+    tab: '9月', when: '9月27日', title: 'これだけで、HTTP サーバー',
+    lead: 'v0.64.0 で、ルーターが入りました。処理はふつうの関数なので、サーバーを立てなくてもテストできます。',
+    labels: ['ブラウザや curl から呼ぶと', '知らない URL には、何も書かなくても 404'],
+  },
+  oct: {
+    tab: '10月', when: '10月10日', title: 'Hello World の、これが全部',
+    lead: 'v0.67.0 が出した WebAssembly ファイルの中身です。省略していません。緑の所が「Hello, World!」です。',
+    size: '325', unit: 'バイト', note: '画面に出す命令も、メモリを扱う部品も、この中に入っています。WASI のある環境なら、そのまま動きます。',
+  },
+  nov: {
+    tab: '11月', when: '11月29日', title: '標準ライブラリを、1つずつ確かめた',
+    lead: 'v0.70.0 では、ネイティブと WebAssembly で同じ答えになるか、無駄なコピーがないか、メモリが残らないかを、関数ごとに調べました。',
+    label: '個の関数が、両方の出力で確認済み',
+  },
+  dec: {
+    tab: '12月', when: '12月9日', title: '触ってよい場所を、決めて渡す',
+    lead: 'AI が書いたコードに、どのフォルダまで読ませるかを書けます。範囲の外に触る行があれば、v0.71.0 は動かす前に断ります。',
+    labels: ['渡した権限：読んでよいのは ./data だけ', 'ビルドした結果'],
+  },
+  hope: {
+    tab: '12月', when: 'いま', title: '読みきれない日に、何を信用するか',
+    lead: '3月の土日に作り始めた言語を、まだ作っています。コードは、私にも読みきれなくなりました。そのかわり、読まなくても確かめられる仕組みを、1つずつ足しています。',
+    line: ['AI が書いた', 'ソフトウェアを、', '信用する方法を', '作る。'],
+    why: 'AI がソフトウェアを書く時代は、もう始まっています。それを信用する方法は、まだそろっていません。作るのがこの言語の仕事だと、私は考えています。',
     actions: [{ href: url.play, label: 'ブラウザで試す' }, { href: '/ja/advent/2026/', label: 'アドベントカレンダー' }],
   },
   advent: { title: '続きは、毎日1本の記事で', lead: '奇数の日は動かして見せ、偶数の日は前の日の仕組みを解説します。12月25日まで続きます。', open: 'カレンダーを開く', latest: '新しい記事' },
-  footer: `数はコミットの履歴（${growth.commit} 時点）から、2つの出力は当時のリリースを実際に動かして取りました。文章は AI アシスタントで下書きし、履歴と照らして確かめたものです。`,
+  footer: `グラフは Rust の行数で、コミット ${growth.commit} までの履歴から取りました。出力は、9月は当時の v0.64.0、ほかは v0.71.1 を実際に動かしたものです。4月と8月の数字は、その日の記録です。文章は AI アシスタントで下書きし、履歴と照らして確かめています。`,
 };
 export default story;

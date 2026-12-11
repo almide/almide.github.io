@@ -1,0 +1,6 @@
+import fs
+
+effect fn main() -> Unit = {
+  println(fs.read_text("./data/a.txt")!)
+  println(fs.read_text("/etc/hosts")!)
+}

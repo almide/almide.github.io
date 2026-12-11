@@ -1,0 +1,29 @@
+---
+import stdlib from '../../evidence/stdlib.json';
+interface Props { label: string }
+const n = (v: number) => v.toLocaleString('en-US');
+const modules = stdlib.modules as [string, number][];
+---
+<div class="wall">
+  <p class="sum"><b>{n(stdlib.total)}</b>{Astro.props.label}</p>
+  <ul>{modules.map(([name, count], i) => <li class:list={{ extra: i >= 28 }} style={`flex-grow:${count}`}><code>{name}</code><span>{count}</span></li>)}</ul>
+</div>
+<style>
+  .wall { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: clamp(8px, 2cqh, 16px); height: 100%; max-height: 460px; }
+  .sum { display: flex; align-items: center; gap: 14px; font-size: clamp(14px, 3.8cqi, 16px); line-height: 1.4; }
+  b { flex: none; font: 600 clamp(48px, min(16cqi, 12cqh), 72px)/1.3 var(--sans); letter-spacing: -.06em; color: var(--accent); }
+  ul { display: flex; flex-wrap: wrap; gap: 3px; min-height: 0; }
+  ul::after { content: ""; flex-grow: 999; }
+  li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 8px; border-radius: 4px; background: var(--plate-1); color: var(--plate-ink-dark); }
+  code { font: 500 clamp(11px, min(3.1cqi, 2.2cqh), 13px)/1.3 var(--mono); letter-spacing: -.03em; }
+  span { font-size: clamp(11px, min(3.1cqi, 2.2cqh), 13px); font-variant-numeric: tabular-nums; opacity: .72; }
+  @container (max-width: 819px) { .extra { display: none; } }
+  @container (min-width: 820px) {
+    .wall { grid-template: minmax(0, 1fr) / 4fr 8.6fr; gap: clamp(20px, 3cqi, 48px); align-items: end; max-height: none; }
+    .sum { display: block; font-size: clamp(16px, min(1.5cqi, 3.6cqh), 22px); }
+    b { display: block; margin-bottom: 8px; font-size: clamp(72px, min(11cqi, 26cqh), 180px); }
+    ul { height: 100%; }
+    li { padding: 0 clamp(7px, .8cqi, 14px); }
+    code, span { font-size: clamp(11px, min(1.15cqi, 2.9cqh), 18px); }
+  }
+</style>

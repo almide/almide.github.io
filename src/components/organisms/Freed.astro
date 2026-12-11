@@ -1,0 +1,24 @@
+---
+import CodeBlock from '../molecules/CodeBlock.astro';
+import source from '../../evidence/count.almd?raw';
+import emitted from '../../evidence/count.wat.txt?raw';
+interface Props { text: { wrote: string; placed: string; stats: { value: string; label: string }[]; caption: string } }
+const { text } = Astro.props;
+---
+<div class="freed">
+  <div class="code"><h3>{text.wrote}</h3><CodeBlock code={source} title="count.almd" /></div>
+  <div class="code"><h3>{text.placed}</h3><CodeBlock code={emitted} kind="output" title="count.wasm" mark={[4, 8]} markTone="good" /></div>
+  <ul>{text.stats.map(s => <li><b>{s.value}</b><span>{s.label}</span></li>)}</ul>
+</div>
+<p class="caption">{text.caption}</p>
+<style>
+  .freed { display: grid; gap: var(--space-3); }
+  .code { display: grid; grid-template-rows: auto 1fr; gap: 12px; min-width: 0; }
+  h3 { font-size: 19px; line-height: 1.4; }
+  ul { display: grid; gap: var(--space-3) clamp(20px, 3cqi, 44px); }
+  li { padding-top: 14px; border-top: 2px solid var(--accent); }
+  b { display: block; font: 600 clamp(36px, 5cqi, 64px)/1.1 var(--sans); letter-spacing: -.05em; }
+  span { display: block; margin-top: 4px; font-size: 16px; line-height: 1.5; color: var(--muted); }
+  .caption { margin-top: var(--space-3); font-size: 15px; color: var(--muted); }
+  @container (min-width: 820px) { .freed { grid-template-columns: 7fr 5fr; } ul { grid-column: 1 / -1; grid-template-columns: repeat(3, 1fr); } }
+</style>

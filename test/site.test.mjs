@@ -31,7 +31,7 @@ for (const [file, source] of html) {
   test(`${file}: every local link, fragment and asset resolves`, async () => {
     for (const [, attr, value] of source.matchAll(/\s(href|src)="([^"]+)"/g)) {
       const url = new URL(value.replaceAll('&amp;', '&'), new URL(file, 'https://almide.github.io/'));
-      if (url.host !== 'almide.github.io' || /^\/(docs|playground|almide-dojo)\//.test(url.pathname)) continue;
+      if (url.host !== 'almide.github.io' || /^\/(docs|playground|almide-dojo|bonsai-almide)\//.test(url.pathname)) continue;
       let target = decodeURIComponent(url.pathname.slice(1));
       if (!target || target.endsWith('/')) target += 'index.html';
       assert.ok((await stat(new URL(target, dist)).catch(() => null))?.isFile(), `${attr} ${value}`);
