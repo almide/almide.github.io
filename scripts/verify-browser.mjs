@@ -96,7 +96,7 @@ try {
   assert.equal(kinds.length, 7);
   for (const kind of kinds) {
     await plain.locator(`[data-check="${kind}"] label`).click();
-    const stopped = await plain.$$eval('[data-check]', rows => rows.filter(row => row.querySelector('.stop').checkVisibility()).map(row => row.dataset.check));
+    const stopped = await plain.$$eval('[data-check]', rows => rows.filter(row => row.querySelector('label > .stop').checkVisibility()).map(row => row.dataset.check));
     assert.deepEqual(stopped, [kind], 'only the check that was broken refuses');
     assert.equal(await plain.locator('[data-check] label > .pass:visible').count(), kind === 'file' ? 0 : 6);
     assert.ok(!await certified.isVisible() && await plain.locator(`[data-for="${kind}"]`).isVisible(), 'the refusal says which check');
@@ -107,7 +107,7 @@ try {
   await page.goto(`${base}/`);
   const row = page.locator('[data-check="bounds"]');
   await row.locator('label').click();
-  assert.ok(await page.locator('[data-for="bounds"]').isVisible() && await row.locator('.stop').isVisible(), 'a switch stays on after a click');
+  assert.ok(await page.locator('[data-for="bounds"]').isVisible() && await row.locator('label > .stop').isVisible(), 'a switch stays on after a click');
   await row.locator('label').click();
   assert.ok(await page.locator('.outcome .certified').isVisible(), 'the same switch turns it back off');
 
