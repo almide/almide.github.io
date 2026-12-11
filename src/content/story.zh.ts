@@ -20,11 +20,11 @@ const story: Story = {
   },
   may: {
     tab: '5 月', when: '5 月 26 日', title: '速度、体积、内存、证明，四天完成。',
-    lead: '第一个证明出现在第 80 天，证明的是内存管理的设计。如今的检查都由此发展而来。',
+    lead: '不用垃圾回收器，而是选择了 Perceus：由编译器决定在哪里释放内存。第 80 天的第一个证明，证的就是这个设计。',
     days: [
       { date: '5 月 23 日', what: '速度', value: '1:1', note: '与 Rust 的 WebAssembly 持平' },
       { date: '5 月 24 日', what: '体积', value: '336 B', note: 'hello world 的大小' },
-      { date: '5 月 25 日', what: '内存', value: '0', note: '条需要手写的标注，也没有 GC' },
+      { date: '5 月 25 日', what: 'Perceus', value: '0', note: '条手写标注，没有 GC' },
       { date: '5 月 26 日', what: '证明', value: 'Lean 4', note: '分配的内存全部得到释放' },
     ],
   },

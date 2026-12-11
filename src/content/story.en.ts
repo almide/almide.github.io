@@ -20,11 +20,11 @@ const story: Story = {
   },
   may: {
     tab: 'May', when: 'May 26', title: 'Speed, size, memory, proof. Four days.',
-    lead: 'The first proof arrived on day 80. It is about the memory design, and everything checked today grew out of it.',
+    lead: 'No garbage collector: I chose Perceus, where the compiler decides each place memory is freed. The first proof, on day 80, is about that design.',
     days: [
       { date: 'May 23', what: 'Speed', value: '1:1', note: 'level with Rust’s WebAssembly' },
       { date: 'May 24', what: 'Size', value: '336 B', note: 'for hello world' },
-      { date: 'May 25', what: 'Memory', value: '0', note: 'annotations to write, and no garbage collector' },
+      { date: 'May 25', what: 'Perceus', value: '0', note: 'annotations, no GC' },
       { date: 'May 26', what: 'Proof', value: 'Lean 4', note: 'every allocation is freed' },
     ],
   },

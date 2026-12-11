@@ -1,0 +1,9 @@
+fn work(n: Int, total: Int) -> Int =
+  if n == 0 then total
+  else {
+    let name = "item ${n}"
+    let loud = string.to_upper(name)
+    work(n - 1, total + string.len(loud))
+  }
+
+fn main() -> Unit = println("${work(10000000, 0)}")

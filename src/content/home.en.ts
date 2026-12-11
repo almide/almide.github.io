@@ -31,6 +31,13 @@ const home: Home = {
     lead: 'When the repair is mechanical, almide fix applies it. When it is a guess about what you meant, it stays a suggestion.',
     wrote: 'What the model wrote', says: 'What the compiler says', fixed: 'After almide fix',
   },
+  freed: {
+    title: 'There is no garbage collector in there',
+    lead: 'When memory is given back is settled at build time. With Perceus-style reference counting, the compiler writes the releases into the code itself. You write no ownership, no lifetimes and no free.',
+    wrote: 'What you write', placed: 'The releases the compiler placed',
+    stats: [{ value: '20 million', label: 'strings made and thrown away' }, { value: '0.4 MB', label: 'of memory from start to finish, never growing' }, { value: '0 lines', label: 'written for the sake of memory' }],
+    caption: `Measured by running the WebAssembly from almide ${facts.release.slice(1)} on Node.js. count.wasm shows an excerpt of the emitted instructions, with numbers replaced by names. Native builds have no garbage collector either.`,
+  },
   plates: {
     title: 'Nobody has to trust the compiler',
     lead: 'It writes down evidence of what it did. Four checkers, each built a different way, read that evidence.',

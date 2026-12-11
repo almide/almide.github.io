@@ -4,6 +4,7 @@ import SiteHeader from '../components/organisms/SiteHeader.astro';
 import Hero from '../components/organisms/Hero.astro';
 import EvidenceBench from '../components/organisms/EvidenceBench.astro';
 import RepairPair from '../components/organisms/RepairPair.astro';
+import Freed from '../components/organisms/Freed.astro';
 import PlateStack from '../components/organisms/PlateStack.astro';
 import SameOutput from '../components/organisms/SameOutput.astro';
 import StatBand from '../components/organisms/StatBand.astro';
@@ -23,6 +24,7 @@ const t = home[lang];
   <main id="main">
     <Hero {...t.hero}><EvidenceBench text={t.bench} /></Hero>
     <section id="repair" class="band"><div class="sheet"><SectionHead title={t.repair.title} lead={t.repair.lead} /><RepairPair text={t.repair} /></div></section>
+    <section id="memory" class="band tight"><div class="sheet"><SectionHead title={t.freed.title} lead={t.freed.lead} /><Freed text={t.freed} /></div></section>
     <section id="checkers" class="band tight"><div class="sheet"><SectionHead title={t.plates.title} lead={t.plates.lead} /><PlateStack plates={t.plates.items} /></div></section>
     <section id="targets" class="band"><div class="sheet"><SectionHead title={t.same.title} lead={t.same.lead} /><SameOutput text={t.same} /></div></section>
     <StatBand stats={t.stats.items} source={t.stats.source} />

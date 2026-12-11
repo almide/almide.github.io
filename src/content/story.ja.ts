@@ -20,11 +20,11 @@ const story: Story = {
   },
   may: {
     tab: '5月', when: '5月26日', title: '速さ、小ささ、メモリ、証明。4日間で。',
-    lead: '最初の証明が入ったのは、80日目でした。メモリ管理の設計についての証明です。いまの検査は、ここから育ちました。',
+    lead: 'ガベージコレクタは入れず、解放する場所をコンパイラが決める Perceus という方式を選びました。80日目に入った最初の証明は、その設計についてのものです。',
     days: [
       { date: '5月23日', what: '速さ', value: '1:1', note: 'Rust の WebAssembly に並ぶ' },
       { date: '5月24日', what: '小ささ', value: '336 B', note: 'hello world の大きさ' },
-      { date: '5月25日', what: 'メモリ', value: '0', note: '書く注釈の数。GC もなし' },
+      { date: '5月25日', what: 'Perceus', value: '0', note: '書く注釈の数。GC はなし' },
       { date: '5月26日', what: '証明', value: 'Lean 4', note: '確保した分は、すべて解放' },
     ],
   },

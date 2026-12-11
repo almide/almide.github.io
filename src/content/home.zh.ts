@@ -31,6 +31,13 @@ const home: Home = {
     lead: '能机械修复的，由 almide fix 直接修改。需要猜测作者意图的，只作为建议。',
     wrote: '模型写的代码', says: '编译器的答复', fixed: '运行 almide fix 之后',
   },
+  freed: {
+    title: '里面没有垃圾回收器',
+    lead: '何时归还内存，在构建时就已决定。编译器采用 Perceus 式的引用计数，把释放指令直接写进代码。你不用写所有权、生命周期，也不用写 free。',
+    wrote: '你写的代码', placed: '编译器放进去的释放',
+    stats: [{ value: '2000 万个', label: '创建后又丢弃的字符串' }, { value: '0.4 MB', label: '从头到尾没有增长的内存' }, { value: '0 行', label: '为内存而写的代码' }],
+    caption: `在 Node.js 上运行 almide ${facts.release.slice(1)} 输出的 WebAssembly 测得。count.wasm 一栏是输出指令的节选，编号已换成名字。原生程序里同样没有垃圾回收器。`,
+  },
   plates: {
     title: '不必信任编译器',
     lead: '编译器会写下证据，说明自己做了什么。四个以不同方式构建的检查器会读取这些证据。',
