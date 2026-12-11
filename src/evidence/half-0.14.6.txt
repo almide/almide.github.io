@@ -1,0 +1,4 @@
+error[E001]: type mismatch in fn 'half': expected Int but got Unit
+  try:
+      // Add `r` as the trailing expression so the fn returns Int:
+      //   r                         // <-- add this line

@@ -1,0 +1,2 @@
+error[E001]: type mismatch in fn 'half': expected Int but got Unit
+  hint: Fix the expression type or change the expected type

@@ -4,17 +4,19 @@ import SiteHeader from '../components/organisms/SiteHeader.astro';
 import SiteFooter from '../components/organisms/SiteFooter.astro';
 import StoryDeck from '../components/organisms/StoryDeck.astro';
 import StorySlide from '../components/organisms/StorySlide.astro';
-import StoryCover from '../components/organisms/StoryCover.astro';
 import CutList from '../components/organisms/CutList.astro';
 import FourDays from '../components/organisms/FourDays.astro';
 import WrongAnswer from '../components/organisms/WrongAnswer.astro';
 import EmptyChecks from '../components/organisms/EmptyChecks.astro';
 import NightHours from '../components/organisms/NightHours.astro';
+import ThenAndNow from '../components/organisms/ThenAndNow.astro';
+import TwoLegs from '../components/organisms/TwoLegs.astro';
+import MemoryBars from '../components/organisms/MemoryBars.astro';
 import LastCut from '../components/organisms/LastCut.astro';
 import AdventDoor from '../components/organisms/AdventDoor.astro';
 import { adventDays, adventPath } from '../lib/advent';
 import { home } from '../content/home';
-import { story, day, order } from '../content/story';
+import { story, day, order, months } from '../content/story';
 import { type Lang, pathFor } from '../lib/lang';
 interface Props { lang: Lang; draft?: boolean; localeHref: (lang: Lang) => string }
 const { lang, draft, localeHref } = Astro.props;
@@ -25,14 +27,18 @@ const t = story[lang];
   <div class="stage">
   <SiteHeader lang={lang} links={h.links} nav={h.nav} language={h.language} theme={h.theme} localeHref={localeHref} compact />
   <main id="main">
-    <StoryDeck tabs={order.map(k => ({ id: k, label: t[k].tab }))} text={t} day={day.cover} when={t.cover.when}>
-      <StorySlide id="cover" slide={t.cover} day={day.cover} first><StoryCover stats={t.cover.stats} /></StorySlide>
-      <StorySlide id="cuts" slide={t.cuts} day={day.cuts}><CutList {...t.cuts} /></StorySlide>
-      <StorySlide id="core" slide={t.core} day={day.core}><FourDays days={t.core.days} /></StorySlide>
-      <StorySlide id="wrong" slide={t.wrong} day={day.wrong}><WrongAnswer text={t.wrong} /></StorySlide>
-      <StorySlide id="green" slide={t.green} day={day.green}><EmptyChecks {...t.green} /></StorySlide>
-      <StorySlide id="night" slide={t.night} day={day.night}><NightHours {...t.night} /></StorySlide>
-      <StorySlide id="now" slide={t.now} day={day.now}><LastCut {...t.now} /></StorySlide>
+    <StoryDeck tabs={months.map(k => ({ id: k, label: t[k].tab }))} slides={order.length} text={t} day={day.mar} when={t.mar.when}>
+      <StorySlide id="mar" slide={t.mar} day={day.mar} first><CutList {...t.mar} /></StorySlide>
+      <StorySlide id="apr" slide={t.apr} day={day.apr}><ThenAndNow of="half" {...t.apr} /></StorySlide>
+      <StorySlide id="may" slide={t.may} day={day.may}><FourDays days={t.may.days} /></StorySlide>
+      <StorySlide id="jun" slide={t.jun} day={day.jun}><TwoLegs text={t.jun} /></StorySlide>
+      <StorySlide id="jul" slide={t.jul} day={day.jul}><WrongAnswer text={t.jul} /></StorySlide>
+      <StorySlide id="checks" slide={t.checks} day={day.checks}><EmptyChecks {...t.checks} /></StorySlide>
+      <StorySlide id="aug" slide={t.aug} day={day.aug}><ThenAndNow of="quiet" {...t.aug} /></StorySlide>
+      <StorySlide id="sep" slide={t.sep} day={day.sep}><MemoryBars {...t.sep} /></StorySlide>
+      <StorySlide id="oct" slide={t.oct} day={day.oct}><CutList {...t.oct} /></StorySlide>
+      <StorySlide id="nov" slide={t.nov} day={day.nov}><NightHours {...t.nov} /></StorySlide>
+      <StorySlide id="dec" slide={t.dec} day={day.dec}><LastCut {...t.dec} /></StorySlide>
     </StoryDeck>
   </main>
   </div>

@@ -1,0 +1,40 @@
+---
+import CodeBlock from '../molecules/CodeBlock.astro';
+import half from '../../evidence/half.almd?raw';
+import halfBefore from '../../evidence/half-0.14.5.txt?raw';
+import halfAfter from '../../evidence/half-0.14.6.txt?raw';
+import quiet from '../../evidence/quiet.almd?raw';
+import quietBefore from '../../evidence/quiet-0.53.6.txt?raw';
+import quietAfter from '../../evidence/quiet-0.55.0.txt?raw';
+const cases = { half: { source: half, mark: [2], before: halfBefore, after: halfAfter }, quiet: { source: quiet, mark: [5], before: quietBefore, after: quietAfter } };
+interface Props { of: keyof typeof cases; before: string; after: string }
+const { of, before, after } = Astro.props;
+const shown = cases[of];
+---
+<div class="then" data-of={of}>
+  <div class="source"><CodeBlock code={shown.source} mark={shown.mark} /></div>
+  <div class="said before"><p>{before}</p><CodeBlock code={shown.before} kind="output" /></div>
+  <div class="said after"><p>{after}</p><CodeBlock code={shown.after} kind="output" /></div>
+</div>
+<style>
+  .then { display: grid; grid-template-rows: auto auto minmax(0, 1fr); gap: clamp(6px, 1.6cqh, 14px); height: 100%; max-height: 420px; }
+  .said { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 4px; }
+  p { font-size: clamp(13px, min(3.6cqi, 2.6cqh), 15px); font-weight: 600; line-height: 1.4; }
+  .after p { color: var(--accent); }
+  .then :global(pre) { padding: clamp(5px, 1.5cqh, 12px) 0; font-size: clamp(11px, min(3.1cqi, 2.2cqh), 13px); line-height: 1.45; }
+  .then :global(.row) { padding-inline: 12px; }
+  .said :global(code) { width: auto; white-space: pre-wrap; overflow-wrap: anywhere; }
+  @container (max-width: 819px) {
+    [data-of="half"] .source :global(.row:nth-child(n+4)), [data-of="quiet"] .source :global(.row:nth-child(-n+3)) { display: none; }
+  }
+  @container (max-width: 819px) and (max-height: 560px) { [data-of="half"] .source { display: none; } [data-of="half"] { grid-template-rows: auto minmax(0, 1fr); } }
+  @container (max-width: 819px) and (max-height: 470px) { .source { display: none; } .then { grid-template-rows: auto minmax(0, 1fr); } }
+  @container (min-width: 820px) {
+    .then { grid-template: minmax(0, 2fr) minmax(0, 3fr) / 5fr 6fr; gap: clamp(8px, 2cqh, 18px) 18px; max-height: none; }
+    .source { grid-area: 1 / 1 / 3 / 2; }
+    .source :global(pre) { display: grid; align-content: center; }
+    .source :global(pre), .said :global(pre) { font-size: clamp(12px, min(1.3cqi, 3cqh), 18px); line-height: 1.6; }
+    .then :global(.row) { padding-inline: 20px; }
+    p { font-size: clamp(14px, min(1.35cqi, 3cqh), 19px); }
+  }
+</style>

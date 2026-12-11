@@ -5,7 +5,7 @@ const { id, slide, day, first = false } = Astro.props;
 const p = at(day);
 const Title = first ? 'h1' : 'h2';
 ---
-<section id={id} class:list={['slide', { first }]} aria-label={slide.title} data-x={p.x.toFixed(2)} data-y={p.y.toFixed(2)} data-when={slide.when}>
+<section id={id} class="slide" aria-label={slide.title} data-x={p.x.toFixed(2)} data-y={p.y.toFixed(2)} data-when={slide.when}>
   <div class="sheet">
     <div class="head"><Title>{slide.title}</Title><p>{slide.lead}</p></div>
     <div class="exhibit"><slot /></div>
@@ -18,14 +18,9 @@ const Title = first ? 'h1' : 'h2';
   .exhibit { min-height: 0; }
   h1, h2 { font-size: clamp(22px, min(7.4cqi, 6cqh), 34px); }
   .head p { max-width: 36em; font-size: clamp(14px, min(4.2cqi, 3.1cqh), 17px); line-height: 1.5; color: var(--muted); }
-  .first .sheet { align-content: space-between; grid-template-rows: auto auto; }
-  .first h1 { font-size: clamp(32px, min(13cqi, 12cqh), 64px); }
   @container (min-width: 820px) {
-    h2 { font-size: clamp(26px, min(4.2cqi, 8cqh), 52px); }
+    h1, h2 { font-size: clamp(26px, min(4.2cqi, 8cqh), 52px); }
     .head { grid-template-columns: 1fr 1fr; }
     .head p { font-size: clamp(15px, min(1.5cqi, 3.2cqh), 20px); }
-    .first .head { grid-template-columns: minmax(0, 1fr); }
-    .first h1 { font-size: clamp(38px, min(7cqi, 15cqh), 104px); }
-    :lang(ja) .first h1, :lang(zh) .first h1 { font-size: clamp(36px, min(6cqi, 16cqh), 96px); }
   }
 </style>

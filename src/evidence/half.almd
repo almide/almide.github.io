@@ -1,0 +1,7 @@
+fn half(n: Int) -> Int = {
+  let r = n / 2
+}
+
+effect fn main() -> Unit = {
+  println(int.to_string(half(10)))
+}
