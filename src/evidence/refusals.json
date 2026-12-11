@@ -1,0 +1,37 @@
+{
+  "ownership": {
+    "from": "ibd",
+    "to": "ib",
+    "output": "REJECT  ownership        large\nalmide-verify 0.2.0: 44 witness(es), 43 accepted, 1 rejected, 0 uncertified -> REJECTED"
+  },
+  "bounds": {
+    "from": "e0 a0",
+    "to": "a0",
+    "output": "REJECT  bounds           (program)\nalmide-verify 0.2.0: 44 witness(es), 43 accepted, 1 rejected, 0 uncertified -> REJECTED"
+  },
+  "init": {
+    "from": "n2 … s0 s1",
+    "to": "n2 … s0",
+    "output": "REJECT  init             (program)\nalmide-verify 0.2.0: 44 witness(es), 43 accepted, 1 rejected, 0 uncertified -> REJECTED"
+  },
+  "fields": {
+    "from": "a0 c0 f2",
+    "to": "a0 c0 f3",
+    "output": "REJECT  fields           (program)\nalmide-verify 0.2.0: 44 witness(es), 43 accepted, 1 rejected, 0 uncertified -> REJECTED"
+  },
+  "names": {
+    "from": "0 1 … 26|0 1 … 26",
+    "to": "0 1 … 26|0 1 … 27",
+    "output": "REJECT  names            (module:funcs)\nalmide-verify 0.2.0: 44 witness(es), 43 accepted, 1 rejected, 0 uncertified -> REJECTED"
+  },
+  "caps": {
+    "from": "0 8 12|0",
+    "to": "0 8 12|0 3",
+    "output": "REJECT  caps             large\nalmide-verify 0.2.0: 44 witness(es), 43 accepted, 1 rejected, 0 uncertified -> REJECTED"
+  },
+  "file": {
+    "from": "… 64 65 73 6b",
+    "to": "… 64 65 73 6a",
+    "output": "error: flipped.wasm (3109 bytes) is not the module `almide build orders.almd --target wasm` produces now (3109 bytes) — the certificate would describe other bytes"
+  }
+}
