@@ -5,7 +5,7 @@ const home: Home = {
   title: 'Almide — a language to bring peace of mind to a time when AI writes the code',
   description: 'A language to bring peace of mind to a time when AI writes the code. Safety is checked by the compiler.',
   nav: 'Main navigation', language: 'Language', skip: 'Skip to content', theme: { light: 'Use light theme', dark: 'Use dark theme' },
-  links: [{ href: '/story/', label: 'Story' }, { href: url.docs, label: 'Docs' }, { href: url.play, label: 'Playground' }, { href: url.repo, label: 'GitHub' }],
+  links: [{ href: '/story/', label: 'Story' }, { href: url.docs, label: 'Docs' }, { href: url.play, label: 'Playground' }],
   hero: {
     title: 'A language to bring peace of mind to a time when AI writes the code.',
     lead: 'Safety is checked by the compiler. So you can rely on code you didn’t write yourself.',

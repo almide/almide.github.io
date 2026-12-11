@@ -4,6 +4,8 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  schedule:
+    - cron: '20 21 * * *'
 permissions:
   contents: read
 jobs:
@@ -26,6 +28,12 @@ jobs:
           name: browser-screenshots
           path: test-results/
           if-no-files-found: ignore
+      - name: Write today's star count
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh api repos/almide/almide --jq '{stars: .stargazers_count}' > stars.tmp; then mv stars.tmp dist/stars.json; fi
       - uses: actions/upload-pages-artifact@v3
         if: github.ref == 'refs/heads/main'
         with:

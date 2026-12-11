@@ -26,7 +26,7 @@ const t = story[lang];
 ---
 <Page lang={lang} title={t.title} description={t.description} draft={draft} skip={h.skip} path={l => pathFor(l, 'story/')}>
   <div class="stage">
-  <SiteHeader lang={lang} links={h.links} nav={h.nav} language={h.language} theme={h.theme} localeHref={localeHref} compact />
+  <SiteHeader lang={lang} links={h.links} nav={h.nav} language={h.language} theme={h.theme} localeHref={localeHref} />
   <main id="main">
     <StoryDeck tabs={months.map(k => ({ id: k, label: t[k].tab }))} slides={order.length} text={t} day={day.mar} when={t.mar.when}>
       <StorySlide id="mar" slide={t.mar} day={day.mar} first><FirstLine {...t.mar} /></StorySlide>

@@ -5,7 +5,7 @@ const home: Home = {
   title: 'Almide — AIがコードを書く時代に、安心を届ける言語',
   description: 'AIがコードを書く時代に、安心を届ける言語。安全は、コンパイラが確かめます。',
   nav: 'メインナビゲーション', language: '言語', skip: '本文へ移動', theme: { light: 'ライトモードに切り替え', dark: 'ダークモードに切り替え' },
-  links: [{ href: '/ja/story/', label: 'これまで' }, { href: url.docs, label: 'ドキュメント' }, { href: url.play, label: '試す' }, { href: url.repo, label: 'GitHub' }],
+  links: [{ href: '/ja/story/', label: 'これまで' }, { href: url.docs, label: 'ドキュメント' }, { href: url.play, label: '試す' }],
   hero: {
     title: 'AIがコードを書く時代に、安心を届ける言語。',
     lead: '安全は、コンパイラが確かめます。自分で書いていないコードにも、頼れるように。',

@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const site = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dist = path.join(site, 'dist');
-const kept = ['advent', 'ja', 'zh', 'fonts', 'style.css', 'site.js', 'favicon.svg', 'robots.txt', 'sitemap.xml', '.nojekyll', 'googlec725350222bbc818.html', '2b8c197bfd37cc3b7cdf15b17ff8e3dc.txt'];
+const kept = ['advent', 'ja', 'zh', 'fonts', 'style.css', 'site.js', 'favicon.svg', 'robots.txt', 'stars.json', 'sitemap.xml', '.nojekyll', 'googlec725350222bbc818.html', '2b8c197bfd37cc3b7cdf15b17ff8e3dc.txt'];
 const exists = file => stat(file).then(() => true, () => false);
 
 async function files(dir) {
