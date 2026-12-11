@@ -92,7 +92,7 @@ try {
   if (await page.locator('[data-track]').count()) {
     const at = () => page.evaluate(() => { const track = document.querySelector('[data-track]'); return [...track.querySelectorAll('.slide')][Math.round(track.scrollLeft / track.clientWidth)].id; });
     const ids = await page.$$eval('[data-track] .slide', slides => slides.map(slide => slide.id));
-    const arrives = id => page.waitForFunction(id => location.hash === `#${id}` && [...document.querySelectorAll('[data-deck] nav a')].filter(a => a.getAttribute('aria-current') === 'true').map(a => a.hash).join() === `#${id}`, id);
+    const arrives = id => page.waitForFunction(id => location.hash === `#${id}` && [...document.querySelectorAll('[data-deck] nav a')].filter(a => a.getAttribute('aria-current') === 'true').map(a => a.hash).join() === `#${id === 'hope' ? 'dec' : id}`, id);
     for (const id of ids.slice(1)) { await page.locator('[data-go="1"]').click(); await arrives(id); assert.equal(await at(), id); }
     assert.ok(await page.locator('[data-go="1"]').isDisabled());
     await page.setViewportSize({ width: 900, height: 800 });

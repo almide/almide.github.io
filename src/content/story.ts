@@ -17,9 +17,11 @@ export type Story = {
   oct: Slide & { size: string; unit: string; note: string };
   nov: Slide & { label: string };
   dec: Slide & { labels: string[] };
+  hope: Slide & { line: string[]; why: string; actions: Link[] };
   advent: { title: string; lead: string; open: string; latest: string };
   footer: string;
 };
-export const order = ['mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec'] as const;
-export const day: Record<(typeof order)[number], number> = { mar: 0, apr: 45, may: 80, jun: 92, jul: 130, aug: 154, sep: 204, oct: 217, nov: 267, dec: 277 };
+export const order = ['mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', 'oct', 'nov', 'dec', 'hope'] as const;
+export const months = order.filter(k => k !== 'hope');
+export const day: Record<(typeof order)[number], number> = { mar: 0, apr: 45, may: 80, jun: 92, jul: 130, aug: 154, sep: 204, oct: 217, nov: 267, dec: 277, hope: 277 };
 export const story: Record<Lang, Story> = { en, ja, zh };

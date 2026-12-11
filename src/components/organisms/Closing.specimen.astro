@@ -1,0 +1,8 @@
+---
+import C from './Closing.astro';
+import { story } from '../../content/story';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const t = story[Astro.props.lang];
+---
+<div style="height:420px"><C {...t.hope} /></div>

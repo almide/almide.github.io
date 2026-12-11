@@ -1,4 +1,5 @@
 import type { Story } from './story';
+import { url } from './shared';
 import { growth } from '../lib/growth';
 
 const story: Story = {
@@ -63,6 +64,13 @@ const story: Story = {
     tab: 'Dec', when: 'December 9', title: 'Decide what the code may touch',
     lead: 'Write down which folder AI-written code may read. If a line reaches outside it, v0.71.0 refuses before anything runs.',
     labels: ['What it was granted: read ./data, nothing else', 'What the build says'],
+  },
+  hope: {
+    tab: 'Dec', when: 'Now', title: 'When you can no longer read it all, what do you trust?',
+    lead: 'I started this language over a weekend in March, and I am still making it. The code has outgrown what I can read. So I keep adding ways to check it without reading.',
+    line: ['To build a way', 'to trust software', 'that AI wrote.'],
+    why: 'AI writing software has already begun. The means of trusting that software are not all here yet. Making them is, I think, the work of this language.',
+    actions: [{ href: url.play, label: 'Try it in your browser' }, { href: '/advent/2026/', label: 'Advent Calendar' }],
   },
   advent: { title: 'The story goes on, one article a day', lead: 'Odd days show Almide running. Even days explain how the day before works. Through December 25.', open: 'Open the calendar', latest: 'Latest' },
   footer: `The graph is lines of Rust, from the history up to commit ${growth.commit}. The outputs come from running the released compilers: v0.64.0 for September, v0.71.1 for the rest. The April and August figures were recorded on the day. The text was drafted with an AI assistant and checked against that history.`,

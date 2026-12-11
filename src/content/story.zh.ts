@@ -1,4 +1,5 @@
 import type { Story } from './story';
+import { url } from './shared';
 import { growth } from '../lib/growth';
 
 const story: Story = {
@@ -63,6 +64,13 @@ const story: Story = {
     tab: '12 月', when: '12 月 9 日', title: '可以碰哪里，由你决定',
     lead: '可以写明 AI 写的代码能读哪个文件夹。只要有一行越界，v0.71.0 就会在运行之前拒绝。',
     labels: ['授予的权限：只能读 ./data', '构建的结果'],
+  },
+  hope: {
+    tab: '12 月', when: '现在', title: '读不完代码的那一天，该信任什么',
+    lead: '三月的一个周末开始做的语言，现在还在做。代码已经多到连我也读不完。于是，我一点点加上不用读也能确认的办法。',
+    line: ['为 AI 写的软件，', '造出可以信任的方法。'],
+    why: 'AI 写软件的时代已经开始，信任这些软件的方法却还没有齐备。我认为，把它造出来，就是这门语言的工作。',
+    actions: [{ href: url.play, label: '在浏览器中试用' }, { href: '/zh/advent/2026/', label: 'Advent Calendar' }],
   },
   advent: { title: '故事还在继续，每天一篇', lead: '单数日运行给你看，双数日解说前一天的原理。一直写到 12 月 25 日。', open: '打开日历', latest: '最新文章' },
   footer: `曲线是 Rust 代码行数，取自到 ${growth.commit} 为止的提交历史。输出来自实际运行当时发布的编译器：9 月用 v0.64.0，其余用 v0.71.1。4 月和 8 月的数字是当天的记录。文字由 AI 助手协助起草，并对照历史记录核查。`,
