@@ -6,10 +6,10 @@ const story: Story = {
   title: 'Almide — 274 days', description: 'From 10,000 lines to 780,000 in 274 days: what was thrown away, what shipped wrong, and what it turned into.',
   region: 'The story so far, as slides', tabs: 'Slides', prev: 'Previous slide', next: 'Next slide', count: 'of',
   mar: {
-    tab: 'Mar', when: 'March 28', title: 'Seven things thrown away in the first month',
-    lead: 'The first commit was March 7, and by the third day there were 10,000 lines. I kept adding and throwing away, and these two targets were left standing.',
-    items: [{ name: '++', version: 'v0.7.0' }, { name: 'uuid and crypto', version: 'v0.8.0' }, { name: 'JavaScript output', version: 'v0.9.0' }, { name: 'do blocks', version: 'v0.9.1' }, { name: 'newtype', version: 'v0.9.3' }, { name: 'implicit conversion', version: 'v0.9.4' }, { name: 'TypeScript output', version: 'v0.9.5' }],
-    left: 'Left standing', kept: ['Native', 'WebAssembly'],
+    tab: 'Mar', when: 'March 7', title: 'It began as a language AI would not get lost in',
+    lead: 'AI models mix up how each language says things: null, nil, None. So the first rule, on the first day, was one way to write each thing.',
+    from: 'README, March 7, 19:08. The name was still Selmite', line: ['Not a language for humans to write freely.', 'A language for AI to converge correctly.'],
+    pillars: [{ name: 'Predictable', means: 'few valid things can come next' }, { name: 'Local', means: 'what you need is nearby' }, { name: 'Repairable', means: 'an error points to one fix' }, { name: 'Compact', means: 'strict without being long' }],
   },
   apr: {
     tab: 'Apr', when: 'April 17', title: 'Errors began to name the line to add',
@@ -27,17 +27,17 @@ const story: Story = {
     ],
   },
   jun: {
-    tab: 'Jun', when: 'June 7', title: 'One program, two different answers',
-    lead: 'Only b was changed, yet on WebAssembly a changed too. That month every promise that the two outputs agree got a number, and evidence to go with it.',
+    tab: 'Jun', when: 'June 7', title: 'I changed b, and a changed too',
+    lead: 'One program, yet on WebAssembly a was 99 as well. That month every promise that the two outputs agree got a number, and evidence to go with it.',
     native: 'Native', wasm: 'WebAssembly', differ: 'is not equal to', fixed: 'Printed by v0.23.12 of May 31. Since v0.25.0 of June 7, both print 1.',
   },
   jul: {
-    tab: 'Jul', when: 'July 16', title: 'Then the safe version gave wrong answers',
-    lead: 'v0.29.0 made the verified compiler the default. It threw this write away, reported the build as verified, and said nothing.',
-    code: 'The program', printed: 'v0.29.0 printed', expected: 'v0.30.0 printed', said: 'and called the build “v1-verified”', fixed: 'the next day',
+    tab: 'Jul', when: 'July 16', title: 'It said “verified”, and it was wrong',
+    lead: 'This release made the verified compiler the default. It threw away the line that writes 9, and said nothing.',
+    stamp: 'v1-verified', shown: 'Printed by v0.29.0', fixed: 'It should be x is 9. Fixed the next day, in v0.30.0',
   },
   checks: {
-    tab: 'Jul', when: 'July 30', title: 'Sixteen green checks measured nothing',
+    tab: 'Jul', when: 'July 30', title: '16 checks passed. 0 measured anything.',
     lead: 'Afterwards I went through the checks themselves. Sixteen of them only said “passed”. Some of them:',
     passed: 'PASSED',
     cases: [

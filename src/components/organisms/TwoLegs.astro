@@ -26,12 +26,13 @@ const { text } = Astro.props;
   .fixed { grid-column: 1 / -1; color: var(--muted); }
   @container (max-width: 819px) { .legs :global(.row:nth-child(6)) { display: none; } }
   @container (max-width: 819px) and (max-height: 500px) { .fixed { display: none; } }
+  @container (min-width: 820px) and (max-width: 1000px) { .legs :global(.row) { padding-inline: 10px; } }
   @container (min-width: 820px) {
-    .legs { grid-template: minmax(0, 1fr) / 5fr 7fr; gap: 18px; max-height: none; }
-    .legs :global(pre) { display: grid; align-content: center; font-size: clamp(14px, min(1.5cqi, 3.6cqh), 21px); line-height: 1.7; }
-    .out > div { padding-inline: clamp(18px, 2.4cqi, 40px); }
+    .legs { grid-template: minmax(0, 1fr) / 4fr 8fr; gap: 18px; max-height: none; }
+    .legs :global(pre) { display: grid; align-content: center; font-size: clamp(11px, min(1.4cqi, 3.2cqh), 18px); line-height: 1.7; }
+    .out > div { padding-inline: clamp(18px, 2cqi, 36px); border-radius: 10px; }
     p { font-size: clamp(14px, min(1.35cqi, 3.2cqh), 19px); }
-    b { font-size: clamp(80px, min(13cqi, 32cqh), 210px); }
+    b { font-size: clamp(100px, min(19cqi, 46cqh), 320px); line-height: .95; }
     .sign { font-size: clamp(44px, 6cqi, 92px); }
   }
 </style>

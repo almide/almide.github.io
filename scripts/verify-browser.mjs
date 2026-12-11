@@ -118,10 +118,10 @@ try {
         for (const slide of document.querySelectorAll('[data-track] .slide')) {
           const box = slide.getBoundingClientRect();
           if (slide.scrollHeight > slide.clientHeight) found.push(`${slide.id} scrolls by ${slide.scrollHeight - slide.clientHeight}px`);
-          for (const el of slide.querySelectorAll('h1, h2, h3, p, b, li, a, s, code, figure, .exhibit div')) {
+          for (const el of slide.querySelectorAll('h1, h2, h3, p, b, li, a, s, code, figure, figcaption, blockquote, dt, dd, .exhibit div')) {
             const at = el.getBoundingClientRect();
             if (!at.width || el.closest('pre')) continue;
-            const holder = el.parentElement.closest('li, .exhibit div')?.getBoundingClientRect() ?? box;
+            const holder = el.parentElement.closest('li, figure, .exhibit div')?.getBoundingClientRect() ?? box;
             if (at.bottom > holder.bottom + 1 || at.right > holder.right + 1 || at.top < holder.top - 1) found.push(`${slide.id}: ${el.tagName} "${el.textContent.trim().slice(0, 24)}" leaves its box`);
           }
           for (const pre of slide.querySelectorAll('pre')) if (pre.scrollHeight > pre.clientHeight + 1 || pre.scrollWidth > pre.clientWidth + 1) found.push(`${slide.id}: code is cut`);

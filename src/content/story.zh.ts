@@ -6,10 +6,10 @@ const story: Story = {
   title: 'Almide — 274 天', description: '274 天，从 1 万行到 78 万行。舍弃了什么，错发了什么，又变成了什么。',
   region: '迄今为止的故事（幻灯片）', tabs: '幻灯片列表', prev: '上一页', next: '下一页', count: '/',
   mar: {
-    tab: '3 月', when: '3 月 28 日', title: '开始的那个月，就舍弃了 7 样东西',
-    lead: '第一次提交是 3 月 7 日，第三天已有 1 万行。不断添加，不断舍弃，到月底留下的目标就是这两个。',
-    items: [{ name: '++', version: 'v0.7.0' }, { name: 'uuid 和 crypto', version: 'v0.8.0' }, { name: 'JavaScript 输出', version: 'v0.9.0' }, { name: 'do 块', version: 'v0.9.1' }, { name: 'newtype', version: 'v0.9.3' }, { name: '隐式转换', version: 'v0.9.4' }, { name: 'TypeScript 输出', version: 'v0.9.5' }],
-    left: '留下来的', kept: ['原生', 'WebAssembly'],
+    tab: '3 月', when: '3 月 7 日', title: '开始做一门不让 AI 迷路的语言',
+    lead: 'AI 会把各种语言的写法混在一起，比如 null、nil 和 None。所以，第一条规则就是：同一个意思，原则上只有一种写法。',
+    from: '译自 3 月 7 日 18:59 第一次提交的规格书。当时的名字还是 Selmite', line: ['不是为了自由书写的语言，', '而是为了正确收敛的语言'],
+    pillars: [{ name: '可预测', means: '下一步能写的东西很少' }, { name: '就近可懂', means: '需要的信息就在旁边' }, { name: '可修复', means: '出错时，改法几乎只有一种' }, { name: '简短', means: '严格，但不冗长' }],
   },
   apr: {
     tab: '4 月', when: '4 月 17 日', title: '错误信息开始说出该加哪一行',
@@ -27,17 +27,17 @@ const story: Story = {
     ],
   },
   jun: {
-    tab: '6 月', when: '6 月 7 日', title: '同一个程序，给出了两个答案',
-    lead: '改的只是 b，在 WebAssembly 上 a 却也变了。这个月，我给“两种输出一致”的每条承诺编了号，并逐条附上证据。',
+    tab: '6 月', when: '6 月 7 日', title: '改了 b，a 也跟着变了',
+    lead: '同一个程序，在 WebAssembly 上 a 也成了 99。这个月，我给“两种输出一致”的每条承诺编了号，并逐条附上证据。',
     native: '原生', wasm: 'WebAssembly', differ: '不相等', fixed: '这是 5 月 31 日 v0.23.12 的输出。从 6 月 7 日的 v0.25.0 起，两边都是 1。',
   },
   jul: {
-    tab: '7 月', when: '7 月 16 日', title: '本该安全的版本，给出了错误答案',
-    lead: 'v0.29.0 把经过验证的编译器设为默认。它丢掉了这次写入，显示构建已验证，却没有任何提示。',
-    code: '程序', printed: 'v0.29.0 的输出', expected: 'v0.30.0 的输出', said: '构建显示为“v1-verified”', fixed: '第二天',
+    tab: '7 月', when: '7 月 16 日', title: '显示“已验证”，却给出了错误答案',
+    lead: '这一版把经过验证的编译器设为默认。它丢掉了写入 9 的那一行，却没有任何提示。',
+    stamp: 'v1-verified', shown: 'v0.29.0 的输出', fixed: '正确的是 x is 9。第二天的 v0.30.0 修好了',
   },
   checks: {
-    tab: '7 月', when: '7 月 30 日', title: '16 项绿色检查，什么都没有测',
+    tab: '7 月', when: '7 月 30 日', title: '16 项通过，0 项真的测过',
     lead: '之后，我回头检查了这些检查本身。其中 16 项只是显示“通过”。例如：',
     passed: '通过',
     cases: [

@@ -1,0 +1,8 @@
+---
+import C from './FirstLine.astro';
+import { story } from '../../content/story';
+import type { Lang } from '../../lib/lang';
+interface Props { lang: Lang }
+const t = story[Astro.props.lang];
+---
+<div style="height:400px"><C {...t.mar} /></div>
