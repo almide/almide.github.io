@@ -1,7 +1,0 @@
-effect fn main() -> Unit = {
-  var a = [1, 2, 3]
-  var b = a
-  b[0] = 99
-  println(int.to_string(a[0]))
-  println(int.to_string(b[0]))
-}

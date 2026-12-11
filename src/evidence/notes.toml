@@ -1,0 +1,3 @@
+[permissions]
+allow = ["IO.stdout", "FS.read"]
+fs = { read = ["./data"] }

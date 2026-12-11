@@ -1,9 +1,8 @@
 import type { Story } from './story';
-import { count, url } from './shared';
-import { growth, night } from '../lib/growth';
+import { growth } from '../lib/growth';
 
 const story: Story = {
-  title: 'Almide — 274 days', description: 'From 10,000 lines to 780,000 in 274 days: what was thrown away, what shipped wrong, and what it turned into.',
+  title: 'Almide — the story so far', description: 'March to December 2026: what became possible, month by month.',
   region: 'The story so far, as slides', tabs: 'Slides', prev: 'Previous slide', next: 'Next slide', count: 'of',
   mar: {
     tab: 'Mar', when: 'March 7', title: 'It began as a language AI would not get lost in',
@@ -12,9 +11,11 @@ const story: Story = {
     pillars: [{ name: 'Predictable', means: 'few valid things can come next' }, { name: 'Local', means: 'what you need is nearby' }, { name: 'Repairable', means: 'an error points to one fix' }, { name: 'Compact', means: 'strict without being long' }],
   },
   apr: {
-    tab: 'Apr', when: 'April 17', title: 'Errors began to name the line to add',
-    lead: 'The same mistake, given to two versions released two days apart. When an AI does the fixing, a line to paste beats an explanation.',
-    before: 'v0.14.5, April 15', after: 'v0.14.6, April 17',
+    tab: 'Apr', when: 'April 21', title: 'A language model ran in the browser',
+    lead: 'Day 46. The inference code is written in Almide, compiled to WebAssembly, and it ran a model with 1.7 billion parameters. Whisper speech recognition ran that month too.',
+    asked: 'The capital of Japan is', said: 'Tokyo',
+    stats: [{ value: '1.7 B', label: 'parameters in the model' }, { value: '32 KB', label: 'size of the program' }, { value: 'CPU only', label: 'no GPU involved' }],
+    link: { href: 'https://almide.github.io/bonsai-almide/', label: 'Open the demo (the model is 248 MB)' },
   },
   may: {
     tab: 'May', when: 'May 26', title: 'Speed, size, memory, proof. Four days.',
@@ -27,62 +28,43 @@ const story: Story = {
     ],
   },
   jun: {
-    tab: 'Jun', when: 'June 7', title: 'I changed b, and a changed too',
-    lead: 'One program, yet on WebAssembly a was 99 as well. That month every promise that the two outputs agree got a number, and evidence to go with it.',
-    native: 'Native', wasm: 'WebAssembly', differ: 'is not equal to', fixed: 'Printed by v0.23.12 of May 31. Since v0.25.0 of June 7, both print 1.',
+    tab: 'Jun', when: 'June 7', title: 'The same answer, wherever it runs',
+    lead: 'One source builds both native and WebAssembly. v0.25.0 numbered the 58 promises that the two agree, and tied each one to evidence that runs.',
+    ways: ['Native', 'WebAssembly', 'WebAssembly on Node.js'], same: 'All three print the same',
   },
   jul: {
-    tab: 'Jul', when: 'July 16', title: 'It said “verified”, and it was wrong',
-    lead: 'This release made the verified compiler the default. It threw away the line that writes 9, and said nothing.',
-    stamp: 'v1-verified', shown: 'Printed by v0.29.0', fixed: 'It should be x is 9. Fixed the next day, in v0.30.0',
-  },
-  checks: {
-    tab: 'Jul', when: 'July 30', title: '16 checks passed. 0 measured anything.',
-    lead: 'Afterwards I went through the checks themselves. Sixteen of them only said “passed”. Some of them:',
-    passed: 'PASSED',
-    cases: [
-      { name: 'output-parity', truth: 'Skipped itself on every run it ever had' },
-      { name: 'frees-churn', truth: 'Was never called by anything' },
-      { name: 'wasm cross-target', truth: 'Stopped halfway and reported a pass' },
-      { name: 'exercises', truth: 'Looked in a folder that no longer existed' },
-      { name: 'receipt.sh', truth: 'Wrote FAIL, then exited with success' },
-      { name: 'measured-TCB', truth: 'Copied the answer it was checking' },
-    ],
+    tab: 'Jul', when: 'July 15', title: 'Every build comes with a certificate',
+    lead: 'Since v0.29.0, each WebAssembly build has its certificates checked. That the checker counts correctly is backed by a proof a machine has verified.',
+    passed: 'PASSED', total: 'CERTIFIED — 44 of 44 accepted',
+    checks: [{ name: 'Ownership', asks: 'Every value is freed once and never used after' }, { name: 'Bounds', asks: 'Every list index is checked before the read' }, { name: 'Initialization', asks: 'Every slot is written before it is read' }, { name: 'Fields', asks: 'Every field access fits the record' }, { name: 'Names', asks: 'Everything that is used is defined' }, { name: 'Capabilities', asks: 'It reaches only what it declares' }],
   },
   aug: {
-    tab: 'Aug', when: 'August 6', title: 'The “!” you could skip became required',
-    lead: 'A “!” leaves the function on failure, and the compiler had been adding it silently. Not even the author could see where a function might end.',
-    before: 'v0.53.6, August 5: adds it silently, then stops midway', after: 'v0.55.0, August 6: refuses, and asks you to write it',
+    tab: 'Aug', when: 'August 8', title: '50 million lines in 0.95 seconds',
+    lead: 'Read 632 MB of text and report the lowest, mean and highest value per place. It runs in parallel with no threads or locks in the code, in 2 MB of memory.',
+    rows: [{ what: 'Read and add up line by line', seconds: 15.2, value: '15.2 s' }, { what: 'Split and update in one pass', seconds: 8.2, value: '8.2 s' }, { what: 'Divide the file, 8 at a time', seconds: 1.27, value: '1.27 s' }, { what: '12 at a time', seconds: 0.95, value: '0.95 s' }],
+    caption: 'Recorded on August 8 with a development build. M4 Pro Mac, native',
   },
   sep: {
-    tab: 'Sep', when: 'September 24', title: 'Right answers, and a steady leak',
-    lead: 'Only the path that leaves early on failure forgot to clean up. The answers were correct, so nothing showed until the memory was measured.',
-    rows: [
-      { version: 'v0.61.1', when: 'September 1', what: 'Leaving early cleans up nothing', mb: 192, value: '192 MB' },
-      { version: 'v0.62.0', when: 'September 8', what: 'Strings are cleaned up, the result’s wrapper is not', mb: 224, value: '224 MB' },
-      { version: 'v0.63.0', when: 'September 24', what: 'Everything is cleaned up', mb: 0.4375, value: '0.4 MB' },
-    ],
-    caption: 'WebAssembly memory after the same function fails one million times',
+    tab: 'Sep', when: 'September 27', title: 'An HTTP server, and this is all of it',
+    lead: 'v0.64.0 brought a router. A handler is an ordinary function, so it can be tested without starting a server.',
+    labels: ['Call it from a browser or curl', 'An unknown URL is a 404, with nothing to write'],
   },
   oct: {
-    tab: 'Oct', when: 'October 3', title: 'Three times, I threw away a part that worked',
-    lead: 'Each rebuild of the part that writes WebAssembly ended with the previous one deleted. The third still worked when v0.66.0 removed it. One place to fix is enough.',
-    items: [{ name: '1st', version: 'v0.9.0' }, { name: '2nd, 59,470 lines', version: 'v0.33.0' }, { name: '3rd, 28,033 lines', version: 'v0.66.0' }],
-    left: 'Left standing', kept: ['The 4th'],
+    tab: 'Oct', when: 'October 10', title: 'Hello World, all of it',
+    lead: 'This is the whole WebAssembly file that v0.67.0 writes, with nothing left out. The green part is “Hello, World!”.',
+    size: '325', unit: 'bytes', note: 'The printing and the memory handling are both in there. It runs as it is wherever WASI is available.',
   },
   nov: {
-    tab: 'Nov', when: 'November 7', title: 'It kept growing while I slept',
-    lead: 'Agents were writing it. The code doubled in ten weeks, past the point where I can read it. That is the problem the whole design is now about.',
-    value: count(night), label: 'commits between midnight and six in the morning', axis: 'Hour of the day, Japan time', chart: 'Commits by hour of the day',
+    tab: 'Nov', when: 'November 29', title: 'The standard library, checked one by one',
+    lead: 'For v0.70.0, each function was examined: the same answer on native and WebAssembly, no wasted copies, no memory left behind.',
+    label: 'functions inspected on both outputs',
   },
   dec: {
-    tab: 'Dec', when: 'December 5', title: 'The last thing I cut was the first goal',
-    lead: 'Give a strong model any language and it scores near full marks, so “easy to write” proved nothing. What matters is what happens when it gets something wrong.',
-    before: 'A language that is easy for AI to write',
-    after: 'A language that tells you when the AI is wrong, and what to fix',
-    actions: [{ href: url.play, label: 'Try it in your browser' }, { href: '/advent/2026/', label: 'Advent Calendar' }],
+    tab: 'Dec', when: 'December 9', title: 'Decide what the code may touch',
+    lead: 'Write down which folder AI-written code may read. If a line reaches outside it, v0.71.0 refuses before anything runs.',
+    labels: ['What it was granted: read ./data, nothing else', 'What the build says'],
   },
   advent: { title: 'The story goes on, one article a day', lead: 'Odd days show Almide running. Even days explain how the day before works. Through December 25.', open: 'Open the calendar', latest: 'Latest' },
-  footer: `Counts are from the commit history at ${growth.commit}, and the two outputs are from running the released compilers. The text was drafted with an AI assistant and checked against that history.`,
+  footer: `The graph is lines of Rust, from the history up to commit ${growth.commit}. The outputs come from running the released compilers: v0.64.0 for September, v0.71.1 for the rest. The April and August figures were recorded on the day. The text was drafted with an AI assistant and checked against that history.`,
 };
 export default story;

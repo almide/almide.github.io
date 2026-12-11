@@ -9,5 +9,4 @@ export const at = (day: number) => {
   return { x: (day / last) * 100, y: (lines / top) * 100 };
 };
 export const area = `M0 100 ${growth.lines.map(([d]) => { const p = at(d); return `L${p.x.toFixed(2)} ${(100 - p.y).toFixed(2)}`; }).join(' ')} L100 100Z`;
-export const night = growth.hours.slice(0, 6).reduce((a, b) => a + b, 0);
 export { growth };

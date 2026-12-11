@@ -1,3 +1,0 @@
-error[E041]: implicit propagation of this binding's value was removed
-  here: let r = get("zz")
-  hint: Write `expr!` to propagate

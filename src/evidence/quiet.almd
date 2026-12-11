@@ -1,8 +1,0 @@
-effect fn get(s: String) -> Int =
-  int.parse(s)!
-
-effect fn main() -> Unit = {
-  let r = get("zz")
-  println("still running")
-  println("${r}")
-}

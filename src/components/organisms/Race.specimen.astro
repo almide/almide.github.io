@@ -1,8 +1,8 @@
 ---
-import C from './ThenAndNow.astro';
+import C from './Race.astro';
 import { story } from '../../content/story';
 import type { Lang } from '../../lib/lang';
 interface Props { lang: Lang }
 const t = story[Astro.props.lang];
 ---
-<div style="height:400px"><C of="half" {...t.apr} /></div>
+<div style="height:420px"><C {...t.aug} /></div>

@@ -1,0 +1,13 @@
+import http
+
+effect fn hello(req: HttpRequest) -> HttpResponse = {
+  let name = http.param(req, "name") ?? "you"
+  http.response(200, "Hello, ${name}!")
+}
+
+effect fn main() -> Unit = {
+  let app = http.router([
+    http.route("GET /hello/{name}", hello),
+  ])!
+  http.serve(8080, app)!
+}

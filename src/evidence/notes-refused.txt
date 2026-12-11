@@ -1,0 +1,3 @@
+$ almide build
+error: capability violation: the program reaches what [permissions] does not allow
+  fs.read_text("/etc/hosts") (line 5): `/etc/hosts` is not in [permissions] fs.read
