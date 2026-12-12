@@ -148,6 +148,10 @@ try {
             if (at.bottom > holder.bottom + 1 || at.right > holder.right + 1 || at.top < holder.top - 1) found.push(`${slide.id}: ${el.tagName} "${el.textContent.trim().slice(0, 24)}" leaves its box`);
           }
           for (const p of slide.querySelectorAll('.exhibit p, .exhibit ul')) if (p.scrollHeight > p.clientHeight + 2 && getComputedStyle(p).display !== 'inline') found.push(`${slide.id}: text runs out of its panel`);
+          for (const row of slide.querySelectorAll('.race li')) {
+            const rail = row.querySelector('.rail').getBoundingClientRect(), value = row.querySelector('strong').getBoundingClientRect();
+            if (rail.right > value.left && rail.left < value.right && rail.bottom > value.top + 1 && rail.top < value.bottom - 1) found.push(`${slide.id}: the bar covers "${row.querySelector('strong').textContent}"`);
+          }
           for (const pre of slide.querySelectorAll('pre')) if (pre.scrollHeight > pre.clientHeight + 1 || pre.scrollWidth > pre.clientWidth + 1) found.push(`${slide.id}: code is cut`);
         }
         return found;
