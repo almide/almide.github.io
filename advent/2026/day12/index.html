@@ -290,7 +290,7 @@ return_call $size      <span class="c">;; jump. It does not come back here</span
 <h2 id="sec-11">The weight of one character</h2>
 <p>For a person or an AI, writing <code>!</code> is one character. For the compiler, it is one more exit from the function. It counts what is held at that point, writes the instructions that release it, reads back the instructions it wrote, and has another program count the record.</p>
 <p>Back when it could be left out, the person who wrote the code could not see that exit. For a while after it was made visible, the compiler was forgetting to clean up. Now no exit gets through until the sum balances. Even so, things can be forgotten outside the sum, so I have not stopped running and counting either.</p>
-<p>Tomorrow is "The types are right, and the compiler still says no".</p>
+<p>Tomorrow is "How one line of code becomes a tree".</p>
 <details><summary>Conditions for the runs (for anyone who wants to try it themselves)</summary>
 <p>Everything was run on December 11, 2026 on an M4 Pro Mac. All the compilers are release binaries from GitHub Releases.</p>
 <p>The two programs at the start are the result of <code>almide 0.53.6</code>, released on August 5, run natively (<code>almide run</code>). Leaving out <code>!</code> became a warning in 0.54.0 (August 6) and an error in 0.55.0 (the same day). The results of placing it in 10 places are also from 0.53.6.</p>
