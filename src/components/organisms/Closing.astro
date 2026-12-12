@@ -2,9 +2,11 @@
 import Button from '../atoms/Button.astro';
 interface Props { line: string[]; why: string; actions: { href: string; label: string }[] }
 const { line, why, actions } = Astro.props;
+// When two pieces share a row, words that use spaces need one between them. Japanese and Chinese do not.
+const spaced = (i: number) => i > 0 && /[A-Za-z0-9.,]$/.test(line[i - 1]) && /^[A-Za-z0-9]/.test(line[i]);
 ---
 <div class="closing">
-  <blockquote>{line.map(l => <span>{l}</span>)}</blockquote>
+  <blockquote>{line.map((l, i) => <>{spaced(i) && ' '}<span>{l}</span></>)}</blockquote>
   <p>{why}</p>
   <div class="actions">{actions.map((a, i) => <Button href={a.href} on="flood" kind={i ? 'line' : 'solid'}>{a.label}</Button>)}</div>
 </div>
