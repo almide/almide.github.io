@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>写下一个“!”，编译器要收拾什么 — Almide</title>
+<meta name="description" content="Almide 是我以由 AI 来写为前提做的语言。到今年 8 月为止，下面这 2 个程序在这门语言里都能通过编译。最前面的 2 行一模一样。">
+<meta property="og:title" content="写下一个“!”，编译器要收拾什么">
+<meta property="og:description" content="Almide 是我以由 AI 来写为前提做的语言。到今年 8 月为止，下面这 2 个程序在这门语言里都能通过编译。最前面的 2 行一模一样。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day12/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day12/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day12">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day12/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day12/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day12/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day12/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day12" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day12/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 12 天 · 2026 年 12 月 12 日</span></p>
+    <h1>写下一个“!”，编译器要收拾什么</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 12 天。</p>
+<p>Almide 是我以由 AI 来写为前提做的语言。到今年 8 月为止，下面这 2 个程序在这门语言里都能通过编译。最前面的 2 行一模一样。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">r</span> <span class="tok-operator">=</span> <span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-string">"zz"</span><span class="tok-operator">)</span>
+<span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"走过了这里"</span><span class="tok-operator">)</span>
+<span class="tok-keyword">match</span> <span class="tok-variable">r</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">v</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"ok </span><span class="tok-interp">${</span><span class="tok-variable">v</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">),</span>
+  <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">e</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"接到了: </span><span class="tok-interp">${</span><span class="tok-variable">e</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">),</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">r</span> <span class="tok-operator">=</span> <span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-string">"zz"</span><span class="tok-operator">)</span>
+<span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"走过了这里"</span><span class="tok-operator">)</span>
+<span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">r</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span></code></pre>
+<p><code>get</code> 是把字符串变成数的函数，<code>"zz"</code> 变不了，所以会失败。我用当时的编译器（0.53.6）运行了它们。这是第 1 个的输出。</p>
+<pre data-title="output" tabindex="0"><code>走过了这里
+接到了: invalid digit found in string</code></pre>
+<p>第 2 个是这样。</p>
+<pre data-title="output" tabindex="0"><code>Error: invalid digit found in string</code></pre>
+<p><code>走过了这里</code> 没有输出。程序在第 1 行就结束了。只改写了第 3 行，第 1 行就变得会停下。</p>
+<p><code>!</code> 是一个标记，意思是失败了就从这里离开函数。<a href="https://almide.github.io/zh/advent/2026/day11/">昨天</a>介绍了它的写法。到 8 月为止，这个标记可以省略，编译器会替你加上。第 2 个程序在第 1 行结束，是因为加进了一个没有写的 <code>!</code>。</p>
+<p>今天来挖一挖 <code>!</code> 的里面。先写为什么不再允许省略。然后一直下到输出的 Wasm 指令，看编译器从 <code>!</code> 这 1 个字符做出了什么。中途离开的路，需要收拾。在忘了收拾的那段时间，失败 100 万次，内存涨到了 192 MB。修好之后，还剩下 1 个只读源代码发现不了的遗漏。</p>
+<h2 id="sec-1">想要盒子，还是想要里面的东西</h2>
+<p>可能失败的函数，会把结果装进叫 <code>Result</code> 的盒子里返回。成功的话里面是内容，失败的话里面是理由。<code>!</code> 会打开这个盒子。有内容就取出来，里面是失败的话，就返回盒子并离开函数。</p>
+<p>要让人可以省略，编译器就必须决定“这里需要 <code>!</code>”。可是，也有人想原样接收盒子，就是用 <code>match</code> 分成成功和失败的时候。</p>
+<p>只看 <code>let r = get("zz")</code> 这一行，分不出是哪一种。所以当时的编译器会看后面的行。如果 <code>r</code> 后来被分成 <code>ok</code> 和 <code>err</code>，就认为想要的是盒子，什么都不做。如果没有分，就认为想要的是内容，加上 <code>!</code>。开头改了第 3 行，第 1 行就停下，原因就在这里。</p>
+<h3>每多一条线索，停下的地方就会移动</h3>
+<p>这个推测，光是 6 月就修了 9 次。把修改的内容排在一起，可以看出要看的线索在不断增加。</p>
+<ul><li>写了类型，就按类型来</li><li>没有类型，就看后面的行怎么使用它</li><li>是参数的话，就看要传给的函数接不接收盒子</li><li>在记录或列表里的话，就看要放进去的地方是什么类型</li></ul>
+<p>每一条都是为了修复找到的缺陷，单独看都说得通。但是，每多一条线索，写的人在不知情的情况下改变 <code>!</code> 有无的地方，也就多了一处。只是补写类型，也会改变。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">r</span> <span class="tok-operator">=</span> <span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-string">"zz"</span><span class="tok-operator">)</span>                        <span class="tok-comment">// 失败的话，在这里结束</span>
+<span class="tok-keyword">let</span> <span class="tok-variable">r</span><span class="tok-operator">:</span> <span class="tok-type">Result</span><span class="tok-operator">[</span><span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-type">String</span><span class="tok-operator">]</span> <span class="tok-operator">=</span> <span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-string">"zz"</span><span class="tok-operator">)</span>   <span class="tok-comment">// 接收盒子，继续往下走</span></code></pre>
+<p>写类型，通常是为了确认。在这里，它却在切换程序停不停。</p>
+<p>8 月，我把同样的 <code>get("zz")</code> 换着地方全部试了一遍。表 1 是今天用当时的和现在的编译器再跑一次的结果。</p>
+<p class="tcap"><strong>表 1：不写 <code>!</code>，直接放 <code>get("zz")</code> 的时候</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>放的地方</th><th>0.53.6（8 月）</th><th>现在</th></tr></thead><tbody><tr><td>单独放一行</td><td>通过</td><td>错误</td></tr><tr><td><code>let r = get("zz")</code></td><td>通过</td><td>错误</td></tr><tr><td><code>if</code> 的条件</td><td>通过</td><td>错误</td></tr><tr><td><code>match</code> 的对象（下面是 <code>42</code> 之类）</td><td>通过</td><td>错误</td></tr><tr><td>嵌入字符串 <code>"${get("zz")}"</code></td><td>通过</td><td>错误</td></tr><tr><td>函数的参数、管道、记录、列表、元组</td><td>错误</td><td>错误</td></tr></tbody></table></div>
+<p>报错的地方不用担心，因为编译器会拦住。让人头疼的是能通过的那 5 处。只有失败的时候，函数才在那里结束。而会结束这件事，哪一行都没有写。</p>
+<h3>不是改进推测，而是不再推测</h3>
+<p>想要的是盒子还是里面的东西，只有写的人脑子里才知道。不管加多少线索，都可能猜错，而且猜错了也能通过构建。</p>
+<p>也可以在所有地方都自动加上。Java 和 Python 的异常接近这种做法。调用失败了，不管写在哪里都会离开。但是 Almide 的盒子是值，可以存进变量，也可以排进列表。如果在哪里都打开，就没法存了。</p>
+<p>剩下的办法，和 Rust 的 <code>?</code>、Swift 的 <code>try</code> 一样，就是在可能离开的地方一定要写标记。现在的编译器，分不清的时候不会加 <code>!</code>，而是停下来。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E041]</span>: implicit propagation of this binding's value was removed — this value is a Result
+  <span class="g">hint</span>: ... Write `expr!` to propagate, or consume the Result as a value (`??`, `?`, match ok/err).</code></pre>
+<p>这样一来，可能中途离开的行，一定能看到 <code>!</code>。那么，编译器从这个 <code>!</code> 做出了什么呢？</p>
+<h2 id="sec-2">盒子是内存上的 28 字节</h2>
+<p>Almide 输出的 Wasm 里没有垃圾回收器。放在内存里的每个值，开头都带着引用计数，也就是现在有几个地方在用它。多一个地方用就加 1，用完了就减 1，变成 0 就归还内存。Swift 和 Python 也用同样的机制。</p>
+<p><code>Result</code> 的盒子，也以这个形式放在内存里（图 1）。</p>
+<figure><a href="../images/almide-advent-2026-day12-box.zh-CN.png"><img src="../images/almide-advent-2026-day12-box.zh-CN.png" alt="Result 的盒子在内存里的排列。从开头起是引用计数、长度、容量、标签、内容。成功的盒子标签是 0，内容是 42。失败的盒子标签是 1，内容是理由字符串所在的地址" loading="lazy"></a><figcaption>图 1：返回 <code>Int!</code> 的函数的成功的盒子和失败的盒子</figcaption></figure>
+<p>开头的 3 个是每个值都有的头部，各 4 字节。后面是表示成功还是失败的标签，0 是成功，1 是失败。失败的盒子里装的不是理由字符串本身，而是它所在的地址。也就是说，丢掉失败的盒子时，不只是盒子，里面的字符串也要放手 1 次。</p>
+<p>把引用计数减 1 的函数，在 Wasm 里是这样的（变量和函数的编号换成了名字，从处理盒子的那个函数里抽出了要点）。</p>
+<pre data-title="wat" tabindex="0"><code>(func $release (param $p i32)
+  ...
+  local.get $p
+  i32.load               <span class="c">;; 现在的引用计数</span>
+  i32.const 1
+  i32.sub
+  local.set $n
+  ...                    <span class="c">;; 变成 -1，说明放手了两次。在这里停下</span>
+  local.get $p
+  local.get $n
+  i32.store
+  local.get $n
+  i32.eqz
+  if                     <span class="c">;; 变成 0 了</span>
+    ...                  <span class="c">;; 标签是 1 的话，里面的字符串也放手</span>
+    local.get $p
+    call $free           <span class="c">;; 归还内存</span>
+  end)</code></pre>
+<p>归还的内存，下次生成同样大小的值时会重新使用。所以，只要加的次数和减的次数总是相同，重复多少次内存都不会增加。问题在于能不能让它们总是相同。</p>
+<h2 id="sec-3">写下 1 个 <code>!</code>，函数就多 1 个出口</h2>
+<p>这是检查 3 个字符串再连起来的函数。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span><span class="tok-operator">!</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)</span> <span class="tok-operator">&gt;</span> <span class="tok-number">3</span> <span class="tok-keyword">then</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">to_upper</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span> <span class="tok-keyword">else</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"short: </span><span class="tok-interp">${</span><span class="tok-variable">s</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">three</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">c</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span><span class="tok-operator">!</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">x</span> <span class="tok-operator">=</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">)!</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">y</span> <span class="tok-operator">=</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">)!</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">z</span> <span class="tok-operator">=</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">c</span><span class="tok-operator">)!</span>
+  <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">x</span><span class="tok-interp">}</span><span class="tok-string">-</span><span class="tok-interp">${</span><span class="tok-variable">y</span><span class="tok-interp">}</span><span class="tok-string">-</span><span class="tok-interp">${</span><span class="tok-variable">z</span><span class="tok-interp">}</span><span class="tok-string">"</span>
+<span class="tok-operator">}</span></code></pre>
+<p><code>three</code> 有 4 个出口：从 <code>!</code> 离开的 3 个，和走到最后的 1 个。离开函数的时候，必须把那个时刻拿着的东西全部放手。用 C 来写的话，就是每个出口都要改变 <code>goto cleanup</code> 跳到哪里。</p>
+<p>从第 1 个 <code>!</code> 输出的指令，原样放在这里。</p>
+<pre data-title="wat" tabindex="0"><code>local.get $box1
+i32.load offset=12     <span class="c">;; 读标签</span>
+i32.const 0
+i32.ne
+if                     <span class="c">;; 不是 0，就是失败</span>
+  local.get $box1
+  call $retain         <span class="c">;; 盒子要还给调用的一方，所以加 1</span>
+  local.get $a
+  call $release
+  local.get $b
+  call $release
+  local.get $c
+  call $release
+  local.get $box1
+  call $release
+  local.get $box1
+  return
+end</code></pre>
+<p>看标签，失败的话就把拿着的东西放手，再返回盒子。<code>!</code> 的真面目就是这些。失败的 <code>check(a)</code> 返回的盒子，不会重新生成，而是原样交给调用的一方。</p>
+<p>那么，第 2 个 <code>!</code> 要放手什么呢？它在生成 <code>x</code> 之后，所以在刚才的 4 个之外，又加上 <code>x</code> 和第 2 个盒子。第 3 个再加上 <code>y</code> 和第 3 个盒子（图 2）。</p>
+<figure><a href="../images/almide-advent-2026-day12-exits.zh-CN.png"><img src="../images/almide-advent-2026-day12-exits.zh-CN.png" alt="three 里面各个值存活期间的图。a、b、c 从一开始就有，盒子 1 从第 1 次调用开始，x、盒子 2、y、盒子 3、z 依次在后面开始。从第 1 个 ! 离开要放手 4 个，第 2 个是 6 个，第 3 个是 8 个，走到最后是 9 个" loading="lazy"></a><figcaption>图 2：<code>three</code> 里面拿着的东西，和 4 个出口</figcaption></figure>
+<p>横条是拿着那个值的期间。竖线是出口，竖线穿过几根横条，就需要几条放手的指令。4 个、6 个、8 个、9 个。哪个出口都不能照抄前一个出口。</p>
+<p>多放手 1 个，就会弄坏还在使用的值。忘了 1 个，就会漏掉那么多内存。写了 3 个 <code>!</code> 的人，这两种都看不到。数清楚是编译器的工作。</p>
+<h2 id="sec-4">失败和成功差不多一样快</h2>
+<p>这种做法有明显的好处。<code>!</code> 只是看标签再分岔。它没有异常那样沿着调用历史往回找接收者的机制。</p>
+<p>我用其他语言也写了和 <code>three</code> 一样的处理，各运行了 100 万次（表 2）。C++、JavaScript 和 Python 是抛出异常再接住，Rust 用的是 <code>Result</code> 和 <code>?</code>。</p>
+<p class="tcap"><strong>表 2：100 万次所花的时间</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>写法</th><th>全部成功</th><th>全部失败</th></tr></thead><tbody><tr><td>C++（异常）</td><td>0.03 秒</td><td>4.6 秒</td></tr><tr><td>JavaScript（异常）</td><td>0.05 秒</td><td>1.2 秒</td></tr><tr><td>Python（异常）</td><td>0.19 秒</td><td>0.40 秒</td></tr><tr><td>Rust（<code>Result</code>）</td><td>0.09 秒</td><td>0.06 秒</td></tr><tr><td>Almide（Wasm）</td><td>0.12 秒</td><td>0.09 秒</td></tr><tr><td>Almide（原生）</td><td>0.08 秒</td><td>0.05 秒</td></tr></tbody></table></div>
+<p>转成大写的处理和连接字符串的方式，每种语言都不同，所以竖着比较得不出速度的排名。想请大家看的是横向的差。</p>
+<p>C++ 的异常，做成了只要不失败就不用付出任何代价。只有成功的话，这张表里最快的是 C++。相应地，抛出时的工作很重，只有失败的话花了 100 倍以上的时间。JavaScript 的时间里，还包括每次生成 <code>Error</code> 时记录调用历史的部分。</p>
+<p>Rust 和 Almide，失败的时候反而稍快一些，因为少了最后一行连接字符串的工作。像读取配置文件这样很少失败的处理，用哪种都没关系。像检查输入这样，失败也是正常结果的处理，这个差就有意义了。</p>
+<p>不过，快只有在收拾得正确的前提下才算数。</p>
+<h2 id="sec-5">忘了收拾的时候，内存到了 192 MB</h2>
+<p>我用现在还在分发的旧编译器，让同样的 <code>three</code> 失败了 100 万次。这是结束时内存的大小（图 3）。</p>
+<figure><a href="../images/almide-advent-2026-day12-memory.zh-CN.png"><img src="../images/almide-advent-2026-day12-memory.zh-CN.png" alt="失败 100 万次之后的内存。0.61.1 中途的出口什么都不放手，192 MB。0.62.0 会放手字符串，但盒子还留着，224 MB。0.63.0 全部放手，0.4 MB" loading="lazy"></a><figcaption>图 3：失败 100 万次之后的内存。开始时都是 0.4 MB</figcaption></figure>
+<p>9 月 1 日发布的 0.61.1，从同样的第 1 个 <code>!</code> 输出的指令，只有这些。</p>
+<pre data-title="wat" tabindex="0"><code>if
+  local.get $box1
+  return
+end</code></pre>
+<p>放手的指令 1 条也没有。走到最后一行的话，<code>a</code> <code>b</code> <code>c</code> <code>x</code> <code>y</code> <code>z</code> 是会放手的。只有中途离开的路被忘掉了。返回的答案是对的，所以看输出也发现不了。1 次泄漏大约 200 字节，如果是短小的程序，到结束为止谁都不会觉得有问题。有麻烦的是像服务器那样一直运行，又不断收到会失败的输入的程序。</p>
+<p>1 周后的 0.62.0，在中途的出口也会放手字符串了。可是内存没有减少。这次是没有放手盒子。盒子在最后一行也被忘掉了，所以只重复成功 100 万次，同样是 224 MB。连盒子也收拾好，是在 9 月 24 日的 0.63.0。从那以后，失败 100 万次也一直是 0.4 MB。</p>
+<h2 id="sec-6">不再逐个出口去数，改成了减法</h2>
+<p>调查 0.61.1 的泄漏时，找到了 3 个同样形状的缺陷。失败后离开的时候。转到别的函数时，中途生成的值。同样是转过去时，标准库函数的参数。要放手的东西的清单，是按离开方式用不同的代码生成的，各有各的忘法。</p>
+<p>在忘掉的地方补上，这 3 个就修好了。但是，下一个添加新的离开方式的人，又会忘掉什么。</p>
+<p>所以，我决定让 1 个函数来决定函数的所有离开方式。想法是下面这个等式。</p>
+<pre data-title="output" tabindex="0"><code>现在拿着的东西 ＝ 在这里放手的东西 ＋ 带到后面的东西</code></pre>
+<p>它不是去列举要放手的东西，而是从拿着的全部开始，分成 2 份。如果有东西哪一份都没进，等式就对不上。忘了放手，正好就是“哪一份都没进的东西”。</p>
+<p>不经过这个函数就写 <code>return</code> 的代码，会被编译器自己的 CI 拒绝。这是个简单的检查，逐个找出输出 <code>return</code> 的地方，确认紧挨着的上面有没有调用这个函数。以后添加离开方式的人，不需要知道到这里为止的来龙去脉。</p>
+<h3>离开的方式有 5 种</h3>
+<p>合并成 1 个之后，发现 Almide 的函数有 5 种离开方式（表 3）。</p>
+<p class="tcap"><strong>表 3：函数的离开方式，和那时放手的东西</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>离开方式</th><th>源代码里的样子</th><th>放手的东西</th></tr></thead><tbody><tr><td>走到最后</td><td>返回最后一行的值</td><td>全部</td></tr><tr><td>失败后离开</td><td><code>check(a)!</code></td><td>全部</td></tr><tr><td>按条件先离开</td><td><code>guard 条件 else 值</code></td><td>全部</td></tr><tr><td>转到别的函数</td><td>最后一行是 <code>size(up)</code></td><td>转过去之前，全部</td></tr><tr><td>整个程序结束</td><td><code>main</code> 里的 <code>!</code></td><td>什么都不放手</td></tr></tbody></table></div>
+<p>最后一行不是写错了。在 <code>main</code> 里失败的话，程序会输出理由并结束。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">up</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">to_upper</span><span class="tok-operator">(</span><span class="tok-string">"zz"</span><span class="tok-operator">)</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">y</span> <span class="tok-operator">=</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">up</span><span class="tok-operator">)!</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-variable">y</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>Error: short: ZZ</code></pre>
+<p>这时，<code>up</code> 和盒子都不放手。程序结束，内存就一起消失了。一个一个归还，只会让结束变慢。用等式来说，就是把全部都放进了“带到后面的东西”。不是忘了，而是决定要带过去，所以等式仍然成立。</p>
+<h3>先收拾，再跳</h3>
+<p>第 4 行的“转到别的函数”，是需要注意顺序的离开方式。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">jump</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">up</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">to_upper</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)</span>
+  <span class="tok-function">size</span><span class="tok-operator">(</span><span class="tok-variable">up</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>最后一行是对别的函数的调用。<code>size</code> 返回的值，原样成为 <code>jump</code> 的值。从 <code>size</code> 回来之后，<code>jump</code> 已经没有事情要做了。那样的话，就不用调用再回来，而可以先把 <code>jump</code> 收好，再跳到 <code>size</code>。这叫尾调用，Wasm 有专用的指令 <code>return_call</code>。</p>
+<p>只是，跳过去就不会回来。收拾要在跳之前做完。</p>
+<pre data-title="wat" tabindex="0"><code>local.get $up          <span class="c">;; 传给 size 的参数</span>
+call $retain           <span class="c">;; 为传过去的那份加 1</span>
+local.get $up
+local.get $s
+call $release
+local.get $up
+call $release          <span class="c">;; 放手自己的那份</span>
+return_call $size      <span class="c">;; 跳。不会回到这里</span></code></pre>
+<p><code>up</code> 是 <code>size</code> 接下来要读的字符串，却在跳之前放手了。因为先加了 1，所以减 1 也不会变成 0，<code>size</code> 的那份还留着。把这个顺序反过来，<code>size</code> 读到的就是已经丢掉的字符串。</p>
+<p>0.61.1 在这里也忘了收拾。它没有在跳之前收拾，而是把收拾的指令放在了跳之后、谁也走不到的地方。100 万次，内存涨到了 48 MB。现在一直是 0.4 MB。</p>
+<p>守住顺序，就有收获。跳到自己的递归，不管重复多少次，调用都不会变深。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">down</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">label</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">!</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">guard</span> <span class="tok-variable">n</span> <span class="tok-operator">&gt;</span> <span class="tok-number">0</span> <span class="tok-keyword">else</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">label</span><span class="tok-operator">))</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">next</span> <span class="tok-operator">=</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">label</span><span class="tok-interp">}</span><span class="tok-string">!"</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">cut</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">next</span><span class="tok-operator">,</span> <span class="tok-number">4</span><span class="tok-operator">)</span>
+  <span class="tok-function">down</span><span class="tok-operator">(</span><span class="tok-variable">n</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-variable">cut</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>每一圈生成 2 个字符串，再调用自己。我用 <code>down(10000000, "abcd")</code>，也就是 1,000 万层的递归来运行它。0.3 秒就结束了，内存一直是 0.4 MB，没有增加。生成的 2,000 万个字符串，每个用完就放手，重复使用着同一块内存。</p>
+<h2 id="sec-7">收拾还没有生成的值</h2>
+<p>出口由 1 个等式来决定，离开的方式也齐了。我以为这就结束了。直到 11 月，在下面这种形状里找到了泄漏。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">walk</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">acc</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">!</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">m</span> <span class="tok-operator">=</span> <span class="tok-function">step</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)!</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">s</span> <span class="tok-operator">=</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">m</span><span class="tok-interp">}</span><span class="tok-string">:</span><span class="tok-interp">${</span><span class="tok-variable">acc</span><span class="tok-interp">}</span><span class="tok-string">:0123456789"</span>
+  <span class="tok-function">walk</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">,</span> <span class="tok-variable">acc</span> <span class="tok-operator">+</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>从第 1 行的 <code>!</code> 离开时，该放手什么呢？<code>s</code> 还没有生成。<code>n</code>、<code>acc</code> 和 <code>m</code> 是数，不需要收拾。看起来剩下的只有 <code>step(n)</code> 返回的盒子。</p>
+<p>正确答案里有 <code>s</code>。</p>
+<p>最后一行是对自己的尾调用。编译器会把它变成循环。于是，在源代码里位于上面的第 1 行，运行的时候就成了“上一圈最后一行的下一行”（图 4）。</p>
+<figure><a href="../images/almide-advent-2026-day12-loop.zh-CN.png"><img src="../images/almide-advent-2026-day12-loop.zh-CN.png" alt="walk 变成循环之后 2 圈的图。第 1 圈 step(n)! 成功，生成字符串 s，回到开头。第 2 圈 step(n)! 失败并离开，所以既走不到生成 s 的那行，也不会回到开头。第 1 圈的 s 还留着" loading="lazy"></a><figcaption>图 4：从第 2 圈的第 1 行离开，第 1 圈的 <code>s</code> 就留下了</figcaption></figure>
+<p>第 1 圈生成的 <code>s</code>，本来打算在第 2 圈生成新的 <code>s</code> 时换下来再放手。所以回到开头的时候，把它放进了“带到后面的东西”。等式是成立的。可是，从第 2 圈的 <code>!</code> 离开的话，替换的机会就不会来。带过去的东西，没有人接收。</p>
+<p>错的是等式的左边。“现在拿着的东西”，是按源代码里写的顺序来数的。在第 1 行的时候，<code>s</code> 还没有出现，所以没有算进拿着的东西里。</p>
+<p>这是修好之后的指令。</p>
+<pre data-title="wat" tabindex="0"><code>loop
+  ...                  <span class="c">;; 调用 step(n)，接收盒子</span>
+  if                   <span class="c">;; 失败</span>
+    local.get $box
+    call $retain
+    local.get $box
+    call $release
+    local.get $s       <span class="c">;; 在源代码里，是这下面才生成的值</span>
+    call $release
+    local.get $box
+    return
+  end
+  ...                  <span class="c">;; 在这里生成 s</span></code></pre>
+<p>从第 1 圈的 <code>!</code> 离开时会怎样呢？<code>$s</code> 里还什么都没有。Wasm 的变量，一开始一定是 0。而 <code>$release</code> 拿到 0，什么都不做就返回。第 1 圈也好，第 2 圈也好，同样的指令就够了。不需要判断是第几圈的分岔。</p>
+<p>让 <code>walk</code> 失败 20 万次，0.69.0 涨到了 7 MB。从 0.70.1 起，一直是 0.4 MB。最先发现的地方是 <code>json.parse</code> 里面。读取表情符号后面跟着某种固定形式的字符的字符串时，每 1 组会漏掉 1 个。</p>
+<h2 id="sec-8">不相信编译器的说法</h2>
+<p>就算把等式集中到 1 处，写出指令的地方也可能出错。等式本身也错过，就像刚才写的那样。所以，我放了 2 道确认。</p>
+<h3>重新读一遍写出的 Wasm</h3>
+<p>第 1 道在编译器里面。每写出 1 个函数，就把那些字节再读一遍，找出所有出口。然后核对每个出口有没有按决定好的放手。哪怕少 1 个，也会停下，不输出 Wasm。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E083]</span>: an exit leaves a released credit undecremented
+  --&gt; fn `helper`
+   = value: local `xs`
+   = expected: release before the epilogue return
+   = emitted: none
+   = compiler contract failure; no artifact emitted</code></pre>
+<p>这不是对写代码的人的抱怨，而是编译器申报自己缺陷的错误。不出现才是对的，所以我故意弄坏，来确认它是不是真的会出现。编译器的测试里有“不放手第 1 个”的开关，打开就会得到上面的错误。</p>
+<p>这一道能找到的，是决定的和写出的不一致。如果决定本身就错了，它会放过去。</p>
+<h3>让另一个程序来数放手的记录</h3>
+<p>第 2 道在编译器外面。编译器会和 Wasm 一起，写出怎样处理每个值的记录。另一个叫 <code>almide-verify</code> 的程序读取它，决定通过还是不通过。</p>
+<p>来看一个连着写了 2 个 <code>!</code> 的函数里，第 2 个盒子的记录。</p>
+<pre data-title="output" tabindex="0"><code>ib{admx|}d</code></pre>
+<p>1 个字符是 1 件事。</p>
+<ul><li><code>i</code>：生成了。引用计数变成 1</li><li><code>b</code>：读了。数不变</li><li><code>a</code>：多了 1 个使用的地方</li><li><code>d</code>：放手了</li><li><code>m</code>：交给了调用的一方。自己的那份减 1</li><li><code>x</code>：离开了函数</li></ul>
+<p><code>{ | }</code> 是路的分岔，左边是失败的路，右边是成功的路。刚才 Wasm 里 <code>if</code> 的内容，变成了 <code>admx</code> 这 4 个字符。加 1，放手 1 个，返回盒子，离开。</p>
+<p>检查会按每条路从头开始数，看是不是以 0 结束（图 5）。</p>
+<figure><a href="../images/almide-advent-2026-day12-tally.zh-CN.png"><img src="../images/almide-advent-2026-day12-tally.zh-CN.png" alt="按每条路来数记录的图。失败后离开的路是 i b a d m x，数是 1、1、2、1、0、0，通过。成功后继续的路是 i b d，数是 1、1、0，通过。忘了一个 d 的路是 i b a m x，数是 1、1、2、1、1，剩下 1，所以拒绝" loading="lazy"></a><figcaption>图 5：来数 <code>ib{admx|}d</code>。忘掉的 <code>d</code>，最后会留下 1</figcaption></figure>
+<p>中途低于 0，就是放手过多。最后剩下 1 以上，就是忘了放手。这是小学生也会的数法，所以检查的程序可以写得很小。因为小，就能证明数法是正确的。用叫 Rocq 的证明软件写下的定理，只有 1 句。</p>
+<pre data-title="coq" tabindex="0"><code>Theorem check_sound :
+  forall ops, check ops = true -&gt; no_double_free ops /\ no_leak ops.</code></pre>
+<p>意思是，不管是什么记录 <code>ops</code>，只要检查通过了，就不会放手两次，也不会泄漏。对于有分岔和循环的记录，也有同样形式的定理。编译器的内部，在这个定理里哪里都没有出现。不管编译器怎么出错，只要留在记录里，就会被拦住。</p>
+<h3>用 428 种方式弄坏，会不会全部被拒绝</h3>
+<p>就算有证明，实际运行的检查是不是那样，又是另一回事。我穷举地试了一遍。</p>
+<p>把这篇文章的例子集中起来的程序，由 24 个函数组成，它的记录里“生成”“增加”“交出”“放手”的字符一共有 214 个。我把只删掉 1 个字符的，和只把 1 个字符变成两个的，全部做出来交给检查（表 4）。</p>
+<p class="tcap"><strong>表 4：只改变记录的 1 个字符来检查的结果</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>改法</th><th>试的数量</th><th>拒绝的数量</th></tr></thead><tbody><tr><td>删掉 1 个字符</td><td>214</td><td>214</td></tr><tr><td>把 1 个字符变成两个</td><td>214</td><td>214</td></tr></tbody></table></div>
+<p>428 种全部被拒绝了。记录里不管哪 1 处忘了放手，或者放手了两次，都会在这里停下。“读了”的 <code>b</code> 和计数无关，所以没有算进这个数。<code>b</code> 删掉也好增加也好，检查都会通过。</p>
+<h2 id="sec-9">做到这里，仍然不能说的事</h2>
+<p>第 2 道检查，有没有发现 <code>s</code> 的泄漏呢？我用 0.69.1 构建 <code>walk</code>，交给了 <code>almide verify</code>。结果是通过。泄漏到 7 MB 的版本和不泄漏的版本，<code>walk</code> 的记录 1 个字符都不差。</p>
+<pre data-title="output" tabindex="0"><code>{ibadm|ibd}
+{|ibd}</code></pre>
+<p>第 2 行是 <code>s</code>。在失败的路（左边）上，写的是什么都没有发生。因为记录也是按源代码里写的顺序生成的。对于没有生成的值，没有地方可以写有没有放手。如果编译器和记录有同样的误解，记录的加法就会对上。</p>
+<p>找到它的，不是有证明的检查，而是运行起来再数的检查。它用随机生成的输入来运行程序，结束时数一数有没有还没放手的值。对于记录里写着的事，证明可以说在任何情况下都正确。记录里漏写的事，不运行就找不到。两者都需要。</p>
+<p>还有一点，记录和 Wasm 的指令是否一致，由另外的检查在 CI 里针对固定的样例程序来看。手边的 <code>almide verify</code> 里不包括它。</p>
+<p><code>check</code> 有没有正确地检查字符数，这个检查也什么都不会说。收拾得完美、答案却错了的程序，会通过。实际上就通过过。这件事写在第 15 天和第 16 天。</p>
+<p>原生的可执行文件走的是另一条路。Almide 的编译器会写出 Rust 的代码，所以最后怎么收拾，由 Rust 的编译器决定。<code>!</code> 在这里变成和 Rust 的 <code>?</code> 作用相同的分岔。</p>
+<p>在速度方面，也看得到可以改进的地方。失败的出口，给盒子加 1 之后，紧接着就减 1。这是没有例外地套用规则的结果，合在一起的话两者都不需要。用记录来说，<code>a</code> 和 <code>d</code> 可以一起删掉。现在，我选择的是只用 1 条规则就够的做法。</p>
+<h2 id="sec-10">不用 Almide 的人，也许能带走的东西</h2>
+<ul><li><strong>确认推测猜错的时候，谁会发现。</strong> 如果猜错了也能通过构建，那就要到运行之后才会发现。增加推测的线索之前，也把不再推测的方案摆出来</li><li><strong>把失败的一方重复 100 万次，看看内存。</strong> 不管成功一方的测试通过了多少，中途离开的路上的泄漏都看不见。中途放手文件或锁的处理，也可以同样试一试</li><li><strong>把“别忘了写”变成“加法对得上”。</strong> 比起逐个出口列举要放手的东西，把拿着的全部分成 2 份，更容易发现缺了什么</li><li><strong>怀疑写的顺序和运行的顺序不同的地方。</strong> 从循环的开头离开时，可能有上一圈忘下的东西。<code>while</code> 里的 <code>continue</code> 和 <code>break</code> 也会发生</li><li><strong>做了检查，就把弄坏的东西穷举地交给它。</strong> 只是每次删掉 1 个字符，就能知道有没有会漏看的地方</li><li><strong>检查记录的检查，和运行起来再数的检查，两者都要有。</strong> 和生成记录的一方相同的误解，从记录里是找不到的</li></ul>
+<h2 id="sec-11">1 个字符的重量</h2>
+<p>写 <code>!</code>，对人和 AI 来说是 1 个字符。对编译器来说，是函数多了 1 个出口。要数出那时拿着的东西，写出放手的指令，重新读一遍写出的指令，再让另一个程序来数记录。</p>
+<p>可以省略的时候，写的人看不到那个出口。变得看得见之后，有一段时间编译器还在忘记收拾。现在，加法对不上的出口，一个都不会放行。即使这样，也可能在加法之外忘掉什么，所以运行起来再数这件事，我也没有停下。</p>
+<p>明天是“多余的复制让它跑了 33.4 秒：不用写生命周期的所有权推断”。</p>
+<details><summary>运行的条件（给想自己试一试的人）</summary>
+<p>都是 2026 年 12 月 11 日在 M4 Pro 的 Mac 上运行的。用的都是 GitHub 的 Release 里的发布二进制。</p>
+<p>开头的 2 个，是 8 月 5 日发布的 <code>almide 0.53.6</code> 的原生（<code>almide run</code>）的结果。省略 <code>!</code>，在 0.54.0（8 月 6 日）变成警告，在 0.55.0（同一天）变成错误。放在 10 处的结果也是 0.53.6 的。</p>
+<p>表 1 的“现在”，以及 Wasm 的指令、表 3 和表 4，是 <code>almide 0.71.1 (release, 20f97edce)</code> 的输出。指令里的函数和变量的编号换成了名字，并加上了注释。<code>$release</code> 是把处理盒子的和处理字符串的 2 个函数合在一起的名字。图 3 是把用 <code>--target wasm</code> 生成的文件在 Node.js 26 上运行，看结束之后 <code>memory</code> 的大小。运行的程序只是把 <code>three("abcd", "efgh", "ij")</code> 调用 100 万次，数一数失败的次数。</p>
+<p>表 2 是用各种语言写出和 <code>three</code> 一样的处理，各运行 5 次的中位数。C++ 是 Apple clang 21 的 <code>-O2</code>，Rust 是 1.98.1 的 <code>-C opt-level=3</code>，JavaScript 是 Node.js 26.15，Python 是 3.14.6，Almide 是用同一个 Node.js 运行 <code>--target wasm</code> 的结果，和 <code>--release</code> 的原生。只有 Almide 的原生是从启动到结束的时间。C++ 的异常有多重，会随 OS 和编译器而变。</p>
+<p><code>walk</code> 的 <code>step</code>，是 0 就返回 <code>err("end")</code>，否则减 1 再返回。我把 <code>walk(3, 0)</code> 调用了 20 万次。</p>
+<p>检查用的是 <code>almide verify</code> 里附带的 <code>almide-verify 0.2.0</code>。记录的例子，来自连续调用 2 次 <code>half(n)!</code> 的函数。最后一行转到自己以外的函数的出口，也用同一个等式来决定。</p>
+<p>缺陷的记录在仓库的 Issue 1988、1990、2001（出口的收拾）、1995（集中到 1 处的设计）、4607（还没有生成的值）里。程序，以及把记录逐个字符改变的工具，在 <code>bench/day12/exits/</code> 里。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day11/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day12">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

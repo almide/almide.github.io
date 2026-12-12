@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What the compiler cleans up when you write one “!” — Almide</title>
+<meta name="description" content="One “!” adds one more exit to a function, and every exit has to let go of what the function holds. From the emitted Wasm instructions to the 192 MB leak that came from forgetting, and the two checks that now count every exit.">
+<meta property="og:title" content="What the compiler cleans up when you write one “!”">
+<meta property="og:description" content="One “!” adds one more exit to a function, and every exit has to let go of what the function holds. From the emitted Wasm instructions to the 192 MB leak that came from forgetting, and the two checks that now count every exit.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day12/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day12/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day12">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day12/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day12/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day12/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day12/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day12" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day12/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 12 · December 12, 2026</span></p>
+    <h1>What the compiler cleans up when you write one “!”</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 12 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a language I am building on the premise that AI writes the code. Until August this year, both of the following programs compiled in it. The first two lines are exactly the same.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">r</span> <span class="tok-operator">=</span> <span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-string">"zz"</span><span class="tok-operator">)</span>
+<span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"got past here"</span><span class="tok-operator">)</span>
+<span class="tok-keyword">match</span> <span class="tok-variable">r</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">v</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"ok </span><span class="tok-interp">${</span><span class="tok-variable">v</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">),</span>
+  <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-variable">e</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"received: </span><span class="tok-interp">${</span><span class="tok-variable">e</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">),</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">r</span> <span class="tok-operator">=</span> <span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-string">"zz"</span><span class="tok-operator">)</span>
+<span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"got past here"</span><span class="tok-operator">)</span>
+<span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">r</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span></code></pre>
+<p><code>get</code> is a function that turns a string into a number, and <code>"zz"</code> cannot be turned into one, so it fails. I ran both with the compiler of the time (0.53.6). This is the output of the first.</p>
+<pre data-title="output" tabindex="0"><code>got past here
+received: invalid digit found in string</code></pre>
+<p>The second gives this.</p>
+<pre data-title="output" tabindex="0"><code>Error: invalid digit found in string</code></pre>
+<p><code>got past here</code> is missing. The program ended on line 1. Rewriting only line 3 made line 1 stop.</p>
+<p><code>!</code> is a mark that says: if this failed, leave the function here. <a href="https://almide.github.io/advent/2026/day11/">Yesterday</a> I introduced how to write it. Until August you could leave this mark out, because the compiler put it in for you. The second program ended on line 1 because a <code>!</code> that nobody had written went in.</p>
+<p>Today I dig into what is inside <code>!</code>. First, why it can no longer be left out. Then, what the compiler makes from that one character, going all the way down to the Wasm instructions it emits. A path that leaves partway needs cleaning up. Back when the compiler forgot to do that, a million failures grew memory to 192 MB. And after that was fixed, there was still one more thing left behind, which you would not notice by reading the source.</p>
+<h2 id="sec-1">Do you want the box, or what is in it?</h2>
+<p>A function that may fail returns its result in a box called <code>Result</code>. It holds the contents on success and the reason on failure. <code>!</code> opens that box. If the contents are there it takes them out, and if a failure is inside it returns the box and leaves the function.</p>
+<p>To let people leave it out, the compiler has to decide "a <code>!</code> is needed here". But some people want to receive the box as it is: when they split success and failure with <code>match</code>.</p>
+<p>Looking only at the line <code>let r = get("zz")</code>, you cannot tell which. So the compiler of the time looked at the lines that followed. If <code>r</code> was later split into <code>ok</code> and <code>err</code>, it took it that you wanted the box and did nothing. If not, it took it that you wanted the contents and put in a <code>!</code>. That is why changing line 3 at the start made line 1 stop.</p>
+<h3>Every added clue moved the place where it stops</h3>
+<p>This guess was fixed nine times in June alone. Line up the fixes and you can see the clues it looked at growing in number.</p>
+<ul><li>If a type is written, follow it</li><li>If there is no type, look at how the value is used on later lines</li><li>For an argument, look at whether the function it goes to accepts a box</li><li>Inside a record or a list, look at the type of the place it goes into</li></ul>
+<p>Each of them fixed a bug that had been found, and each makes sense on its own. But every added clue also added one more place where the writer could change whether there is a <code>!</code> without knowing it. Just writing a type changes it.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">r</span> <span class="tok-operator">=</span> <span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-string">"zz"</span><span class="tok-operator">)</span>                        <span class="tok-comment">// on failure, it ends here</span>
+<span class="tok-keyword">let</span> <span class="tok-variable">r</span><span class="tok-operator">:</span> <span class="tok-type">Result</span><span class="tok-operator">[</span><span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-type">String</span><span class="tok-operator">]</span> <span class="tok-operator">=</span> <span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-string">"zz"</span><span class="tok-operator">)</span>   <span class="tok-comment">// receives the box and carries on</span></code></pre>
+<p>You normally write a type to make sure. Here it was switching whether the program stops.</p>
+<p>In August I tried the same <code>get("zz")</code> in every place I could put it. Table 1 is the result of running that again today with the compiler of the time and the current one.</p>
+<p class="tcap"><strong>Table 1: Placing <code>get("zz")</code> without writing <code>!</code></strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Where it is placed</th><th>0.53.6 (August)</th><th>Now</th></tr></thead><tbody><tr><td>On a line by itself</td><td>compiles</td><td>error</td></tr><tr><td><code>let r = get("zz")</code></td><td>compiles</td><td>error</td></tr><tr><td>The condition of an <code>if</code></td><td>compiles</td><td>error</td></tr><tr><td>The subject of a <code>match</code> (with arms such as <code>42</code>)</td><td>compiles</td><td>error</td></tr><tr><td>Embedded in a string, <code>"${get("zz")}"</code></td><td>compiles</td><td>error</td></tr><tr><td>A function argument, a pipe, a record, a list, a tuple</td><td>error</td><td>error</td></tr></tbody></table></div>
+<p>The places that give an error are no trouble, because the compiler stops you. The trouble is the five that compile. Only when it fails, the function ends there, and no line says that it will.</p>
+<h3>Not a better guess, but no guess</h3>
+<p>Whether you want the box or what is in it is known only inside the writer's head. However many clues are added, the guess can still be wrong, and when it is wrong the build still passes.</p>
+<p>Putting it in everywhere automatically was another option. Exceptions in Java and Python are close to this: if a call fails, it leaves no matter where it was written. But an Almide box is a value, so you can store it in a variable or line it up in a list. Open it everywhere and it can no longer be stored.</p>
+<p>What was left was the same as <code>?</code> in Rust and <code>try</code> in Swift: always make people write a mark at a place that may leave. When the current compiler cannot tell, it stops instead of putting in a <code>!</code>.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E041]</span>: implicit propagation of this binding's value was removed — this value is a Result
+  <span class="g">hint</span>: ... Write `expr!` to propagate, or consume the Result as a value (`??`, `?`, match ok/err).</code></pre>
+<p>With this, a line that may leave partway always shows a <code>!</code>. So what does the compiler make from that <code>!</code>?</p>
+<h2 id="sec-2">A box is 28 bytes in memory</h2>
+<p>The Wasm that Almide emits has no garbage collector. Each value placed in memory has a reference count at its head: the number of places using it right now. When one more place uses it, add one; when a place is done with it, subtract one; when it reaches 0, return the memory. Swift and Python use the same mechanism.</p>
+<p>A <code>Result</code> box is placed in memory in this form too (Figure 1).</p>
+<figure><a href="../images/almide-advent-2026-day12-box.en.png"><img src="../images/almide-advent-2026-day12-box.en.png" alt="How a Result box is laid out in memory. From the head: reference count, length, capacity, tag, contents. The success box has tag 0 and contents 42. The failure box has tag 1, and its contents are the address of the string that holds the reason" loading="lazy"></a><figcaption>Figure 1: The success box and the failure box of a function that returns <code>Int!</code></figcaption></figure>
+<p>The first three are the header every value has, 4 bytes each. After them comes the tag that says success or failure: 0 for success, 1 for failure. The failure box holds not the string with the reason but the address where that string is. So when a failure box is thrown away, not only the box but also the string inside has to be let go of once.</p>
+<p>In Wasm, the function that subtracts one from a reference count looks like this (I replaced the variable and function numbers with names, and took the main points from the one for boxes).</p>
+<pre data-title="wat" tabindex="0"><code>(func $release (param $p i32)
+  ...
+  local.get $p
+  i32.load               <span class="c">;; the current reference count</span>
+  i32.const 1
+  i32.sub
+  local.set $n
+  ...                    <span class="c">;; -1 means it was released twice. Stop here</span>
+  local.get $p
+  local.get $n
+  i32.store
+  local.get $n
+  i32.eqz
+  if                     <span class="c">;; it reached 0</span>
+    ...                  <span class="c">;; if the tag is 1, release the string inside too</span>
+    local.get $p
+    call $free           <span class="c">;; return the memory</span>
+  end)</code></pre>
+<p>Returned memory is reused the next time a value of the same size is made. So if the number added and the number subtracted are always equal, memory does not grow however many times you repeat. The question is whether they can always be made equal.</p>
+<h2 id="sec-3">Writing one <code>!</code> adds one exit to the function</h2>
+<p>This function checks three strings and joins them.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span><span class="tok-operator">!</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)</span> <span class="tok-operator">&gt;</span> <span class="tok-number">3</span> <span class="tok-keyword">then</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">to_upper</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span> <span class="tok-keyword">else</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"short: </span><span class="tok-interp">${</span><span class="tok-variable">s</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">three</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">c</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span><span class="tok-operator">!</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">x</span> <span class="tok-operator">=</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">)!</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">y</span> <span class="tok-operator">=</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">)!</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">z</span> <span class="tok-operator">=</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">c</span><span class="tok-operator">)!</span>
+  <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">x</span><span class="tok-interp">}</span><span class="tok-string">-</span><span class="tok-interp">${</span><span class="tok-variable">y</span><span class="tok-interp">}</span><span class="tok-string">-</span><span class="tok-interp">${</span><span class="tok-variable">z</span><span class="tok-interp">}</span><span class="tok-string">"</span>
+<span class="tok-operator">}</span></code></pre>
+<p><code>three</code> has four exits: three that leave at a <code>!</code>, and one that goes to the end. When a function is left, everything it holds at that point has to be let go of. Written in C, it is the job of changing the target of <code>goto cleanup</code> for each exit.</p>
+<p>Here are the instructions that came out of the first <code>!</code>, as they are.</p>
+<pre data-title="wat" tabindex="0"><code>local.get $box1
+i32.load offset=12     <span class="c">;; read the tag</span>
+i32.const 0
+i32.ne
+if                     <span class="c">;; not 0, so it failed</span>
+  local.get $box1
+  call $retain         <span class="c">;; the box goes back to the caller, so add one</span>
+  local.get $a
+  call $release
+  local.get $b
+  call $release
+  local.get $c
+  call $release
+  local.get $box1
+  call $release
+  local.get $box1
+  return
+end</code></pre>
+<p>Look at the tag, and on failure let go of what is held and return the box. That is all <code>!</code> is. The box that the failed <code>check(a)</code> returned goes on to the caller as it is, without being made again.</p>
+<p>Then what does the second <code>!</code> let go of? It comes after <code>x</code> was made, so <code>x</code> and the second box join the four from before. At the third, <code>y</code> and the third box are added on top (Figure 2).</p>
+<figure><a href="../images/almide-advent-2026-day12-exits.en.png"><img src="../images/almide-advent-2026-day12-exits.en.png" alt="The periods during which values are alive inside three. a, b and c from the start, box 1 from the first call, then x, box 2, y, box 3 and z each starting later in turn. Leaving at the first ! lets go of 4, the second 6, the third 8, and going to the end 9" loading="lazy"></a><figcaption>Figure 2: What <code>three</code> holds, and its four exits</figcaption></figure>
+<p>A horizontal bar is the period during which a value is held. A vertical line is an exit, and it needs as many release instructions as the bars it crosses. 4, 6, 8, 9. No exit can be a copy of the one before.</p>
+<p>Release one too many and you break a value still in use. Forget one and that much memory leaks. Whoever wrote the three <code>!</code> can see neither. Counting is the compiler's job.</p>
+<h2 id="sec-4">Failing is about as fast as succeeding</h2>
+<p>Building it this way has a clear benefit. <code>!</code> only looks at a tag and branches. There is no machinery that walks back up the call history looking for a receiver, as there is with exceptions.</p>
+<p>I wrote the same processing as <code>three</code> in other languages and ran each a million times (Table 2). C++, JavaScript and Python throw an exception and catch it, and Rust uses <code>Result</code> and <code>?</code>.</p>
+<p class="tcap"><strong>Table 2: Time taken for a million runs</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Written with</th><th>All succeed</th><th>All fail</th></tr></thead><tbody><tr><td>C++ (exceptions)</td><td>0.03 s</td><td>4.6 s</td></tr><tr><td>JavaScript (exceptions)</td><td>0.05 s</td><td>1.2 s</td></tr><tr><td>Python (exceptions)</td><td>0.19 s</td><td>0.40 s</td></tr><tr><td>Rust (<code>Result</code>)</td><td>0.09 s</td><td>0.06 s</td></tr><tr><td>Almide (Wasm)</td><td>0.12 s</td><td>0.09 s</td></tr><tr><td>Almide (native)</td><td>0.08 s</td><td>0.05 s</td></tr></tbody></table></div>
+<p>How each language converts to upper case and joins strings differs, so comparing down the columns does not give a speed ranking. What I want you to look at is the difference across each row.</p>
+<p>C++ exceptions are built so that you pay nothing as long as nothing fails. With successes only, C++ is the fastest in this table. In exchange, the work when one is thrown is heavy, and with failures only it took more than 100 times as long. The JavaScript figure also includes recording the call history each time an <code>Error</code> is made.</p>
+<p>Rust and Almide got slightly faster when failing, because the work of joining the strings on the last line is gone. For something that hardly ever fails, like loading a config file, either is fine. For something where failure is an ordinary result, like checking input, this difference matters.</p>
+<p>Being fast only counts, though, when the cleaning up is right.</p>
+<h2 id="sec-5">When cleaning up was forgotten, memory reached 192 MB</h2>
+<p>With past compilers that are still distributed, I made the same <code>three</code> fail a million times. This is the size of memory at the end (Figure 3).</p>
+<figure><a href="../images/almide-advent-2026-day12-memory.en.png"><img src="../images/almide-advent-2026-day12-memory.en.png" alt="Memory after a million failures. In 0.61.1 the early exits let go of nothing: 192 MB. 0.62.0 releases the strings but the boxes remain: 224 MB. 0.63.0 releases everything: 0.4 MB" loading="lazy"></a><figcaption>Figure 3: Memory after a million failures. All of them start at 0.4 MB</figcaption></figure>
+<p>Here is all that 0.61.1, released on September 1, emitted from the same first <code>!</code>.</p>
+<pre data-title="wat" tabindex="0"><code>if
+  local.get $box1
+  return
+end</code></pre>
+<p>There is not a single instruction that lets go of anything. If it got to the last line, it released <code>a</code> <code>b</code> <code>c</code> <code>x</code> <code>y</code> <code>z</code>. Only the paths that leave partway had been forgotten. The answer that comes back is correct, so looking at the output tells you nothing. One leak is about 200 bytes, and in a short program nobody is bothered before it ends. The ones in trouble are programs that keep running, like servers, and keep receiving input that fails.</p>
+<p>In 0.62.0, a week later, the early exits released the strings too. Memory still did not go down. This time the boxes were not being released. Those were forgotten on the last line as well, so repeating nothing but successes a million times also gives the same 224 MB. The boxes were cleaned up too in 0.63.0, on September 24. Since then, memory stays at 0.4 MB even after a million failures.</p>
+<h2 id="sec-6">From counting at each exit to subtracting</h2>
+<p>Looking into the leak in 0.61.1 turned up three bugs of the same shape. When leaving on failure. Values made along the way, when moving to another function. Arguments of a standard library function, also when moving. The list of things to release was made by separate code for each way of leaving, and each forgot in its own way.</p>
+<p>Add what was forgotten and those three are fixed. But whoever adds the next way of leaving will forget something again.</p>
+<p>So I made a single function decide every way a function is left. The idea is this equation.</p>
+<pre data-title="output" tabindex="0"><code>what is held now = what is released here + what is carried over</code></pre>
+<p>It does not list the things to release. It starts from everything that is held and divides it in two. If something goes into neither, the equation does not balance. A forgotten release is exactly "something that went into neither".</p>
+<p>Code that writes a <code>return</code> without going through this function is refused by the compiler's own CI. It is a simple check: it finds each place that emits a <code>return</code> and confirms that this function is called just above it. Whoever adds a way of leaving later does not need to know the story so far.</p>
+<h3>There are five ways to leave</h3>
+<p>Once they were gathered into one, Almide functions turned out to have five ways of being left (Table 3).</p>
+<p class="tcap"><strong>Table 3: The ways a function is left, and what is released then</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Way of leaving</th><th>What it looks like in the source</th><th>What is released</th></tr></thead><tbody><tr><td>Going to the end</td><td>returns the value of the last line</td><td>everything</td></tr><tr><td>Leaving on failure</td><td><code>check(a)!</code></td><td>everything</td></tr><tr><td>Leaving early on a condition</td><td><code>guard condition else value</code></td><td>everything</td></tr><tr><td>Moving to another function</td><td>the last line is <code>size(up)</code></td><td>everything, before moving</td></tr><tr><td>Ending the whole program</td><td>a <code>!</code> in <code>main</code></td><td>nothing</td></tr></tbody></table></div>
+<p>The last row is not a mistake. When something fails in <code>main</code>, the program prints the reason and ends.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">up</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">to_upper</span><span class="tok-operator">(</span><span class="tok-string">"zz"</span><span class="tok-operator">)</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">y</span> <span class="tok-operator">=</span> <span class="tok-function">check</span><span class="tok-operator">(</span><span class="tok-variable">up</span><span class="tok-operator">)!</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-variable">y</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>Error: short: ZZ</code></pre>
+<p>Here neither <code>up</code> nor the box is released. The memory disappears all at once when the program ends, and returning it piece by piece would only make the ending slower. In terms of the equation, everything goes into "what is carried over". It is not forgotten but decided to be carried over, so the equation still balances.</p>
+<h3>Clean up, then jump</h3>
+<p>"Moving to another function", on the fourth row, is a way of leaving where the order needs care.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">jump</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">up</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">to_upper</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)</span>
+  <span class="tok-function">size</span><span class="tok-operator">(</span><span class="tok-variable">up</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The last line is a call to another function. The value <code>size</code> returns becomes the value of <code>jump</code> as it is. When <code>size</code> comes back, <code>jump</code> has nothing left to do. In that case, instead of calling and coming back, <code>jump</code> can be folded up first and then jump to <code>size</code>. This is called a tail call, and Wasm has a dedicated instruction for it, <code>return_call</code>.</p>
+<p>But once it jumps, it does not come back. The cleaning up has to be finished before the jump.</p>
+<pre data-title="wat" tabindex="0"><code>local.get $up          <span class="c">;; the argument for size</span>
+call $retain           <span class="c">;; add one for the share being passed</span>
+local.get $up
+local.get $s
+call $release
+local.get $up
+call $release          <span class="c">;; let go of our own share</span>
+return_call $size      <span class="c">;; jump. It does not come back here</span></code></pre>
+<p><code>up</code> is the string that <code>size</code> is about to read, and it is released before the jump. One was added first, so subtracting one does not bring it to 0. The share for <code>size</code> remains. Reverse this order and <code>size</code> reads a string that has been thrown away.</p>
+<p>0.61.1 had forgotten the cleaning up here as well. Instead of cleaning up before the jump, it had placed the cleanup instructions after the jump, where nobody ever arrives. Over a million runs, memory grew to 48 MB. Now it stays at 0.4 MB.</p>
+<p>Keep the order and there is something to gain. Recursion that jumps to itself does not get deeper in calls, however many times it repeats.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">down</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">label</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">!</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">guard</span> <span class="tok-variable">n</span> <span class="tok-operator">&gt;</span> <span class="tok-number">0</span> <span class="tok-keyword">else</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">label</span><span class="tok-operator">))</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">next</span> <span class="tok-operator">=</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">label</span><span class="tok-interp">}</span><span class="tok-string">!"</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">cut</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">next</span><span class="tok-operator">,</span> <span class="tok-number">4</span><span class="tok-operator">)</span>
+  <span class="tok-function">down</span><span class="tok-operator">(</span><span class="tok-variable">n</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-variable">cut</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Each time round it makes two strings and calls itself. I ran this as <code>down(10000000, "abcd")</code>, a recursion 10 million levels deep. It finished in 0.3 seconds, and memory did not grow from 0.4 MB. The 20 million strings it made were each released when they were done with, and the same memory was reused.</p>
+<h2 id="sec-7">Cleaning up a value that has not been made yet</h2>
+<p>Exits were now decided by one equation, and the ways of leaving were all covered. I thought that was the end of it. Until November, when a leak was found in the following shape.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">walk</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">acc</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">!</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">m</span> <span class="tok-operator">=</span> <span class="tok-function">step</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)!</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">s</span> <span class="tok-operator">=</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">m</span><span class="tok-interp">}</span><span class="tok-string">:</span><span class="tok-interp">${</span><span class="tok-variable">acc</span><span class="tok-interp">}</span><span class="tok-string">:0123456789"</span>
+  <span class="tok-function">walk</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">,</span> <span class="tok-variable">acc</span> <span class="tok-operator">+</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>When it leaves at the <code>!</code> on line 1, what should it release? <code>s</code> has not been made yet. <code>n</code>, <code>acc</code> and <code>m</code> are numbers, so they need no cleaning up. All that remains, it seems, is the box <code>step(n)</code> returned.</p>
+<p>The right answer includes <code>s</code>.</p>
+<p>The last line is a tail call to itself. The compiler turns this into a loop. Then line 1, which is at the top in the source, becomes "what comes after the last line of the previous round" when it runs (Figure 4).</p>
+<figure><a href="../images/almide-advent-2026-day12-loop.en.png"><img src="../images/almide-advent-2026-day12-loop.en.png" alt="Two rounds of walk once it has become a loop. In the first round step(n)! succeeds, the string s is made, and it goes back to the top. In the second round step(n)! fails and leaves, so it reaches neither the line that makes s nor the return to the top. The s of the first round is still there" loading="lazy"></a><figcaption>Figure 4: Leaving on line 1 of the second round leaves the <code>s</code> of the first round behind</figcaption></figure>
+<p>The plan was that the <code>s</code> made in the first round would be swapped out and released when the second round made a new <code>s</code>. So when going back to the top, it was put into "what is carried over". The equation balances. But leave at the <code>!</code> of the second round, and the chance to swap never comes. Nobody receives what was carried over.</p>
+<p>What was wrong was the left side of the equation. "What is held now" was being counted in the order written in the source. At line 1, <code>s</code> has not appeared yet, so it was not among the things held.</p>
+<p>These are the instructions after the fix.</p>
+<pre data-title="wat" tabindex="0"><code>loop
+  ...                  <span class="c">;; call step(n) and receive the box</span>
+  if                   <span class="c">;; failure</span>
+    local.get $box
+    call $retain
+    local.get $box
+    call $release
+    local.get $s       <span class="c">;; in the source, a value made further down</span>
+    call $release
+    local.get $box
+    return
+  end
+  ...                  <span class="c">;; s is made here</span></code></pre>
+<p>What happens when it leaves at the <code>!</code> of the first round? There is nothing in <code>$s</code> yet. A Wasm variable always starts at 0, and <code>$release</code>, given 0, returns without doing anything. The same instructions are enough for the first round and the second. No branch is needed to check which round it is.</p>
+<p>When I made <code>walk</code> fail 200,000 times, 0.69.0 grew to 7 MB. From 0.70.1 it stays at 0.4 MB. The first place it was found was inside <code>json.parse</code>. Reading a string in which an emoji is followed by characters of a certain form leaked one for each such pair.</p>
+<h2 id="sec-8">Not taking the compiler's word for it</h2>
+<p>Even with the equation gathered in one place, the part that writes out the instructions may get them wrong. And as I just wrote, the equation itself has been wrong too. So there are two stages that check.</p>
+<h3>Reading back the Wasm that was written</h3>
+<p>The first is inside the compiler. Each time it writes out a function, it reads those bytes again and finds every exit. Then it compares whether each exit releases what was decided. If even one is missing, it stops without producing any Wasm.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E083]</span>: an exit leaves a released credit undecremented
+  --&gt; fn `helper`
+   = value: local `xs`
+   = expected: release before the epilogue return
+   = emitted: none
+   = compiler contract failure; no artifact emitted</code></pre>
+<p>This is not a complaint to the person who wrote the code but an error in which the compiler reports its own bug. It is right for it never to appear, so I break things on purpose to confirm that it really does. The compiler's tests have a switch for "do not release the first one", and turning it on gives the error above.</p>
+<p>What this stage finds is a mismatch between what was decided and what was written. If the decision itself is wrong, it passes.</p>
+<h3>Having another program count the record of releases</h3>
+<p>The second is outside the compiler. Along with the Wasm, the compiler writes out a record of how it treated each value. A separate program called <code>almide-verify</code> reads it and decides pass or fail.</p>
+<p>Here is the record of the second box in a function with two <code>!</code> in a row.</p>
+<pre data-title="output" tabindex="0"><code>ib{admx|}d</code></pre>
+<p>Each character is one event.</p>
+<ul><li><code>i</code>: made. The reference count becomes 1</li><li><code>b</code>: read. The count does not change</li><li><code>a</code>: added one more place that uses it</li><li><code>d</code>: released</li><li><code>m</code>: handed to the caller. Our own share goes down by one</li><li><code>x</code>: left the function</li></ul>
+<p><code>{ | }</code> is a fork in the path, with the path that failed on the left and the path that succeeded on the right. What was inside the <code>if</code> in the Wasm above has become the four characters <code>admx</code>. Add one, release one, return the box, leave.</p>
+<p>The check counts each path from the start and looks at whether it ends at 0 (Figure 5).</p>
+<figure><a href="../images/almide-advent-2026-day12-tally.en.png"><img src="../images/almide-advent-2026-day12-tally.en.png" alt="The record counted path by path. The path that fails and leaves is i b a d m x, with counts 1, 1, 2, 1, 0, 0, and passes. The path that succeeds and goes on is i b d, with 1, 1, 0, and passes. The path that forgot one d is i b a m x, with 1, 1, 2, 1, 1, and is refused because 1 is left over" loading="lazy"></a><figcaption>Figure 5: Counting <code>ib{admx|}d</code>. A forgotten <code>d</code> is left as 1 at the end</figcaption></figure>
+<p>Go below 0 along the way and it released too much. Have 1 or more left at the end and it forgot to release. A primary school child could do this counting, so the checking program can be written small. Because it is small, the counting can be proven correct. The theorem, written in a piece of proof software called Rocq, is a single statement.</p>
+<pre data-title="coq" tabindex="0"><code>Theorem check_sound :
+  forall ops, check ops = true -&gt; no_double_free ops /\ no_leak ops.</code></pre>
+<p>It means that for any record <code>ops</code>, if the check passed, nothing is released twice and nothing leaks. There are theorems of the same form for records with forks and loops. What is inside the compiler appears nowhere in this theorem. Whatever mistake the compiler makes, if it is in the record, it is stopped.</p>
+<h3>Break it 428 ways: is every one refused?</h3>
+<p>Even with a proof, whether the check that actually runs behaves that way is another matter. I tried it exhaustively.</p>
+<p>The program that collects the examples in this post is made of 24 functions, and its records contain 214 characters in all for "made", "added", "handed" and "released". I made every version with just one character deleted and every version with just one character doubled, and put them all through the check (Table 4).</p>
+<p class="tcap"><strong>Table 4: Checking records with just one character changed</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Change</th><th>Tried</th><th>Refused</th></tr></thead><tbody><tr><td>Delete one character</td><td>214</td><td>214</td></tr><tr><td>Double one character</td><td>214</td><td>214</td></tr></tbody></table></div>
+<p>It refused all 428. Forget a release at any one place in the record, or release twice, and it stops here. The <code>b</code> for "read" has nothing to do with the count, so I left it out of the number. Delete a <code>b</code> or add one, and the check passes.</p>
+<h2 id="sec-9">What still cannot be said after all this</h2>
+<p>Had the second check noticed the leak of <code>s</code>? I built <code>walk</code> with 0.69.1 and put it through <code>almide verify</code>. It passed. Between the version that leaks up to 7 MB and the version that does not, the record of <code>walk</code> does not differ by a single character.</p>
+<pre data-title="output" tabindex="0"><code>{ibadm|ibd}
+{|ibd}</code></pre>
+<p>The second line is <code>s</code>. On the path that failed (left), it says nothing happened. That is because the record, too, was made in the order written in the source. For a value that has not been made, there is no place to write whether it was released. If the compiler and the record share the same misunderstanding, the sums in the record add up.</p>
+<p>What found it was not the check with the proof but a check that runs the program and counts. It runs programs on randomly made input and counts whether any unreleased values remain at the end. The proof can say that what is written in the record is right in every case. What was left out of the record cannot be found without running. Both are needed.</p>
+<p>One more thing: whether the record matches the Wasm instructions is looked at by yet another check, in CI, against a fixed set of sample programs. It is not part of the <code>almide verify</code> you run on your own machine.</p>
+<p>This check also says nothing about whether <code>check</code> examines the length correctly. A program that cleans up perfectly and gives the wrong answer passes. That has actually happened. I write about it on days 15 and 16.</p>
+<p>Native executables take a different path. The Almide compiler writes out Rust code, so what decides the final cleanup is the Rust compiler. There, <code>!</code> becomes a branch that plays the same role as Rust's <code>?</code>.</p>
+<p>On speed too, I can see something to fix. The exit for a failure adds one to the box and right after that subtracts one. It is the result of applying the rule without exceptions, and put together, neither is needed. In terms of the record, <code>a</code> and <code>d</code> can be deleted together. For now I have chosen to get by with a single rule.</p>
+<h2 id="sec-10">What you can take away even if you never use Almide</h2>
+<ul><li><strong>Find out who notices when a guess is wrong.</strong> If the build passes even when it is wrong, you notice only after running it. Before adding another clue to the guess, put the option of not guessing next to it</li><li><strong>Repeat the failing side a million times and look at memory.</strong> However many tests pass on the succeeding side, a leak on a path that leaves partway does not show. You can try the same with code that lets go of files or locks partway</li><li><strong>Turn "remember to write it" into "the sum balances".</strong> Dividing everything that is held in two makes it easier to notice what is missing than listing what to release at each exit</li><li><strong>Suspect places where the order written and the order run differ.</strong> When you leave at the top of a loop, something from the previous round may have been left behind. It happens with <code>continue</code> and <code>break</code> inside a <code>while</code> too</li><li><strong>When you build a check, run every broken version through it.</strong> Just deleting one character at a time tells you whether there are places it misses</li><li><strong>Have both a check that examines the record and a check that runs and counts.</strong> A misunderstanding shared with the side that makes the record cannot be found from the record</li></ul>
+<h2 id="sec-11">The weight of one character</h2>
+<p>For a person or an AI, writing <code>!</code> is one character. For the compiler, it is one more exit from the function. It counts what is held at that point, writes the instructions that release it, reads back the instructions it wrote, and has another program count the record.</p>
+<p>Back when it could be left out, the person who wrote the code could not see that exit. For a while after it was made visible, the compiler was forgetting to clean up. Now no exit gets through until the sum balances. Even so, things can be forgotten outside the sum, so I have not stopped running and counting either.</p>
+<p>Tomorrow is "Needless copies made it take 33.4 seconds: ownership inference with no lifetimes to write".</p>
+<details><summary>Conditions for the runs (for anyone who wants to try it themselves)</summary>
+<p>Everything was run on December 11, 2026 on an M4 Pro Mac. All the compilers are release binaries from GitHub Releases.</p>
+<p>The two programs at the start are the result of <code>almide 0.53.6</code>, released on August 5, run natively (<code>almide run</code>). Leaving out <code>!</code> became a warning in 0.54.0 (August 6) and an error in 0.55.0 (the same day). The results of placing it in 10 places are also from 0.53.6.</p>
+<p>"Now" in Table 1, the Wasm instructions, Table 3 and Table 4 are the output of <code>almide 0.71.1 (release, 20f97edce)</code>. In the instructions I replaced function and variable numbers with names and added notes. <code>$release</code> is one name for two functions, the one for boxes and the one for strings. For Figure 3, I ran files built with <code>--target wasm</code> on Node.js 26 and looked at the size of <code>memory</code> after they ended. The program only calls <code>three("abcd", "efgh", "ij")</code> a million times and counts the failures.</p>
+<p>For Table 2 I wrote the same processing as <code>three</code> in each language, and the figures are the median of 5 runs. C++ is Apple clang 21 with <code>-O2</code>, Rust is 1.98.1 with <code>-C opt-level=3</code>, JavaScript is Node.js 26.15, Python is 3.14.6, and Almide is <code>--target wasm</code> run on the same Node.js, and native with <code>--release</code>. Only for native Almide is it the time from start to exit. How heavy C++ exceptions are varies with the OS and the compiler.</p>
+<p><code>step</code> in <code>walk</code> returns <code>err("end")</code> for 0 and otherwise the number minus 1. I called <code>walk(3, 0)</code> 200,000 times.</p>
+<p>The check is the <code>almide-verify 0.2.0</code> bundled with <code>almide verify</code>. The example record is from a function that calls <code>half(n)!</code> twice in a row. Exits that move to a function other than itself on the last line are decided by the same equation.</p>
+<p>The bugs are recorded in the repository's Issues 1988, 1990 and 2001 (cleaning up at exits), 1995 (the design that gathers it in one place) and 4607 (the value not made yet). The programs, and the tool that changes the record one character at a time, are in <code>bench/day12/exits/</code>.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day11/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day12">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
