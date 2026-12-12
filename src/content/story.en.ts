@@ -69,7 +69,7 @@ const story: Story = {
     tab: 'Dec', when: 'Now', title: 'When you can no longer read it all, what do you trust?',
     lead: 'I started this language over a weekend in March, and I am still making it. The code has outgrown what I can read. So I keep adding ways to check it without reading.',
     line: ['To build a way', 'to trust software', 'that AI wrote.'],
-    why: 'AI writing software has already begun. The means of trusting that software are not all here yet. Making them is, I think, the work of this language.',
+    why: 'AI already writes software. The means of trusting it are only partly here: some of it is proven, the rest only tested. Making what is missing is, I think, the work of this language.',
     actions: [{ href: url.play, label: 'Try it in your browser' }, { href: '/advent/2026/', label: 'Advent Calendar' }],
   },
   advent: { title: 'The story goes on, one article a day', lead: 'Odd days show Almide running. Even days explain how the day before works. Through December 25.', open: 'Open the calendar', latest: 'Latest' },
