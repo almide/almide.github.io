@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almide 为什么把 1 &lt; 3 &lt; 2 当成编译错误 — Almide</title>
+<meta name="description" content="我把下面这 1 行分别写进 .js 和 .ts 这 2 个文件，用同一个 Node.js 运行。">
+<meta property="og:title" content="Almide 为什么把 1 &lt; 3 &lt; 2 当成编译错误">
+<meta property="og:description" content="我把下面这 1 行分别写进 .js 和 .ts 这 2 个文件，用同一个 Node.js 运行。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day13/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day13/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day13">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day13/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day13/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day13/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day13/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day13" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day13/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 13 天 · 2026 年 12 月 13 日</span></p>
+    <h1>Almide 为什么把 1 &lt; 3 &lt; 2 当成编译错误</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 13 天。</p>
+<p>我把下面这 1 行分别写进 <code>.js</code> 和 <code>.ts</code> 这 2 个文件，用同一个 Node.js 运行。</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-function">f</span><span class="tok-operator">(</span><span class="tok-variable">a</span> <span class="tok-operator">&lt;</span> <span class="tok-variable">b</span><span class="tok-operator">,</span> <span class="tok-variable">c</span> <span class="tok-operator">&gt;</span> <span class="tok-operator">(</span><span class="tok-variable">d</span><span class="tok-operator">))</span></code></pre>
+<p>在 <code>.js</code> 里，传给 <code>f</code> 的值有 2 个，是 <code>a &lt; b</code> 和 <code>c &gt; d</code> 的结果。在 <code>.ts</code> 里，传过去的值只有 1 个。<code>&lt;b, c&gt;</code> 成了类型参数，传过去的是把 <code>d</code> 交给 <code>a</code> 之后的结果。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ node b.js</span>
+[ false, false ]
+<span class="c">$ node b.ts</span>
+[ 'called with 4' ]</code></pre>
+<p>1 个字符都没有改。变的是读法。</p>
+<p>写程序的时候，目光容易落在执行速度和类型上。但是在那之前，一定有一个阶段要决定“这串字符是什么形状”。这里变了，答案也会变。</p>
+<p>今天写的就是这个阶段。Almide 是我以由 AI 来写为前提做的语言。我会按编译器内部的顺序，看 1 行代码怎样被切成单词，再组装成树。最后写一写把语法的定义做成文件，让 AI 每写 1 个词都能用上它的事。</p>
+<h2 id="sec-1">首先，切成单词</h2>
+<p>让它来读这 1 行。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-variable">price</span> <span class="tok-operator">*</span> <span class="tok-number">2</span> <span class="tok-operator">+</span> <span class="tok-variable">tax</span></code></pre>
+<p>编译器最先做的，是把一串字符切成单词。这叫词法分析。结果只是一个序列，里面排着种类和文字的组合。</p>
+<pre data-title="output" tabindex="0"><code>LET let / IDENT total / EQ = / IDENT price / STAR * / INT 2 / PLUS + / IDENT tax</code></pre>
+<p>在这个时候，哪里都还没有写着乘法要先算。只是 8 个单词从左到右排在那里。</p>
+<p>只有 <code>let</code> 不是 <code>IDENT</code>（名字），而是 <code>LET</code>，因为它是预先定好的单词。Almide 的保留字有 38 个，如果把 <code>Ok</code> 和 <code>ok</code> 这样只有大小写不同的 4 对各算 1 个，就是 34 个。里面没有 <code>class</code>，没有 <code>return</code>，也没有 <code>async</code>。</p>
+<h2 id="sec-2">然后，变成树</h2>
+<p>接下来把单词的序列，组装成能看出计算顺序的形式。这是语法分析。做出来的是树形的数据（图 1）。</p>
+<figure><a href="../images/almide-advent-2026-day13-tree.zh-CN.png"><img src="../images/almide-advent-2026-day13-tree.zh-CN.png" alt="price * 2 + tax 的树。最上面是 +。左边的枝上是 *，它的下面是 price 和 2。右边的枝上是 tax" loading="lazy"></a><figcaption>图 1：<code>price * 2 + tax</code> 的树。越在下面的，越先计算</figcaption></figure>
+<p>在 Almide 里，可以直接看到这棵树。输入 <code>almide app.almd --emit-ast</code>，它就会以 JSON 输出。改写得短一些，是这样。</p>
+<pre data-title="output" tabindex="0"><code>price * 2 + tax      →  +( *(price, 2), tax )
+1 + 2 * 3            →  +( 1, *(2, 3) )
+2 ^ 3 ^ 2            →  ^( 2, ^(3, 2) )</code></pre>
+<p>第 1 行和第 2 行，<code>*</code> 在先。第 3 行的 <code>^</code>（乘方），同样的符号连着出现时从右边开始组装。答案是 512。如果从左边开始，就是 64。</p>
+<p>那么，“乘法在先”“乘方从右边开始”，写在编译器的哪里呢？</p>
+<h2 id="sec-3">运算符有多强，由左右 2 个数字决定</h2>
+<p>你可能会想，里面大概排着一串 <code>if</code> 语句。实际上只有 1 张表。每个运算符都带着左侧的强度和右侧的强度，用数字表示（表 1）。</p>
+<p class="tcap"><strong>表 1：运算符左右的强度</strong>（从编译器的表里摘录）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>运算符</th><th>左</th><th>右</th></tr></thead><tbody><tr><td><code>or</code></td><td>2</td><td>3</td></tr><tr><td><code>and</code></td><td>4</td><td>5</td></tr><tr><td><code>==</code> <code>&lt;</code> <code>&gt;</code> 等</td><td>6</td><td>7</td></tr><tr><td><code>??</code></td><td>9</td><td>8</td></tr><tr><td><code>|&gt;</code></td><td>10</td><td>25</td></tr><tr><td><code>+</code> <code>-</code></td><td>14</td><td>15</td></tr><tr><td><code>*</code> <code>/</code> <code>%</code></td><td>16</td><td>17</td></tr><tr><td><code>^</code></td><td>19</td><td>18</td></tr><tr><td><code>&gt;&gt;</code></td><td>25</td><td>26</td></tr></tbody></table></div>
+<p>读法就是争抢值。<code>price * 2 + tax</code> 正中间的 <code>2</code>，是左边 <code>*</code> 的，还是右边 <code>+</code> 的？<code>*</code> 用右手拉的力度是 17，<code>+</code> 用左手拉的力度是 14。17 更强，所以 <code>2</code> 归 <code>*</code>（图 2）。</p>
+<figure><a href="../images/almide-advent-2026-day13-pull.zh-CN.png"><img src="../images/almide-advent-2026-day13-pull.zh-CN.png" alt="从两侧拉 2 的图。左边的 * 用右侧的强度 17 来拉，右边的 + 用左侧的强度 14 来拉。更强的 * 拿到 2" loading="lazy"></a><figcaption>图 2：<code>*</code> 和 <code>+</code> 从两侧拉 <code>2</code></figcaption></figure>
+<p>同样的符号连着出现的时候，也只靠这些数字决定。<code>+</code> 是左 14、右 15。<code>a + b + c</code> 里的 <code>b</code>，左边的 <code>+</code> 用 15 拉，右边的 <code>+</code> 用 14 拉，所以归左边。因此从左边开始依次计算。<code>^</code> 反过来，左 19、右 18，所以从右边开始组装。</p>
+<p>主体是一个很短的循环，只是重复这种争抢。只抽出要点的话，是这样。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">parse_expr_bp</span><span class="tok-operator">(&amp;</span><span class="tok-keyword">mut</span> <span class="tok-keyword">self</span><span class="tok-operator">,</span> <span class="tok-variable">min_bp</span><span class="tok-operator">:</span> <span class="tok-variable">u8</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Expr</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> <span class="tok-variable">left</span> <span class="tok-operator">=</span> <span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-function">parse_unary</span><span class="tok-operator">();</span>          <span class="tok-comment">// 读 1 个值</span>
+    <span class="tok-keyword">loop</span> <span class="tok-operator">{</span>
+        <span class="tok-keyword">let</span> <span class="tok-variable">op</span> <span class="tok-operator">=</span> <span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-function">current</span><span class="tok-operator">();</span>
+        <span class="tok-keyword">let</span> <span class="tok-type">Some</span><span class="tok-operator">((</span><span class="tok-variable">l_bp</span><span class="tok-operator">,</span> <span class="tok-variable">r_bp</span><span class="tok-operator">))</span> <span class="tok-operator">=</span> <span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-function">bp</span><span class="tok-operator">(</span><span class="tok-variable">op</span><span class="tok-operator">)</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span> <span class="tok-keyword">break</span> <span class="tok-operator">};</span>
+        <span class="tok-keyword">if</span> <span class="tok-variable">l_bp</span> <span class="tok-operator">&lt;</span> <span class="tok-variable">min_bp</span> <span class="tok-operator">{</span> <span class="tok-keyword">break</span><span class="tok-operator">;</span> <span class="tok-operator">}</span>             <span class="tok-comment">// 左边的运算符更强，让给它</span>
+        <span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-function">advance</span><span class="tok-operator">();</span>
+        <span class="tok-keyword">let</span> <span class="tok-variable">right</span> <span class="tok-operator">=</span> <span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-function">parse_expr_bp</span><span class="tok-operator">(</span><span class="tok-variable">r_bp</span><span class="tok-operator">);</span>   <span class="tok-comment">// 用自己的强度读右侧</span>
+        <span class="tok-variable">left</span> <span class="tok-operator">=</span> <span class="tok-function">node</span><span class="tok-operator">(</span><span class="tok-variable">op</span><span class="tok-operator">,</span> <span class="tok-variable">left</span><span class="tok-operator">,</span> <span class="tok-variable">right</span><span class="tok-operator">);</span>
+    <span class="tok-operator">}</span>
+    <span class="tok-variable">left</span>
+<span class="tok-operator">}</span></code></pre>
+<p>添加新运算符时要决定的，就是放进表里的 2 个数字。这种做法叫 Pratt 解析器，并不是 Almide 独有的方法。</p>
+<h3>只有 <code>|&gt;</code>，右手特别强</h3>
+<p>表里有一个运算符，左右的数字离得很远，就是把值传给下一个函数的 <code>|&gt;</code>。左边是 10，右边是 25。</p>
+<p>左边弱，所以 <code>a + b |&gt; f</code> 是 <code>(a + b) |&gt; f</code>，加完之后再传过去。右边强，所以 <code>|&gt;</code> 一旦抓住紧挨着右边的 1 个函数，就不会让给后面的符号。</p>
+<pre data-title="output" tabindex="0"><code>xs |&gt; list.len &gt; 5   →  &gt;( |&gt;(xs, list.len), 5 )</code></pre>
+<p>可以读作“列表的长度是否大于 5”。如果右边也弱，<code>list.len &gt; 5</code> 就会先合在一起，变成拿函数和数来比较。这 2 个数字，是按写的人想读到的形式来选的。</p>
+<h2 id="sec-4">能读成 2 种意思的形式，就不让写</h2>
+<p>回到开头的那 1 行。JavaScript 和 TypeScript 的读法之所以分开，是因为 <code>&lt;</code> 有 2 个职责：“小于”和“类型参数的开始”。</p>
+<p>在 Almide 里，类型参数用 <code>[]</code> 来写。不是 <code>List&lt;Int&gt;</code>，而是 <code>List[Int]</code>。<code>&lt;</code> 的职责只有“小于”，所以写下同样的 1 行，读法只有 1 种，传过去的是 2 个值。</p>
+<p>还有其他形式，不同的语言会有不同的读法。我用 6 种语言试了同一个表达式（表 2）。</p>
+<p class="tcap"><strong>表 2：写 <code>1 &lt; 3 &lt; 2</code> 的时候</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>语言</th><th>结果</th></tr></thead><tbody><tr><td>JavaScript</td><td><code>true</code></td></tr><tr><td>Python</td><td><code>False</code></td></tr><tr><td>C（clang）</td><td>编译错误</td></tr><tr><td>Rust</td><td>编译错误</td></tr><tr><td>Go</td><td>编译错误</td></tr><tr><td>Almide</td><td>编译错误</td></tr></tbody></table></div>
+<p>按数学来读，3 并不小于 2，所以答案是假。Python 就是这样读的。JavaScript 从左边开始计算。<code>1 &lt; 3</code> 变成 <code>true</code>，<code>true &lt; 2</code> 又把 <code>true</code> 看作 1，结果是 <code>true</code>。</p>
+<p>Almide 没有从中选 1 个，而是拒绝。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: Chained comparison operators are not allowed at line 1:48
+  <span class="g">hint</span>: Use 'and' to combine comparisons. Write: a &lt; b and b &lt; c</code></pre>
+<p>换行也是意思容易改变的地方。在 JavaScript 里，<code>return</code> 后面换行的话，语句就在那里结束，下一行的计算会被丢掉，结果是 <code>undefined</code>。Almide 没有 <code>return</code>，最后的表达式就是返回的值。如果一行的开头是运算符，就当作上一行的延续来读。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">total</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span>
+  <span class="tok-variable">a</span>
+  <span class="tok-operator">-</span> <span class="tok-variable">b</span></code></pre>
+<p><code>total(10, 3)</code> 是 7。</p>
+<p>不过，像 <code>-b</code> 这样符号和名字连在一起的话，就不当作延续，而是当作带负号的新表达式来读。区分的依据是中间有没有空格。这里是我干脆划了一条线的地方。</p>
+<h2 id="sec-5">解析器也知道其他语言的写法</h2>
+<p>让 AI 来写 Almide，会混进其他语言的写法，比如 <code>let mut</code>、<code>return</code>、<code>===</code>、<code>&amp;&amp;</code>。这些都不在 Almide 的语法里。</p>
+<p>遇到语法里没有的单词，最简单的做法是说一句“读不了”就停下。但那样一来，错误只能 1 个 1 个地知道。我在一个短程序里放了 5 个错误。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">a</span><span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-keyword">mut</span> <span class="tok-variable">y</span> <span class="tok-operator">=</span> <span class="tok-variable">x</span>
+  <span class="tok-variable">return</span> <span class="tok-variable">y</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">b</span><span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-keyword">if</span> <span class="tok-variable">x</span> <span class="tok-operator">===</span> <span class="tok-number">1</span> <span class="tok-keyword">then</span> <span class="tok-number">1</span> <span class="tok-keyword">else</span> <span class="tok-variable">null</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">c</span><span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">y</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span> <span class="tok-variable">x</span> <span class="tok-operator">==</span> <span class="tok-number">1</span> <span class="tok-operator">&amp;&amp;</span> <span class="tok-variable">y</span> <span class="tok-operator">==</span> <span class="tok-number">2</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">d</span><span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-variable">x</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="e">error</span>: 'let mut' is not valid in Almide
+  <span class="g">hint</span>: Use 'var' for mutable variables. Example: var x = 0
+<span class="e">error</span>: 'return' is not needed in Almide
+  <span class="g">hint</span>: The last expression in a block is the return value. ...
+<span class="e">error</span>: '===' is not Almide: use '=='
+<span class="e">error</span>: '&amp;&amp;' is not valid in Almide
+  <span class="g">hint</span>: Use 'and' for logical AND. Example: if a and b then ...
+<span class="e">error[E003]</span>: undefined variable 'null'</code></pre>
+<p>（省略了表示位置的行和一部分提示。）</p>
+<p>5 个错误，1 次就全部出来了。解析器发现 <code>&amp;&amp;</code>，会先记录 1 个错误，然后当作写的是 <code>and</code> 继续读。<code>===</code> 当作 <code>==</code> 来读。因为一直读下去，树会完整地做出来，也就能走到类型检查。第 5 个的 <code>null</code>，就是类型检查发现的。</p>
+<p>对写的一方来说，修改再运行的次数会减少。让 AI 来写的时候，每一个来回都是时间和费用。</p>
+<h2 id="sec-6">把语法做成文件，在 AI 写的时候使用</h2>
+<p>到这里说的，都是写完之后再读。语法也可以在写的过程中使用。</p>
+<p>AI 模型会给下一个单词的候选打分，1 个 1 个地选。那么，只要先去掉“不符合语法的候选”，那个错误就写不出来。这种机制，有几个运行时和 API 已经具备了。需要的是机器能读的语法定义。</p>
+<p>Almide 的解析器是 Rust 程序，没法直接交过去。所以，同样的语法也写在了一个叫 <code>almide.lark</code> 的 729 行的文件里。比如，里面是这样写的。</p>
+<pre data-title="output" tabindex="0"><code>?top_decl: fn_decl
+         | type_decl
+         | protocol_decl
+         | top_let
+         | test_decl</code></pre>
+<p>意思是“最外层能写的，是函数、类型、协议、<code>let</code>、测试中的某一个”。</p>
+<p>我让这个文件读了写到一半的代码。写到 <code>let </code> 的时候，问它接下来可以出现什么。</p>
+<pre data-title="output" tabindex="0"><code>fn f(x: Int) -&gt; Int = {
+  let ▮
+
+IDENT, UNAME, UNDERSCORE, SCOPED, LPAREN, LBRACE</code></pre>
+<p>可以是名字，可以是 <code>_</code>，也可以是用来把值拆开接收的 <code>(</code> 和 <code>{</code>（<code>UNAME</code> 是用日语等文字写的名字，<code>SCOPED</code> 是 <code>scoped</code> 这个名字）。<strong><code>mut</code> 不在这个列表里。</strong> 把它从候选里去掉，就没办法写出 <code>let mut</code>。比起用错误来告知，能早 1 步拦住。</p>
+<p><code>List&lt;Int&gt;</code> 的 <code>&lt;</code>，还有 <code>a &lt; 1 &lt; 2</code> 的第 2 个 <code>&lt;</code>，也同样不在那个位置可以出现的单词列表里。</p>
+<p>做不到的事也写下来。这个文件只看形式。不存在的函数名、类型的错误，都会直接放过去。另外，它写得比实际的语法稍宽一些，所以有些代码文件允许，真正的解析器却会拒绝。还有，今天确认的只到“列出接下来可以出现的单词”为止。用它让 AI 来写，成功率会变化多少，还没有测。</p>
+<h2 id="sec-7">不用 Almide 的人，也许能带走的东西</h2>
+<p>运算符的优先级，看上去每种语言都一样，细节上却有分歧。我选了会产生分歧的表达式，在 12 种语言和工具里运行（表 3）。</p>
+<p class="tcap"><strong>表 3：同一个表达式，读法怎样分开</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>表达式</th><th>一种读法</th><th>另一种读法</th><th>拒绝</th></tr></thead><tbody><tr><td><code>6 &amp; 3 == 2</code></td><td><code>==</code> 在先，为假：C、JavaScript</td><td><code>&amp;</code> 在先，为真：Python、Ruby、Go、Rust、Swift</td><td>Almide（没有 <code>&amp;</code> 这个符号）</td></tr><tr><td><code>true or true and false</code></td><td><code>and</code> 在先，为真：C、JavaScript、Python、Go、Rust、Swift、Almide</td><td>从左边依次读，为假：shell、Ruby 的 <code>and</code> <code>or</code></td><td></td></tr><tr><td><code>-2</code> 的平方</td><td>乘方在先，-4：Python、Ruby、Perl、awk</td><td>负号在先，4：bc、Almide</td><td>JavaScript</td></tr></tbody></table></div>
+<p>（符号按每种语言改写了。<code>and</code> 是 <code>&amp;&amp;</code>，乘方是 <code>**</code> 或 <code>^</code>。）</p>
+<p>第 1 行是写 C 的人容易绊倒的地方。本来想拿 <code>6 &amp; 3</code> 和 2 比较，却先计算了 <code>3 == 2</code>。clang 给出了警告。Python、Go 和 Rust 在这里用了和 C 不同的顺序。</p>
+<p>第 2 行有意思的是 Ruby。<code>||</code> 和 <code>&amp;&amp;</code> 的话，<code>&amp;&amp;</code> 在先；而 <code>or</code> 和 <code>and</code> 强度相同，从左边依次读。看上去意思一样的单词和符号，答案却不同。</p>
+<p>第 3 行分成了 3 种。JavaScript 哪个都不选，要求加上括号，拒绝执行。</p>
+<p>这样排在一起，就能看出决定优先级的做法有几种类型。分法是我根据这些结果自己定的。</p>
+<p><strong>从 C 继承的类型。</strong> C 和 JavaScript。习惯了的人不会犹豫。相应地，<code>&amp;</code> 和 <code>==</code> 这样的陷阱也一起继承了下来。</p>
+<p><strong>向数学式靠拢的类型。</strong> Python。<code>1 &lt; 3 &lt; 2</code> 按数学来读，<code>-2 ** 2</code> 也和数学式一样是 -4。</p>
+<p><strong>几乎不定顺序的类型。</strong> shell 的 <code>&amp;&amp;</code> 和 <code>||</code>。强度相同，所以只是从左边读。要记的东西很少，但按其他语言的感觉去读就会读错。</p>
+<p><strong>拒绝有分歧之处的类型。</strong> Rust、Go 和 Swift 把 <code>1 &lt; 3 &lt; 2</code> 当成编译错误。</p>
+<h3>Almide 的顺序很普通，有分歧的地方则拒绝</h3>
+<p>Almide 的顺序，几乎没有少见的地方。按乘法、加法、比较、<code>and</code>、<code>or</code> 的顺序，和广泛使用的排列保持一致。知道其他语言的话，照样就能读。</p>
+<p>在此之上，读法有分歧的地方也做了处理。比较不能连着写。没有 <code>&amp;</code> 和 <code>&lt;&lt;</code> 这样的位运算符号，要像 <code>int.band(a, b)</code> 这样用函数名来写。没有符号，也就不会为它和 <code>==</code> 谁先谁后而犹豫。</p>
+<p>也有例外。<code>-2 ^ 2</code> 不会被拒绝，而是读作 4。写 Python 的人，想到的应该是 -4。从“有分歧的地方就拒绝”的角度看，这里是 JavaScript 做得更彻底。</p>
+<p>知道自己的语言是哪种类型，换到另一种语言时，就知道该怀疑哪里。拿不准的话，加上 1 对括号最可靠。括号的意思，在哪种语言里都不变。</p>
+<h2 id="sec-8">读法定了，写法也就定了</h2>
+<p>一串字符本身，什么都没有决定。乘法在先也好，<code>&lt;</code> 是类型的开始也好，都是读的一方决定的。</p>
+<p>在今天看到的 Almide 语法里，<code>&lt;</code> 的职责只有 1 个，比较不能连着写。两者都不是去巧妙地分辨能读成 2 种意思的形式，而是从一开始就不让写。不管写的是 AI 还是人，我认为读错的余地越少越好。</p>
+<p>即使这样，有时也会想改变已经定下的读法。今年，我改了 <code>??</code> 的强度。按以前的规则写的代码，1 个字符都不变，只有意思变了。明天是“Almide 在发布之后改了运算符的优先级”。</p>
+<details><summary>运行的条件（给想自己试一试的人）</summary>
+<p>都是 2026 年 12 月 12 日在 M4 Pro 的 Mac（macOS 26.3）上运行的。Almide 用的是 <code>almide 0.71.1 (release, 20f97edce)</code> 的发布二进制，其他是 Node.js 26.15.0、Python 3.14.6、Ruby 4.0.5、Go 1.27rc2、rustc 1.98.1、Swift 6.3.3、Apple clang 21.0.0、Perl 5.34.1、bash 5.3，以及 macOS 自带的 awk 和 bc。</p>
+<p>开头的例子里，<code>a</code> 是函数，<code>b</code>、<code>c</code>、<code>d</code> 是 2、3、4。Node.js 会先去掉 <code>.ts</code> 文件里类型的部分再执行，所以 <code>a&lt;b, c&gt;(d)</code> 的 <code>&lt;b, c&gt;</code> 会消失，变成 <code>a(d)</code>。</p>
+<p>词法分析的结果，是用 Python 的 Lark 按 <code>almide.lark</code> 来读得到的。单词的表和编译器的词法分析器是否相同，由 CI 来确认。“接下来可以出现的单词”也是同一个 Lark 输出的列表。</p>
+<p>运算符的表和循环，取自编译器的 <code>crates/almide-syntax/src/parser/expressions.rs</code>。循环去掉了注释的处理和错误的处理，缩短了。程序在 <code>bench/day13/syntax/</code> 和 <code>bench/day13/precedence/</code> 里。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day12/">上一天</a><a class="btn ghost" href="../">全部 25 天</a><a class="btn ghost" href="../day14/">下一天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day13">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

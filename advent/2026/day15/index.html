@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Five things you want right after assert_eq, built into Almide — Almide</title>
+<meta name="description" content="Checking failures, table tests, replacing a function, checking that something stops, and having the compiler write the expected value into your source. A tour of testing in Almide, with the same ideas tried in Rust, Go, Python and Node.js.">
+<meta property="og:title" content="Five things you want right after assert_eq, built into Almide">
+<meta property="og:description" content="Checking failures, table tests, replacing a function, checking that something stops, and having the compiler write the expected value into your source. A tour of testing in Almide, with the same ideas tried in Rust, Go, Python and Node.js.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day15/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day15/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day15">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day15/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day15/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day15/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day15/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day15" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day15/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 15 · December 15, 2026</span></p>
+    <h1>Five things you want right after assert_eq, built into Almide</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 15 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>When you set out to write tests in a new language, there are things to decide before you write any. Which library to add. Where to put the files. How to write the configuration.</p>
+<p>Almide is a language I am building on the premise that AI writes the code. Here you need to decide none of these. You just write this below your program.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"one hour is sixty minutes"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-number">60</span> <span class="tok-operator">*</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">60</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Type <code>almide test</code> and it runs. <code>test</code> is not a function but part of the language's syntax.</p>
+<p>Today, with a small program that makes the timetable of an event as the example, we go through what you can write in an Almide test. Check a value, check a failure, make a table, replace a function, check that something stops, and have the compiler write the expected value. Those six.</p>
+<h2 id="sec-1">The example</h2>
+<p>A function that turns text such as <code>"9:05"</code> into "how many minutes since midnight", and one that goes the other way.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-module">testing</span>
+<span class="tok-keyword">import</span> <span class="tok-module">fs</span>
+
+<span class="tok-keyword">type</span> <span class="tok-type">Slot</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span> <span class="tok-variable">start</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">title</span><span class="tok-operator">:</span> <span class="tok-type">String</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">parse_clock</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">!</span><span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">split</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">,</span> <span class="tok-string">":"</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+  <span class="tok-operator">[</span><span class="tok-variable">h</span><span class="tok-operator">,</span> <span class="tok-variable">m</span><span class="tok-operator">]</span> <span class="tok-operator">=&gt;</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">hour</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">h</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-operator">-</span><span class="tok-number">1</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">minute</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-operator">-</span><span class="tok-number">1</span>
+    <span class="tok-keyword">if</span> <span class="tok-variable">hour</span> <span class="tok-operator">&lt;</span> <span class="tok-number">0</span> <span class="tok-keyword">or</span> <span class="tok-variable">minute</span> <span class="tok-operator">&lt;</span> <span class="tok-number">0</span> <span class="tok-keyword">or</span> <span class="tok-variable">minute</span> <span class="tok-operator">&gt;</span> <span class="tok-number">59</span>
+      <span class="tok-keyword">then</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"not a time: </span><span class="tok-interp">${</span><span class="tok-variable">text</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+      <span class="tok-keyword">else</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">hour</span> <span class="tok-operator">*</span> <span class="tok-number">60</span> <span class="tok-operator">+</span> <span class="tok-variable">minute</span><span class="tok-operator">)</span>
+  <span class="tok-operator">},</span>
+  <span class="tok-variable">_</span> <span class="tok-operator">=&gt;</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"not a time: </span><span class="tok-interp">${</span><span class="tok-variable">text</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">),</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">clock</span><span class="tok-operator">(</span><span class="tok-variable">minutes</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert</span><span class="tok-operator">(</span><span class="tok-variable">minutes</span> <span class="tok-operator">&gt;=</span> <span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-string">"minutes must not be negative"</span><span class="tok-operator">)</span>
+  <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">minutes</span> <span class="tok-operator">/</span> <span class="tok-number">60</span><span class="tok-interp">}</span><span class="tok-string">:</span><span class="tok-interp">${</span><span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">minutes</span> <span class="tok-operator">%</span> <span class="tok-number">60</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">pad_start</span><span class="tok-operator">(</span><span class="tok-number">2</span><span class="tok-operator">,</span> <span class="tok-string">"0"</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">delay</span><span class="tok-operator">(</span><span class="tok-variable">slot</span><span class="tok-operator">:</span> <span class="tok-type">Slot</span><span class="tok-operator">,</span> <span class="tok-variable">by</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Slot</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span> <span class="tok-operator">...</span><span class="tok-variable">slot</span><span class="tok-operator">,</span> <span class="tok-variable">start</span><span class="tok-operator">:</span> <span class="tok-variable">slot</span><span class="tok-operator">.</span><span class="tok-variable">start</span> <span class="tok-operator">+</span> <span class="tok-variable">by</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">load</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span><span class="tok-operator">!</span><span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-module">fs</span><span class="tok-operator">.</span><span class="tok-function">read_text</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">)</span></code></pre>
+<p>I write the tests below this, in the same file. You can also put them in a separate file.</p>
+<p>Mixed in with production code, they look as if they would fatten what you ship. With a small addition program, I built a version with a test and a version without one to Wasm and compared them. Both are 444 bytes, and the contents do not differ by a single byte. Tests are compiled only when you run <code>almide test</code>.</p>
+<h2 id="sec-2">1. Check a value</h2>
+<p>The basic one is <code>assert_eq</code>. It compares not only numbers and text but records as they are.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"delay moves only the start"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span>
+    <span class="tok-function">delay</span><span class="tok-operator">({</span> <span class="tok-variable">start</span><span class="tok-operator">:</span> <span class="tok-number">540</span><span class="tok-operator">,</span> <span class="tok-variable">title</span><span class="tok-operator">:</span> <span class="tok-string">"Doors open"</span> <span class="tok-operator">},</span> <span class="tok-number">10</span><span class="tok-operator">),</span>
+    <span class="tok-operator">{</span> <span class="tok-variable">start</span><span class="tok-operator">:</span> <span class="tok-number">550</span><span class="tok-operator">,</span> <span class="tok-variable">title</span><span class="tok-operator">:</span> <span class="tok-string">"Doors open"</span> <span class="tok-operator">},</span>
+  <span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Change the expected 550 to 560 on purpose and this comes out.</p>
+<pre data-title="output" tabindex="0"><code>  test: delay moves only the start
+  at:   timetable.almd:25
+  <span class="g">hint</span>: field `start` differs
+  diff: -expected +found
+    - start: 560
+    + start: 550
+      title: "Doors open"</code></pre>
+<p>Instead of putting two whole records side by side, it names the field that differs. Even with 20 fields, you do not have to search.</p>
+<p>There is also <code>assert</code>, which takes a condition, and <code>assert_ne</code>, which checks that two things differ. None of these needs an <code>import</code>. Write <code>import testing</code> and you can also use <code>assert_approx</code>, which compares floating-point numbers with a tolerance, <code>assert_contains</code>, which looks for part of a text, and others.</p>
+<h2 id="sec-3">2. Check a failure</h2>
+<p>Almide has no exceptions. A function that can fail returns <code>ok(value)</code> or <code>err(reason)</code> (I wrote about this on <a href="https://almide.github.io/advent/2026/day11/">day 11</a>). A failure is just a value too, so you compare it the same way.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"parse_clock"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">parse_clock</span><span class="tok-operator">(</span><span class="tok-string">"9:05"</span><span class="tok-operator">)!,</span> <span class="tok-number">545</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">parse_clock</span><span class="tok-operator">(</span><span class="tok-string">"9:75"</span><span class="tok-operator">),</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"not a time: 9:75"</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The <code>!</code> on the first line means "take out the value of the success". If it had failed, the reason is shown and this test fails. The second line compares everything, including the reason for the failure.</p>
+<p>When the wording of the reason depends on the environment, check only that it failed.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"a missing file is an err"</span> <span class="tok-operator">{</span>
+  <span class="tok-module">testing</span><span class="tok-operator">.</span><span class="tok-function">assert_err</span><span class="tok-operator">(</span><span class="tok-function">load</span><span class="tok-operator">(</span><span class="tok-string">"no-such-file.txt"</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<h2 id="sec-4">3. Turn similar tests into a table</h2>
+<p>Now I want to check <code>parse_clock</code> with various texts. Add <code>where</code> to <code>test</code> and you can write a table.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"times"</span> <span class="tok-variable">where</span> <span class="tok-operator">[</span>
+  <span class="tok-string">"opening"</span>      <span class="tok-operator">[</span><span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">"9:00"</span><span class="tok-operator">,</span>  <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-number">540</span><span class="tok-operator">)],</span>
+  <span class="tok-string">"one digit"</span>    <span class="tok-operator">[</span><span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">"9:5"</span><span class="tok-operator">,</span>   <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-number">545</span><span class="tok-operator">)],</span>
+  <span class="tok-string">"bad minute"</span>   <span class="tok-operator">[</span><span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">"9:75"</span><span class="tok-operator">,</span>  <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"not a time: 9:75"</span><span class="tok-operator">)],</span>
+  <span class="tok-string">"past one day"</span> <span class="tok-operator">[</span><span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">"25:00"</span><span class="tok-operator">,</span> <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-number">1500</span><span class="tok-operator">)],</span>
+<span class="tok-operator">]</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">parse_clock</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">),</span> <span class="tok-variable">want</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p><code>text</code> and <code>want</code> are names I chose. The values change for each row, and the same body runs four times.</p>
+<p><strong>Each row is an independent test.</strong> Change the expected value in the fourth row to 60, and it tells you by the name of the row. The other three rows still run.</p>
+<pre data-title="output" tabindex="0"><code>  test: times / past one day
+  expected: ok(60)
+  found:    ok(1500)</code></pre>
+<p>Add a row for a value you hesitated over, and what you decided stays on record. That <code>25:00</code> is accepted can also be seen from this row.</p>
+<h2 id="sec-5">4. Replace a function</h2>
+<p>With a function that reads a file, preparing a real file for every test is a chore. In <code>where</code> you can also write a replacement for a function.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"load is replaced here"</span>
+  <span class="tok-variable">where</span> <span class="tok-function">load</span><span class="tok-operator">(</span><span class="tok-variable">_</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-string">"9:05"</span><span class="tok-operator">)</span>
+<span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">parse_clock</span><span class="tok-operator">(</span><span class="tok-function">load</span><span class="tok-operator">(</span><span class="tok-string">"today.txt"</span><span class="tok-operator">)!)!,</span> <span class="tok-number">545</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>There is no <code>today.txt</code> anywhere. Only the <code>load</code> called in this test returns <code>ok("9:05")</code>.</p>
+<p>Its reach is kept narrow. What gets replaced is <strong>only calls written directly in the test</strong>. If <code>parse_clock</code> called <code>load</code> inside, the real one would run there. It does not stand in for what is usually called a mock, which replaces things deep down. For a program like that, separate the part that reads from the part that calculates, and test by passing values to the calculation.</p>
+<h2 id="sec-6">5. Check that something stops</h2>
+<p>Given a negative number, <code>clock</code> stops at its <code>assert</code>. Unlike an exception, this cannot be caught partway so that the program goes on. Then even a test that checks for the stop would stop with it.</p>
+<p>The way to write this is <code>assert_aborts</code>.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"negative minutes stop the program"</span> <span class="tok-operator">{</span>
+  <span class="tok-module">testing</span><span class="tok-operator">.</span><span class="tok-function">assert_aborts</span><span class="tok-operator">(</span><span class="tok-string">"must not be negative"</span><span class="tok-operator">,</span> <span class="tok-operator">()</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">clock</span><span class="tok-operator">(-</span><span class="tok-number">1</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The function you pass runs somewhere separate from the body of the test: on Wasm in a newly prepared instance, natively in another process. Only that one stops, so the test can see the result and go on to the next.</p>
+<p>You write part of the message so that "it stopped for another reason" does not count as a pass.</p>
+<h2 id="sec-7">6. Have the compiler write the expected value</h2>
+<p>The last one is my favourite.</p>
+<p>When output runs to many lines, writing the expected value by hand is a chore. So leave it empty. Let's say I had forgotten to pad the digits in <code>clock</code>.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"timetable"</span> <span class="tok-operator">{</span>
+  <span class="tok-module">testing</span><span class="tok-operator">.</span><span class="tok-function">assert_snapshot</span><span class="tok-operator">(</span><span class="tok-function">render</span><span class="tok-operator">(</span><span class="tok-variable">slots</span><span class="tok-operator">),</span> <span class="tok-string">""</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Run <code>almide test --update-snapshots</code> and <strong>the contents of the file you had open change.</strong></p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"timetable"</span> <span class="tok-operator">{</span>
+  <span class="tok-module">testing</span><span class="tok-operator">.</span><span class="tok-function">assert_snapshot</span><span class="tok-operator">(</span><span class="tok-function">render</span><span class="tok-operator">(</span><span class="tok-variable">slots</span><span class="tok-operator">),</span> <span class="tok-string">"""
+    9:0  Doors open
+    9:30  Welcome
+    10:5  Talks
+    """</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The compiler wrote the result of running the program into the test. Read it, and <code>9:0</code> and <code>10:5</code> are wrong. The expected value I had it write showed me the bug (Figure 1).</p>
+<figure><a href="../images/almide-advent-2026-day15-write-read.en.png"><img src="../images/almide-advent-2026-day15-write-read.en.png" alt="Three steps. 1 Leave the expected value empty, 2 Have the result written into it, 3 Read what was written. At the end: &quot;If it looks wrong, fix the program&quot;" loading="lazy"></a><figcaption>Figure 1: The machine writes, the person reads</figcaption></figure>
+<p>I fix <code>clock</code> and run it normally.</p>
+<pre data-title="output" tabindex="0"><code>  diff: -expected +found
+    - 9:0  Doors open
+    + 9:00  Doors open
+      9:30  Welcome
+    - 10:5  Talks
+    + 10:05  Talks</code></pre>
+<p>The extent of the fix shows up as the diff. The "Welcome" line has not moved. If this is fine, I have it rewritten by running once more with <code>--update-snapshots</code>.</p>
+<p>There is one thing to watch. What gets written is not "the correct value" but "the value as it is now". Accept it without reading, and you end up with a test that protects a mistake.</p>
+<p>Ask an AI only to "make the tests pass", and this becomes the shortcut. Almide does not write silently; until asked, it leaves the test failing. With <code>--ci</code> it never writes in any case. Even so, if expected values rewritten by an AI are committed, CI passes. That is exactly why I put the expected value in the source. Rewrite it, and the pull request's diff shows <code>- 9:00</code> <code>+ 9:0</code>, where the reviewer will see it.</p>
+<h2 id="sec-8">Running it is one command too</h2>
+<p><code>almide test</code> finds the files in your project that have a <code>test</code> and runs them all. Here are the options used most (Table 1).</p>
+<p class="tcap"><strong>Table 1: What you can add to <code>almide test</code></strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Option</th><th>What changes</th></tr></thead><tbody><tr><td><code>--run "times / bad"</code></td><td>Runs only tests whose name matches. You can pick a single row of a table</td></tr><tr><td><code>--show-output</code></td><td>Shows the <code>println</code> of passing tests too (normally only when they fail)</td></tr><tr><td><code>--update-snapshots</code></td><td>Rewrites expected values</td></tr><tr><td><code>--ci</code></td><td>Never rewrites expected values</td></tr><tr><td><code>--json</code></td><td>Outputs the results as JSON, for handing to an editor or an AI</td></tr></tbody></table></div>
+<p>Normally it builds to Wasm and runs that, and switches to native when something cannot run on Wasm. The "1 via WASM, 0 via native fallback" in the results is that breakdown.</p>
+<p>Let me also write what is missing. Almide today has no syntax for gathering setup and teardown, no feature that tries randomly generated input, and no feature that counts which lines were run.</p>
+<h2 id="sec-9">What you can take away even if you never use Almide</h2>
+<p>Other languages come with testing tools from the start too. I compared how far you can go without adding anything, by running the same example (Table 2).</p>
+<p class="tcap"><strong>Table 2: How you write it without adding a library</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>Table-style tests</th><th>Checking that something stops or throws</th><th>Long expected values</th></tr></thead><tbody><tr><td>Rust</td><td>write the loop yourself. Ends at the first failure</td><td><code>#[should_panic]</code></td><td>write by hand</td></tr><tr><td>Go</td><td><code>t.Run</code> gives each row a name</td><td>write <code>recover</code> yourself</td><td>write by hand</td></tr><tr><td>Python's <code>unittest</code></td><td><code>subTest</code> gives each row a name</td><td><code>assertRaises</code></td><td>write by hand</td></tr><tr><td>Node.js's <code>node:test</code></td><td>call <code>test</code> inside a loop</td><td><code>assert.throws</code></td><td>the machine writes them to a separate file</td></tr><tr><td>Almide</td><td>a <code>where</code> table</td><td><code>assert_aborts</code></td><td>the machine writes them into the test</td></tr></tbody></table></div>
+<p>Side by side, the differences in thinking show. The grouping is my own, made from these results.</p>
+<p><strong>The type that uses ordinary code.</strong> Go and Node.js. Both tables and checks are made by combining <code>for</code> and functions. There is little to remember, and you can do elaborate things. In exchange, how it is written varies from person to person.</p>
+<p><strong>The type that marks with classes or attributes.</strong> Python's <code>unittest</code> and Rust. Put a mark in the appointed place, and the tool finds it and runs it.</p>
+<p><strong>The type that makes it syntax.</strong> Almide. For tables and for replacements alike, <code>where</code> is the only way. You cannot do elaborate things, but whoever writes it, even an AI, it takes the same form. The reader does not need to look at how the test is written, only at what is in it.</p>
+<p>If I had to pick one thing you can use from tomorrow in any language, it is making a table. In Rust, with <code>assert_eq!</code> inside a loop, it stopped at the failure in the second row, and I could not tell that the third row was wrong too. Go's <code>t.Run</code> and Python's <code>subTest</code> told me about both. Give each row a name and make it independent. That alone increases what you learn from one run.</p>
+<p>Having the machine write the expected value is not Almide's invention either. Jest and Bun have the same form, written into the test. Rust has a library called insta, and Python has inline-snapshot. Write it empty, have it filled in, <strong>read it</strong>. You can try this order in the language you use now.</p>
+<h2 id="sec-10">Behind the syntax</h2>
+<p>With this, the timetable program has 10 tests. All of them pass.</p>
+<p>Behind the scenes, quite a lot is going on. The rows of a table became separate tests, the function that stops runs somewhere else, and the expected value was written back to the source. Tomorrow I open that up. It is "almide test throws away your main".</p>
+<details><summary>Conditions for the runs (for anyone who wants to try it themselves)</summary>
+<p>Everything was run on December 12, 2026 on an M4 Pro Mac (macOS 26.3). Almide is the release binary of <code>almide 0.71.1 (release, 20f97edce)</code>; the others are Go 1.27rc2, Node.js 26.15.0, Python 3.14.6 and rustc 1.98.1.</p>
+<p>I added line breaks and alignment to the code to make it easier to read. Some lines in the middle of the output are omitted. The <code>render</code> in section 6 is a function that lists <code>clock</code> and the title, one per line. The number 10 counts the four rows of the table as four.</p>
+<p>The Wasm files compared with and without a test are a program that calls <code>add</code> once and shows the result. The SHA-1 of the two files matched as well.</p>
+<p>The second argument of <code>assert_snapshot</code> is a string written directly in place. Only the range of that string is rewritten. The function passed to <code>assert_aborts</code> cannot use variables from the test.</p>
+<p>I confirmed how Jest works in <a href="https://jestjs.io/docs/snapshot-testing">Snapshot Testing</a>, Bun in <a href="https://bun.sh/docs/test/snapshots">Snapshots</a>, insta in its <a href="https://insta.rs/docs/quickstart/">Quickstart</a>, and inline-snapshot in its <a href="https://15r10nk.github.io/inline-snapshot/latest/">official documentation</a>. "Write by hand" for Rust and Go in Table 2 means that I found no feature in the standard testing tools that writes expected values.</p>
+<p>The programs are in <code>bench/day15/tour/</code> and <code>bench/day15/expected-values/</code>.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day14/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day15">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>

@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almide 在发布之后改了运算符的优先级 — Almide</title>
+<meta name="description" content="我把一个 C 的表达式，1 个字符都不改地搬到了 Go。x 是 1。">
+<meta property="og:title" content="Almide 在发布之后改了运算符的优先级">
+<meta property="og:description" content="我把一个 C 的表达式，1 个字符都不改地搬到了 Go。x 是 1。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day14/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day14/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day14">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day14/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day14/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day14/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day14/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day14" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day14/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 14 天 · 2026 年 12 月 14 日</span></p>
+    <h1>Almide 在发布之后改了运算符的优先级</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 14 天。</p>
+<p>我把一个 C 的表达式，1 个字符都不改地搬到了 Go。<code>x</code> 是 1。</p>
+<pre data-title="output" tabindex="0"><code>x &lt;&lt; 2 + 1
+
+C    8
+Go   5</code></pre>
+<p>C 读作 <code>x &lt;&lt; (2 + 1)</code>，Go 读作 <code>(x &lt;&lt; 2) + 1</code>。同样的 token 序列，优先级的表不同，就会变成不同的树。两者在语法上都是正确的，所以 Go 的编译器什么都不会说。</p>
+<p>有 2 种语言，就会发生这种事。而我让它发生在了 <strong>1 种语言内部</strong>，因为我在发布之后改了运算符的优先级。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">for</span> <span class="tok-variable">w</span> <span class="tok-keyword">in</span> <span class="tok-variable">words</span> <span class="tok-operator">{</span>
+  <span class="tok-variable">m</span><span class="tok-operator">[</span><span class="tok-variable">w</span><span class="tok-operator">]</span> <span class="tok-operator">=</span> <span class="tok-module">map</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">,</span> <span class="tok-variable">w</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-number">0</span> <span class="tok-operator">+</span> <span class="tok-number">1</span>
+<span class="tok-operator">}</span></code></pre>
+<p>这是数单词的循环。修改之前的 Almide 0.69.0 返回 <code>["tea": 3, "ink": 1]</code>。用新的优先级读同一个文件，就是 <code>["tea": 1, "ink": 1]</code>。原来的 <code>(… ?? 0) + 1</code>，变成了 <code>… ?? (0 + 1)</code>。类型是对的，所以类型检查会通过。</p>
+<p>Almide 是我以由 AI 来写为前提做的语言。为了防止意思悄悄改变，现在的编译器会用新旧 2 种语法对旧文件做语法分析。它比较 2 棵树，只把有出入的 <code>??</code> 报成错误。</p>
+<p>为了写这篇文章，我穷举地试了这个检查，结果漏了 1 个。在追查漏掉的原因时，我找到了一个更小的答案。<strong>不用做出 2 棵树，只看相邻运算符的组合，就能决定读法会不会改变。</strong> 在大约 108 万个表达式上，不多也不少。用同样的方法比较 C 和 Go，100 组里有 23 组的读法不同。</p>
+<p><a href="https://almide.github.io/zh/advent/2026/day13/">昨天</a>看了运算符左右强度（binding power）的表，和查这张表的 Pratt 解析器。今天接着往下写。</p>
+<h2 id="sec-1"><code>??</code> 曾经在表的外面</h2>
+<p>在以前的 Almide 里，<code>??</code> 不是 <code>+</code> 和 <code>==</code> 的同伴。它和 <code>user.name</code> 的 <code>.name</code> 一样，是当作<strong>紧跟在值后面的东西</strong>来读的。</p>
+<p>写 <code>1 + user.name</code>，<code>.name</code> 只附在 <code>user</code> 上，不会附在整个 <code>1 + user</code> 上。用不着看优先级的表，因为它抓的是紧挨着的值。以前的 <code>??</code> 也一样，只抓紧挨着左边的值和紧挨着右边的值，各 1 个。</p>
+<pre data-title="output" tabindex="0"><code>x ?? 0 + 1
+
+以前   (x ?? 0) + 1    ?? 先抓住旁边的 x 和 0
+现在   x ?? (0 + 1)    + 更强，所以 0 + 1 先合在一起</code></pre>
+<p>现在的 <code>??</code>，是和 <code>+</code>、<code>==</code> 排在同一张表里的普通二元运算符。我把它放在比 <code>+</code> 弱、比 <code>==</code> 强的位置。</p>
+<p>同样有 <code>??</code> 的 Swift 和 JavaScript，也读作 <code>x ?? (0 + 1)</code>。按其他语言的感觉来写，只有 Almide 的意思不一样。这次修改就是为了把它统一起来（图 1）。</p>
+<figure><a href="../images/almide-advent-2026-day14-trees.zh-CN.png"><img src="../images/almide-advent-2026-day14-trees.zh-CN.png" alt="x ?? 0 + 1 的 2 棵树。以前 + 是根，左边是 ??。现在 ?? 是根，右边是 +" loading="lazy"></a><figcaption>图 1：同样的 token 序列，做出不同的树</figcaption></figure>
+<h2 id="sec-2">解析器 1 个，表 2 张</h2>
+<p>虽说用 2 种语法来读，但并没有留着旧的解析器。只是查表的函数看一个标志来切换。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">bp</span><span class="tok-operator">(&amp;</span><span class="tok-keyword">self</span><span class="tok-operator">,</span> <span class="tok-variable">tt</span><span class="tok-operator">:</span> <span class="tok-operator">&amp;</span><span class="tok-type">TokenType</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Option</span><span class="tok-operator">&lt;(</span><span class="tok-variable">u8</span><span class="tok-operator">,</span> <span class="tok-variable">u8</span><span class="tok-operator">)&gt;</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">if</span> <span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-variable">legacy_grouping</span> <span class="tok-operator">{</span> <span class="tok-type">Self</span><span class="tok-operator">::</span><span class="tok-function">legacy_infix_bp</span><span class="tok-operator">(</span><span class="tok-variable">tt</span><span class="tok-operator">)</span> <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span> <span class="tok-type">Self</span><span class="tok-operator">::</span><span class="tok-function">infix_bp</span><span class="tok-operator">(</span><span class="tok-variable">tt</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p>旧的表里没有 <code>??</code> 这一行，只有标志打开的时候，读 <code>.name</code> 的那个循环才会接住 <code>??</code>。词法分析是共用的，<code>if</code>、<code>match</code> 和类型的读法也是共用的。为旧语法留下的代码，只有 1 张表和少量分岔。</p>
+<p>负责比较的一方，有 3 件事要决定。</p>
+<p><strong>拿哪个节点和哪个节点比较。</strong> 树的形状变了，所以从上往下依次排，是对不上的。我用 <code>??</code> 这个 token 的位置（行和列）作为标记。由同一个 token 生成的节点，不管移到树的哪里，都能对应起来。</p>
+<p><strong>怎样对待括号。</strong> 在 Almide 的树里，括号会作为节点留下来。比较之前全部去掉。如果写的是 <code>(x ?? 0) + 1</code>，用哪种读法都是同样的形状，什么都不会说。</p>
+<p><strong>指向哪里。</strong> <code>??</code> 嵌套的时候，里面的动了，外面的内容看上去也变了。报告的只是有出入的 <code>??</code> 当中，内部不再包含出入的、最里面的那个。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E120]</span>: this `??` groups differently since dialect 16: the same text meant something else before</code></pre>
+<p>文件开头有 <code>@dialect(16)</code> 的话，就看作是用新语法写的声明，不做比较。</p>
+<h2 id="sec-3">加括号的一方，不相信自己的输出</h2>
+<p><code>almide fix</code> 会自动加上保持以前意思的括号。这是把旧的树用新的语法写出来的处理。</p>
+<p>从树写出源代码时，如果子节点更弱，就用括号围起来。这是常见的规则，但有些形式光靠它还不够。</p>
+<ul><li><code>|&gt;</code> 是左 10、右 25，不对称。同样的子节点，放在左边还是右边，要不要括号会不一样</li><li><code>if</code>、<code>match</code> 和 lambda 没有结束的符号，会向右一直延伸。在最右端的时候，用哪张表读都一样，所以不围</li><li>字符串里的 <code>"${x ?? 0 + 1}"</code> 也是对象。如果把原来的字符串照样写回去，加上的括号就会消失</li></ul>
+<p>规则越细，出错的余地也越多。所以，我用新语法把写出的文本重新读一遍，只有和旧的树形状相同时，才写进文件。即使括号的规则错了，发生的也是“改不了”，而不会是“改变意思地改好了”。</p>
+<h2 id="sec-4">让 2 个已发布的版本读 898 个表达式</h2>
+<p>运算符有 11 个：<code>or and == &lt; ?? |&gt; ..&lt; + * ^ &gt;&gt;</code>。我用它们生成有 3 个项和 4 个项的表达式，把包含 <code>??</code> 的全部交给 0.69.0 和 0.71.1 的可执行文件来读。3 个项的那些，还加入了前缀 <code>-</code> 和 <code>not</code> 的组合。</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>表达式的数量</th><th><code>E120</code></th></tr></thead><tbody><tr><td>2 棵树不同</td><td>687</td><td>686</td></tr><tr><td>2 棵树相同</td><td>196</td><td>0</td></tr><tr><td>包含语法错误</td><td>15</td><td>0</td></tr></tbody></table></div>
+<p>多余的错误是 0 个，<code>almide fix</code> 也在全部 686 种情况下重现了旧的树。漏掉的有 1 个。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-variable">a</span> <span class="tok-operator">??</span> <span class="tok-variable">b</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">c</span> <span class="tok-operator">??</span> <span class="tok-variable">d</span></code></pre>
+<p>用能运行的形式来确认。<code>half</code> 是一个函数，偶数返回一半，奇数返回 <code>none</code>。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">pick</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">?,</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">d</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-variable">a</span> <span class="tok-operator">??</span> <span class="tok-variable">b</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">half</span> <span class="tok-operator">??</span> <span class="tok-variable">d</span></code></pre>
+<pre data-title="output" tabindex="0"><code>        pick(some(10), 4, 0)   pick(some(3), 4, 0)   pick(none, 4, 0)
+0.69.0  5                      0                     2
+0.71.1  10                     3                     2</code></pre>
+<p>以前是 <code>((a ?? b) |&gt; half) ?? d</code>，现在是 <code>a ?? ((b |&gt; half) ?? d)</code>。意思变了，却什么都没有报。</p>
+<h2 id="sec-5">漏掉的，是比较之前省去的地方</h2>
+<p>树的比较是正确工作的。问题在它的前一步。</p>
+<p><code>??</code> 大多是 <code>map.get(m, k) ?? 0</code> 这样的形式，用哪种语法读都一样。每次都读 2 遍是浪费，所以有一条捷径：看新的树，如果没有可能改变的 <code>??</code>，就省去第 2 遍。对每个 <code>??</code> 节点，确认下面 2 点。</p>
+<ul><li>左边的子节点是封闭的形式（名字、调用、括号），或者是通向封闭阶段的管道</li><li>右边的子节点不是 <code>??</code> 以外的二元运算符</li></ul>
+<p>两者都满足，就看作“不变”。把它用在漏掉的那个表达式的新树上，是这样。</p>
+<pre data-title="output" tabindex="0"><code>a ?? ((b |&gt; c) ?? d)
+
+外侧的 ??   左边 a 是封闭的。右边是 ??               → 不变
+内侧的 ??   左边 b |&gt; c 是通向封闭阶段的管道。右边是 d  → 不变</code></pre>
+<p>单独看，两个都对。没有看到的是<strong>右边子节点的左端</strong>。外侧 <code>??</code> 的右边，只看根的话是 <code>??</code>，但沿着左端往下走，那里有 <code>|&gt;</code>。在 token 序列上和外侧 <code>??</code> 相邻的，不是根的 <code>??</code>，而是这个 <code>|&gt;</code> 的左项。在以前的语法里，这个项是被 <code>??</code> 拿走的。</p>
+<p>我加了 1 个条件：右边的子节点是 <code>??</code> 的话，它左边的子节点也必须是封闭的。除此以外，都去读第 2 遍。</p>
+<h2 id="sec-6">121 组里，会变的是 11 组</h2>
+<p>加上条件，这 1 个就能拦住。但是，凭什么说这就是全部呢？</p>
+<p>Pratt 解析器把 <code>a ∘ b • c</code> 的 <code>b</code> 交给哪一边，只由 <code>∘</code> 的右侧强度和 <code>•</code> 的左侧强度的比较来决定。那么，只要把运算符的组合全部排出来，看新旧之间胜负颠倒的地方就行了。我列出了 11 × 11 的 121 组（图 2）。</p>
+<figure><a href="../images/almide-advent-2026-day14-pairs.zh-CN.png"><img src="../images/almide-advent-2026-day14-pairs.zh-CN.png" alt="11 乘 11 的表。新旧之间胜负颠倒的是 11 格：只有 ?? 这一行里的 |&gt; ..&lt; + * ^ &gt;&gt; 这 6 格，和 ?? 这一列里的 ..&lt; + * ^ &gt;&gt; 这 5 格" loading="lazy"></a><figcaption>图 2：行是左边的运算符，列是右边的运算符。只有上了颜色的 11 组，中间的项的去向会改变</figcaption></figure>
+<p>会变的是 11 组，全部都包含 <code>??</code>。只移动了 <code>??</code>，没有碰其他运算符之间的顺序，所以这是理所当然的结果。</p>
+<p>引人注意的，是沿对角线不对称的地方。<code>??</code> 后面跟着 <code>|&gt;</code> 的组会变，而 <code>|&gt;</code> 后面跟着 <code>??</code> 的组不会变。<code>xs |&gt; f ?? d</code>，从以前起就读作 <code>(xs |&gt; f) ?? d</code>。如果仍然只抓旁边的值，<code>f ?? d</code> 就会先合在一起，所以在类型检查的前一步，有一个重新组合树的特殊处理。漏掉的那个表达式，正是会变的组和不会变的组各 1 个并排的形式（图 3）。</p>
+<figure><a href="../images/almide-advent-2026-day14-chain.zh-CN.png"><img src="../images/almide-advent-2026-day14-chain.zh-CN.png" alt="把 a ?? b |&gt; c ?? d 的运算符按相邻分成组的图。左边的组 ?? 和 |&gt; 读法改变。右边的组 |&gt; 和 ?? 读法不变" loading="lazy"></a><figcaption>图 3：漏掉的表达式里的 2 个组</figcaption></figure>
+<h2 id="sec-7">树，其实不需要</h2>
+<p>到了这里，就能看到更短的判定。<strong>相邻运算符的组合里，有这 11 组中的任何一个，就会变。没有，就不变。</strong> 至于前缀，像 <code>-x ??</code> 这样，紧挨着 <code>??</code> 左边的项带有前缀的话，就会变。不用做树，只要从左边把 token 看 1 遍。</p>
+<p>这样是不是真的够，我用一个小模型来查。我用 Python 写了新旧 2 种语法，先和 2 个已发布的版本核对。两者都能读的 883 个表达式，无论是树是否不同，还是会不会报 <code>E120</code>，全部一致。然后让这个模型生成最多 6 个项的表达式（表 1）。</p>
+<p class="tcap"><strong>表 1：用模型比较的结果</strong>（只数两种语法都能读的表达式）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>项的数量</th><th>表达式的数量</th><th>原来的捷径漏掉的</th><th>加了条件的捷径</th><th>只看相邻组合的判定</th></tr></thead><tbody><tr><td>3（有前缀）</td><td>567</td><td>0</td><td>漏掉 0，多余 0</td><td>漏掉 0，多余 0</td></tr><tr><td>4（有前缀）</td><td>25,596</td><td>9</td><td>漏掉 0，多余 0</td><td>漏掉 0，多余 0</td></tr><tr><td>5（有前缀）</td><td>1,004,805</td><td>423</td><td>漏掉 0，多余 0</td><td>漏掉 0，多余 0</td></tr><tr><td>6（无前缀）</td><td>50,191</td><td>229</td><td>漏掉 0，多余 0</td><td>漏掉 0，多余 0</td></tr></tbody></table></div>
+<p>“多余”是把不变的表达式说成“会变”的数量。加了条件的捷径也好，只看相邻组合的判定也好，在大约 108 万个表达式上，都和做出 2 棵树再比较的答案完全一致。</p>
+<h3>为什么只看旁边就够了</h3>
+<p>优先级通常会让相隔很远的运算符也互相竞争。<code>a + b * c == d</code> 的 <code>+</code> 和 <code>==</code> 并不相邻，但哪个在先是有影响的。只看旁边就够，是因为这次修改的形式。</p>
+<p>和 <code>??</code> 之间读法会变的，是 <code>|&gt;</code> <code>..&lt;</code> <code>+</code> <code>*</code> <code>^</code> <code>&gt;&gt;</code>。它们是新的表里比 <code>??</code> 强的全部运算符，中间没有遗漏。</p>
+<p>假设 <code>??</code> 和离得较远的运算符 X，在争抢某个子表达式。只有夹在中间的运算符都和 X 一样强，或者比 X 更强，才会形成争抢。只要有 1 个更弱，就会在那里断开。如果 X 是会变的对象，那么 X 比新的 <code>??</code> 强。中间的运算符至少和这个 X 一样强。也就是说，中间的运算符也全都是“会变的对象”。那么，紧挨着 <code>??</code> 的运算符也是会变的对象，看到旁边的时候就能发现。</p>
+<p>在表里移动的只有 1 个运算符，而且它经过的范围没有间断。因为有这个条件，问题才归结为相邻的组合。如果分别移动 2 个以上的运算符，这个论证就不能照搬。</p>
+<h2 id="sec-8">修了的，和没有修的</h2>
+<p>给捷径加条件的修改，我做成了 <a href="https://github.com/almide/almide/pull/5286">PR</a>。在编译器这边也加了测试，生成全部 4 个项的表达式，看“2 棵树不同”和“会报 <code>E120</code>”是否一致。以前的语法还留在解析器里，所以没有旧版本的可执行文件也能写这个测试。</p>
+<p>我没有换成只看相邻组合的判定。模型里只有二元运算符和前缀。中间夹着 lambda 或 <code>if</code> 的表达式、字符串里的表达式、换行延续的表达式，都没有确认过。实际的编译器只要有疑问就会读第 2 遍并比较树，所以捷径往宽的方向偏，失去的也只是时间。不能往漏掉的方向偏。而这次，正是偏向了那一边。</p>
+<h2 id="sec-9">不用 Almide 的人，也许能带走的东西</h2>
+<p>组合的表，不只能用在 1 种语言的新旧之间，也能用在<strong>不同的语言之间</strong>。回到开头的 <code>x &lt;&lt; 2 + 1</code>。C 和 Go 读法分开的，是 <code>&lt;&lt;</code> 和 <code>+</code> 这一组。</p>
+<p>这样的组合，另外还有多少呢？我选了 10 个在 C、JavaScript、Go、Python、Ruby 里意思共通的二元运算符，把 100 组的表达式交给各语言的语法分析器来读（图 4、表 2）。</p>
+<figure><a href="../images/almide-advent-2026-day14-c-go.zh-CN.png"><img src="../images/almide-advent-2026-day14-c-go.zh-CN.png" alt="C 和 Go 的 10 乘 10 的表。100 组里有 23 组上了颜色，集中在位运算和比较的组、移位和加法的组" loading="lazy"></a><figcaption>图 4：把 C 的表达式搬到 Go 时，读法会变的组。行是左边的运算符，列是右边的运算符</figcaption></figure>
+<p class="tcap"><strong>表 2：把 C 的表达式照搬过去时的 100 组</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>搬到哪里</th><th>读法不同</th><th>报错停下</th><th>读法不同的主要地方</th></tr></thead><tbody><tr><td>JavaScript</td><td>0</td><td>0</td><td>没有</td></tr><tr><td>Almide</td><td>9</td><td><strong>55</strong></td><td><code>^</code> 和其他运算符</td></tr><tr><td>Ruby</td><td>13</td><td>1</td><td><code>&amp;</code> <code>^</code> <code>|</code> 和比较</td></tr><tr><td>Python</td><td>16</td><td>0</td><td><code>&amp;</code> <code>^</code> <code>|</code> 和比较、连着写比较的形式</td></tr><tr><td>Go</td><td><strong>23</strong></td><td>0</td><td><code>&amp;</code> <code>^</code> <code>|</code> 和比较、<code>&lt;&lt;</code> 或 <code>&amp;</code> 和加法、<code>&amp;</code> 与 <code>^</code> 与 <code>|</code> 之间</td></tr></tbody></table></div>
+<p>JavaScript 和 C 连 1 组都没有不同。就连据说容易绊倒人的 <code>6 &amp; 3 == 2</code> 的读法，也原样照搬。Go 看上去和 C 很接近，却是不同最多的。因为它的优先级只有 5 级，而且把 <code>&lt;&lt;</code> 和 <code>&amp;</code> 提到了和乘法同一级。23 组里，涉及比较的 13 组，会混用布尔值和整数，应该多半会被类型检查拦住。<strong>可怕的是剩下的 10 组。</strong> 表达式里只有整数，所以会悄悄变成不同的数。</p>
+<p>哈希函数、随机数、二进制的读写，都是经常从 C 的实现照搬的代码。它们也是 <code>&lt;&lt;</code>、<code>+</code>、<code>&amp;</code> 不带括号排在一起的地方。搬过去之后答案对不上的话，请怀疑一下这 10 组。读让 AI 移植的代码时，它也可以当作核对的清单。</p>
+<p>Almide 有一半以上会报错停下。因为它没有把 <code>&lt;&lt;</code>、<code>&amp;</code>、<code>|</code> 当作运算符。位运算要像 <code>int.bshl(x, 2) + 1</code> 这样用函数来写，所以没有为优先级犹豫的地方。<code>a == b == c</code> 这样连着写比较的写法，也会拦住。开头的 <code>x &lt;&lt; 2 + 1</code>，在 Almide 里，变成不同的答案之前就是语法错误了。</p>
+<p>也有洞。不同的 9 组，全都是包含 <code>^</code> 的组。C 的 <code>^</code> 是异或，而 Almide 的 <code>^</code> 是乘方。<code>6 ^ 3</code> 在 C 里是 5，在 Almide 里是 216。还没轮到优先级，符号的意思就不一样。而且两边都是整数，所以类型检查也会通过。从 C 搬过来的时候，请把 <code>^</code> 改成 <code>int.bxor</code>。</p>
+<p>从做语言的一方来看，这张表是“从其他语言过来的人，会在哪里绊倒”的清单。Almide 移动 <code>??</code>，也是为了减少和其他语言不同的组合。只盯着优先级的表，是很难发现差别的。展开成组合，就可以数了。</p>
+<p>还有，为了让检查变快而做的捷径，似乎比检查本身更值得怀疑。毕竟比较树的部分，从一开始就是对的。</p>
+<p>明天是“用过 assert_eq 之后还想要的 5 样东西，Almide 都内置了”。</p>
+<details><summary>运行的条件（给想自己试一试的人）</summary>
+<p>都是 2026 年 12 月 12 日在 M4 Pro 的 Mac（macOS 26.3）上运行的。Almide 用的是 <code>almide 0.69.0 (release, 39f128a2d)</code> 和 <code>almide 0.71.1 (release, 20f97edce)</code> 的发布二进制。优先级是在 0.69.1 改变的。新优先级的结果，是在文件开头加上 <code>@dialect(16)</code> 得到的。<code>pick</code> 的例子，不加也不会停下。</p>
+<p>和发布二进制的比较，是从 <code>--emit-ast</code> 输出的 JSON 里去掉括号再比较的。对 0.69.0 的树，由负责比较的程序补上了当时类型检查所做的 <code>|&gt;</code> 和 <code>??</code> 的重新组合。898 个里包含语法错误的 15 个，是连着写比较的形式等。</p>
+<p>模型是大约 100 行的 Python，几秒就能读完大约 108 万个表达式。图 2 的 121 组也是模型的输出。<code>==</code> 和 <code>&lt;</code> 之间，以及 <code>..&lt;</code> 彼此之间的 5 组，连着写会成为语法错误，所以没有胜负。</p>
+<p>语言之间的比较，用的是 Apple clang 21.0.0 的 AST 输出、acorn、Go 1.27rc2 的 <code>go/parser</code>、Python 3.14.6 的 <code>ast</code>、Ruby 4.0.5 的 Prism。Almide 是 0.71.1 的 <code>--emit-ast</code>。在 Python 和 Almide 里，<code>||</code> 和 <code>&amp;&amp;</code> 换读成 <code>or</code> 和 <code>and</code>。Python 的 16 组里有 4 组，是把 <code>a &lt; b == c</code> 这样的形式合起来读作 1 个连续的比较。Ruby 会停下的 1 组是 <code>a == b == c</code>。Almide 会停下的 55 组，是包含 <code>&lt;&lt;</code> <code>&amp;</code> <code>|</code> 中某一个的 51 组，和比较连着出现的 4 组。组合的表只看优先级，数的宽度、除法的舍入方式这类意思上的差别没有包括在内。</p>
+<p>程序在 <code>bench/day14/two-grammars/</code> 和 <code>bench/day14/cross-languages/</code> 里，缺陷的记录在 <a href="https://github.com/almide/almide/issues/5285">Issue 5285</a>。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day13/">上一天</a><a class="btn ghost" href="../">全部 25 天</a><a class="btn ghost" href="../day15/">下一天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day14">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

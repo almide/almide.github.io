@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>用过 assert_eq 之后还想要的 5 样东西，Almide 都内置了 — Almide</title>
+<meta name="description" content="想用一门新语言写测试，动笔之前有些事要先决定。加哪个库，文件放在哪里，配置怎么写。">
+<meta property="og:title" content="用过 assert_eq 之后还想要的 5 样东西，Almide 都内置了">
+<meta property="og:description" content="想用一门新语言写测试，动笔之前有些事要先决定。加哪个库，文件放在哪里，配置怎么写。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day15/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day15/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day15">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day15/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day15/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day15/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day15/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day15" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day15/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 15 天 · 2026 年 12 月 15 日</span></p>
+    <h1>用过 assert_eq 之后还想要的 5 样东西，Almide 都内置了</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 15 天。</p>
+<p>想用一门新语言写测试，动笔之前有些事要先决定。加哪个库，文件放在哪里，配置怎么写。</p>
+<p>Almide 是我以由 AI 来写为前提做的语言。在这里，这些都不用决定。只要在程序的下面这样写。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"one hour is sixty minutes"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-number">60</span> <span class="tok-operator">*</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">60</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>输入 <code>almide test</code> 就会运行。<code>test</code> 不是函数，而是语言的语法。</p>
+<p>今天以一个制作活动时间表的小程序为题材，把 Almide 的测试能写的东西看一遍。确认值，确认失败，做成表，替换函数，确认会停下，让编译器来写期望值。一共 6 样。</p>
+<h2 id="sec-1">题材</h2>
+<p>一个把 <code>"9:05"</code> 这样的文字变成“从 0 点起过了几分钟”的函数，和一个反过来的函数。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-module">testing</span>
+<span class="tok-keyword">import</span> <span class="tok-module">fs</span>
+
+<span class="tok-keyword">type</span> <span class="tok-type">Slot</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span> <span class="tok-variable">start</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">title</span><span class="tok-operator">:</span> <span class="tok-type">String</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">parse_clock</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span><span class="tok-operator">!</span><span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">split</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">,</span> <span class="tok-string">":"</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+  <span class="tok-operator">[</span><span class="tok-variable">h</span><span class="tok-operator">,</span> <span class="tok-variable">m</span><span class="tok-operator">]</span> <span class="tok-operator">=&gt;</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">hour</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">h</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-operator">-</span><span class="tok-number">1</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">minute</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-operator">-</span><span class="tok-number">1</span>
+    <span class="tok-keyword">if</span> <span class="tok-variable">hour</span> <span class="tok-operator">&lt;</span> <span class="tok-number">0</span> <span class="tok-keyword">or</span> <span class="tok-variable">minute</span> <span class="tok-operator">&lt;</span> <span class="tok-number">0</span> <span class="tok-keyword">or</span> <span class="tok-variable">minute</span> <span class="tok-operator">&gt;</span> <span class="tok-number">59</span>
+      <span class="tok-keyword">then</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"not a time: </span><span class="tok-interp">${</span><span class="tok-variable">text</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+      <span class="tok-keyword">else</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-variable">hour</span> <span class="tok-operator">*</span> <span class="tok-number">60</span> <span class="tok-operator">+</span> <span class="tok-variable">minute</span><span class="tok-operator">)</span>
+  <span class="tok-operator">},</span>
+  <span class="tok-variable">_</span> <span class="tok-operator">=&gt;</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"not a time: </span><span class="tok-interp">${</span><span class="tok-variable">text</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">),</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">clock</span><span class="tok-operator">(</span><span class="tok-variable">minutes</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert</span><span class="tok-operator">(</span><span class="tok-variable">minutes</span> <span class="tok-operator">&gt;=</span> <span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-string">"minutes must not be negative"</span><span class="tok-operator">)</span>
+  <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">minutes</span> <span class="tok-operator">/</span> <span class="tok-number">60</span><span class="tok-interp">}</span><span class="tok-string">:</span><span class="tok-interp">${</span><span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">minutes</span> <span class="tok-operator">%</span> <span class="tok-number">60</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">pad_start</span><span class="tok-operator">(</span><span class="tok-number">2</span><span class="tok-operator">,</span> <span class="tok-string">"0"</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">delay</span><span class="tok-operator">(</span><span class="tok-variable">slot</span><span class="tok-operator">:</span> <span class="tok-type">Slot</span><span class="tok-operator">,</span> <span class="tok-variable">by</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Slot</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span> <span class="tok-operator">...</span><span class="tok-variable">slot</span><span class="tok-operator">,</span> <span class="tok-variable">start</span><span class="tok-operator">:</span> <span class="tok-variable">slot</span><span class="tok-operator">.</span><span class="tok-variable">start</span> <span class="tok-operator">+</span> <span class="tok-variable">by</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">load</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span><span class="tok-operator">!</span><span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-module">fs</span><span class="tok-operator">.</span><span class="tok-function">read_text</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">)</span></code></pre>
+<p>测试就接着写在同一个文件的下面。分到别的文件里也可以。</p>
+<p>和正式的代码混在一起，看上去会让发布的东西变胖。我用一个小小的加法程序，把有测试的版本和没有测试的版本构建成 Wasm 来比较。两边都是 444 字节，内容 1 个字节都不差。测试只在运行 <code>almide test</code> 的时候才会编译。</p>
+<h2 id="sec-2">1. 确认值</h2>
+<p>基本的是 <code>assert_eq</code>。不只是数和文字，记录也可以直接比较。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"delay moves only the start"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span>
+    <span class="tok-function">delay</span><span class="tok-operator">({</span> <span class="tok-variable">start</span><span class="tok-operator">:</span> <span class="tok-number">540</span><span class="tok-operator">,</span> <span class="tok-variable">title</span><span class="tok-operator">:</span> <span class="tok-string">"入场"</span> <span class="tok-operator">},</span> <span class="tok-number">10</span><span class="tok-operator">),</span>
+    <span class="tok-operator">{</span> <span class="tok-variable">start</span><span class="tok-operator">:</span> <span class="tok-number">550</span><span class="tok-operator">,</span> <span class="tok-variable">title</span><span class="tok-operator">:</span> <span class="tok-string">"入场"</span> <span class="tok-operator">},</span>
+  <span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>故意把期望值 550 改成 560，会得到这样的输出。</p>
+<pre data-title="output" tabindex="0"><code>  test: delay moves only the start
+  at:   timetable.almd:25
+  <span class="g">hint</span>: field `start` differs
+  diff: -expected +found
+    - start: 560
+    + start: 550
+      title: "入场"</code></pre>
+<p>它不是把 2 个完整的记录排在一起，而是点名指出不同的字段。就算有 20 个字段，也不用去找。</p>
+<p>另外还有传入条件的 <code>assert</code>，和确认两者不同的 <code>assert_ne</code>。到这里为止都不需要 <code>import</code>。写上 <code>import testing</code>，还可以使用允许误差来比较小数的 <code>assert_approx</code>、查找部分文字的 <code>assert_contains</code> 等。</p>
+<h2 id="sec-3">2. 确认失败</h2>
+<p>Almide 没有异常。会失败的函数，返回 <code>ok(值)</code> 或 <code>err(理由)</code>（写在<a href="https://almide.github.io/zh/advent/2026/day11/">第 11 天</a>）。失败也只是值，所以比较的方法是一样的。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"parse_clock"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">parse_clock</span><span class="tok-operator">(</span><span class="tok-string">"9:05"</span><span class="tok-operator">)!,</span> <span class="tok-number">545</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">parse_clock</span><span class="tok-operator">(</span><span class="tok-string">"9:75"</span><span class="tok-operator">),</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"not a time: 9:75"</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>第 1 行的 <code>!</code> 是“取出成功的值”。如果失败了，就显示理由，这个测试算失败。第 2 行连失败的理由也一起比较。</p>
+<p>理由的文字会随环境改变的时候，就只确认它失败了。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"a missing file is an err"</span> <span class="tok-operator">{</span>
+  <span class="tok-module">testing</span><span class="tok-operator">.</span><span class="tok-function">assert_err</span><span class="tok-operator">(</span><span class="tok-function">load</span><span class="tok-operator">(</span><span class="tok-string">"no-such-file.txt"</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<h2 id="sec-4">3. 相似的测试，做成表</h2>
+<p>我想用各种文字来确认 <code>parse_clock</code>。给 <code>test</code> 加上 <code>where</code>，就可以用表来写。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"times"</span> <span class="tok-variable">where</span> <span class="tok-operator">[</span>
+  <span class="tok-string">"opening"</span>      <span class="tok-operator">[</span><span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">"9:00"</span><span class="tok-operator">,</span>  <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-number">540</span><span class="tok-operator">)],</span>
+  <span class="tok-string">"one digit"</span>    <span class="tok-operator">[</span><span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">"9:5"</span><span class="tok-operator">,</span>   <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-number">545</span><span class="tok-operator">)],</span>
+  <span class="tok-string">"bad minute"</span>   <span class="tok-operator">[</span><span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">"9:75"</span><span class="tok-operator">,</span>  <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-keyword">err</span><span class="tok-operator">(</span><span class="tok-string">"not a time: 9:75"</span><span class="tok-operator">)],</span>
+  <span class="tok-string">"past one day"</span> <span class="tok-operator">[</span><span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">"25:00"</span><span class="tok-operator">,</span> <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-number">1500</span><span class="tok-operator">)],</span>
+<span class="tok-operator">]</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">parse_clock</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">),</span> <span class="tok-variable">want</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p><code>text</code> 和 <code>want</code> 是我起的名字。每一行换一组值，同样的内容运行 4 次。</p>
+<p><strong>1 行就是 1 个独立的测试。</strong> 把第 4 行的期望值改成 60，它会用行的名字告诉你。其他 3 行照常运行。</p>
+<pre data-title="output" tabindex="0"><code>  test: times / past one day
+  expected: ok(60)
+  found:    ok(1500)</code></pre>
+<p>把拿不准的值加成 1 行，决定下来的事就会留下。接受 <code>25:00</code> 这件事，看这一行也能知道。</p>
+<h2 id="sec-5">4. 替换函数</h2>
+<p>读文件的函数，每次测试都要准备真的文件，很麻烦。在 <code>where</code> 里，也可以写函数的替换。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"load is replaced here"</span>
+  <span class="tok-variable">where</span> <span class="tok-function">load</span><span class="tok-operator">(</span><span class="tok-variable">_</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-keyword">ok</span><span class="tok-operator">(</span><span class="tok-string">"9:05"</span><span class="tok-operator">)</span>
+<span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">parse_clock</span><span class="tok-operator">(</span><span class="tok-function">load</span><span class="tok-operator">(</span><span class="tok-string">"today.txt"</span><span class="tok-operator">)!)!,</span> <span class="tok-number">545</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>哪里都没有 <code>today.txt</code>。只有在这个测试里调用的 <code>load</code>，会返回 <code>ok("9:05")</code>。</p>
+<p>它能影响到的范围，故意做得很窄。会被替换的，<strong>只有直接写在测试里的调用</strong>。如果 <code>parse_clock</code> 在内部调用了 <code>load</code>，那里运行的是真的那个。它代替不了连深处也一起替换的、通常所说的 mock。那样的程序，就把读取的部分和计算的部分分开，把值传给计算的部分来测试。</p>
+<h2 id="sec-6">5. 确认会停下</h2>
+<p><code>clock</code> 收到负数，会在 <code>assert</code> 那里停下。和异常不同，中途没法捕获再继续。这样一来，连确认它会停下的测试，也会一起停下。</p>
+<p>为此准备的写法，是 <code>assert_aborts</code>。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"negative minutes stop the program"</span> <span class="tok-operator">{</span>
+  <span class="tok-module">testing</span><span class="tok-operator">.</span><span class="tok-function">assert_aborts</span><span class="tok-operator">(</span><span class="tok-string">"must not be negative"</span><span class="tok-operator">,</span> <span class="tok-operator">()</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">clock</span><span class="tok-operator">(-</span><span class="tok-number">1</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>传进去的函数，在和测试本体分开的地方运行。Wasm 的话是新准备的实例，原生的话是另一个进程。停下的只是那一边，所以测试可以看完结果，再往下进行。</p>
+<p>之所以要写一部分消息，是为了不把“因为别的理由停下了”算作通过。</p>
+<h2 id="sec-7">6. 让编译器来写期望值</h2>
+<p>最后，是我最喜欢的功能。</p>
+<p>输出有很多行的时候，手写期望值很麻烦。所以，先让它空着。假设我忘了写 <code>clock</code> 的补零。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"timetable"</span> <span class="tok-operator">{</span>
+  <span class="tok-module">testing</span><span class="tok-operator">.</span><span class="tok-function">assert_snapshot</span><span class="tok-operator">(</span><span class="tok-function">render</span><span class="tok-operator">(</span><span class="tok-variable">slots</span><span class="tok-operator">),</span> <span class="tok-string">""</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>运行 <code>almide test --update-snapshots</code>，<strong>刚才打开着的文件，内容会改变。</strong></p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"timetable"</span> <span class="tok-operator">{</span>
+  <span class="tok-module">testing</span><span class="tok-operator">.</span><span class="tok-function">assert_snapshot</span><span class="tok-operator">(</span><span class="tok-function">render</span><span class="tok-operator">(</span><span class="tok-variable">slots</span><span class="tok-operator">),</span> <span class="tok-string">"""
+    9:0  入场
+    9:30  致辞
+    10:5  演讲
+    """</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>编译器把运行程序的结果，写进了测试里。读一读，<code>9:0</code> 和 <code>10:5</code> 不对劲。让它写的期望值，把 bug 指给我看了（图 1）。</p>
+<figure><a href="../images/almide-advent-2026-day15-write-read.zh-CN.png"><img src="../images/almide-advent-2026-day15-write-read.zh-CN.png" alt="3 个步骤。1 期望值先留空，2 让工具把运行结果写进去，3 读一读写进去的值。最后是“看着不对，就去改程序”" loading="lazy"></a><figcaption>图 1：写的是机器，读的是人</figcaption></figure>
+<p>改好 <code>clock</code>，再正常运行。</p>
+<pre data-title="output" tabindex="0"><code>  diff: -expected +found
+    - 9:0  入场
+    + 9:00  入场
+      9:30  致辞
+    - 10:5  演讲
+    + 10:05  演讲</code></pre>
+<p>改动的范围，原样出现在差分里。“致辞”那一行没有动。如果这样就可以，就再加上 <code>--update-snapshots</code>，让它重新写。</p>
+<p>有 1 点要注意。写进去的不是“正确的值”，而是“现在的值”。不读就接受的话，做出来的就是守护错误的测试。</p>
+<p>如果只对 AI 说“让测试通过”，这里就会成为捷径。Almide 不会悄悄写入，在被要求之前，一直让它失败。加上 <code>--ci</code>，不管什么情况都不会写入。即使这样，如果把 AI 重写的期望值提交上去，CI 还是会通过。正因为如此，我把期望值放在了源代码里。一旦重写，拉取请求的差分里就会出现 <code>- 9:00</code> <code>+ 9:0</code>，让审查的人看到。</p>
+<h2 id="sec-8">运行的方法，也集中在 1 个命令里</h2>
+<p><code>almide test</code> 会在项目里找出有 <code>test</code> 的文件，全部运行。下面列出常用的选项（表 1）。</p>
+<p class="tcap"><strong>表 1：可以加在 <code>almide test</code> 后面的东西</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>加上的东西</th><th>会改变什么</th></tr></thead><tbody><tr><td><code>--run "times / bad"</code></td><td>只运行名字匹配的测试。也可以只选表里的 1 行</td></tr><tr><td><code>--show-output</code></td><td>通过的测试的 <code>println</code> 也会显示（平时只在失败时显示）</td></tr><tr><td><code>--update-snapshots</code></td><td>重写期望值</td></tr><tr><td><code>--ci</code></td><td>绝对不重写期望值</td></tr><tr><td><code>--json</code></td><td>用 JSON 输出结果，供编辑器或 AI 使用</td></tr></tbody></table></div>
+<p>平时会构建成 Wasm 来运行，Wasm 上运行不了的时候就切换到原生。结果里的“1 via WASM, 0 via native fallback”就是这个明细。</p>
+<p>没有的东西也写下来。把前后的准备集中起来写的语法，用随机数生成输入来试的功能，统计执行过哪些行的功能，现在的 Almide 都没有。</p>
+<h2 id="sec-9">不用 Almide 的人，也许能带走的东西</h2>
+<p>从一开始就带着测试工具的语言，另外也有。不额外添加的话能写到什么程度，我用同样的题材运行来比较（表 2）。</p>
+<p class="tcap"><strong>表 2：不加额外的库，怎么写</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>表形式的测试</th><th>确认会停下或抛出</th><th>很长的期望值</th></tr></thead><tbody><tr><td>Rust</td><td>自己写循环。在第一个失败处结束</td><td><code>#[should_panic]</code></td><td>手写</td></tr><tr><td>Go</td><td>用 <code>t.Run</code> 给每一行起名字</td><td>自己写 <code>recover</code></td><td>手写</td></tr><tr><td>Python 的 <code>unittest</code></td><td>用 <code>subTest</code> 给每一行起名字</td><td><code>assertRaises</code></td><td>手写</td></tr><tr><td>Node.js 的 <code>node:test</code></td><td>在循环里调用 <code>test</code></td><td><code>assert.throws</code></td><td>机器写到另一个文件里</td></tr><tr><td>Almide</td><td><code>where</code> 的表</td><td><code>assert_aborts</code></td><td>机器写到测试里</td></tr></tbody></table></div>
+<p>排在一起，就能看出想法的不同。分法是我根据这些结果自己定的。</p>
+<p><strong>用普通代码来写的类型。</strong> Go 和 Node.js。表也好，确认也好，都用 <code>for</code> 和函数组合出来。要记的东西很少，复杂的事也能做。相应地，写法会因人而异。</p>
+<p><strong>用类或属性来做标记的类型。</strong> Python 的 <code>unittest</code> 和 Rust。在规定的地方做上标记，工具就会找到并运行。</p>
+<p><strong>做成语法的类型。</strong> Almide。表也好，替换也好，都只有 <code>where</code> 这 1 种写法。复杂的事做不了，但不管谁来写，哪怕是 AI 来写，都是同样的形式。读的一方不用看测试是怎么写的，只看内容就够了。</p>
+<p>不管哪种语言，如果要选 1 样明天就能用的，那就是做成表。在 Rust 里，在循环中使用 <code>assert_eq!</code>，会在第 2 行的失败处停下，没法知道第 3 行也错了。Go 的 <code>t.Run</code> 和 Python 的 <code>subTest</code>，两个都告诉了我。给每一行起名字，让它们独立。光是这样，1 次运行能知道的事就会变多。</p>
+<p>让机器来写期望值的方法，也不是 Almide 的发明。Jest 和 Bun 有同样的形式，写到测试里面。Rust 有叫 insta 的库，Python 有叫 inline-snapshot 的库。先空着写，让它填上，再<strong>读</strong>。这个顺序，用现在的语言就可以试。</p>
+<h2 id="sec-10">写法的背后</h2>
+<p>这样，时间表的程序就有了 10 个测试，全部通过。</p>
+<p>背后其实发生了很多事。表里的行变成了各自的测试，会停下的函数在别的某个地方运行，期望值被写回了源代码。明天来打开看里面。是“almide test 会扔掉你写的 main”。</p>
+<details><summary>运行的条件（给想自己试一试的人）</summary>
+<p>都是 2026 年 12 月 12 日在 M4 Pro 的 Mac（macOS 26.3）上运行的。Almide 用的是 <code>almide 0.71.1 (release, 20f97edce)</code> 的发布二进制，其他是 Go 1.27rc2、Node.js 26.15.0、Python 3.14.6、rustc 1.98.1。</p>
+<p>代码为了便于阅读，加了换行和对齐。输出有些地方省略了中间的行。第 6 节的 <code>render</code>，是把 <code>clock</code> 和标题每行 1 个排出来的函数。10 个这个数，是把表的 4 行算作 4 个。</p>
+<p>用来比较有没有测试的 Wasm，是一个调用 1 次 <code>add</code> 并显示结果的程序。2 个文件的 SHA-1 也一致。</p>
+<p><code>assert_snapshot</code> 的第 2 个参数，要把字符串直接写在那里。会重写的只有那个字符串的范围。传给 <code>assert_aborts</code> 的函数，不能使用测试里的变量。</p>
+<p>Jest 的行为是在 <a href="https://jestjs.io/docs/snapshot-testing">Snapshot Testing</a> 确认的，Bun 是 <a href="https://bun.sh/docs/test/snapshots">Snapshots</a>，insta 是 <a href="https://insta.rs/docs/quickstart/">Quickstart</a>，inline-snapshot 是<a href="https://15r10nk.github.io/inline-snapshot/latest/">官方说明</a>。表 2 里 Rust 和 Go 的“手写”，意思是在标准的测试工具里没有找到写入期望值的功能。</p>
+<p>程序在 <code>bench/day15/tour/</code> 和 <code>bench/day15/expected-values/</code> 里。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day14/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day15">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

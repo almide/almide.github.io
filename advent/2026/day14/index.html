@@ -1,0 +1,171 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almide changed an operator&#x27;s precedence after release — Almide</title>
+<meta name="description" content="Changing operator precedence changes what old code means without changing a character of it. How the compiler parses a file with two grammars, the one expression its check missed, and why looking at adjacent operator pairs is enough. Plus: 23 of 100 operator pairs that C and Go read differently.">
+<meta property="og:title" content="Almide changed an operator&#x27;s precedence after release">
+<meta property="og:description" content="Changing operator precedence changes what old code means without changing a character of it. How the compiler parses a file with two grammars, the one expression its check missed, and why looking at adjacent operator pairs is enough. Plus: 23 of 100 operator pairs that C and Go read differently.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day14/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day14/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day14">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day14/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day14/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day14/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day14/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day14" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day14/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 14 · December 14, 2026</span></p>
+    <h1>Almide changed an operator&#x27;s precedence after release</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 14 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>I copied a C expression into Go without changing a character. <code>x</code> is 1.</p>
+<pre data-title="output" tabindex="0"><code>x &lt;&lt; 2 + 1
+
+C    8
+Go   5</code></pre>
+<p>C reads it as <code>x &lt;&lt; (2 + 1)</code> and Go as <code>(x &lt;&lt; 2) + 1</code>. The same sequence of tokens becomes a different tree if the precedence table is different. Both are valid as grammar, so the Go compiler says nothing.</p>
+<p>With two languages, this kind of thing happens. I made it happen <strong>within one language</strong>, because I changed the precedence of an operator after release.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">for</span> <span class="tok-variable">w</span> <span class="tok-keyword">in</span> <span class="tok-variable">words</span> <span class="tok-operator">{</span>
+  <span class="tok-variable">m</span><span class="tok-operator">[</span><span class="tok-variable">w</span><span class="tok-operator">]</span> <span class="tok-operator">=</span> <span class="tok-module">map</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">,</span> <span class="tok-variable">w</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-number">0</span> <span class="tok-operator">+</span> <span class="tok-number">1</span>
+<span class="tok-operator">}</span></code></pre>
+<p>This is a loop that counts words. Almide 0.69.0, from before the change, returns <code>["tea": 3, "ink": 1]</code>. Read the same file with the new precedence and you get <code>["tea": 1, "ink": 1]</code>. What was <code>(… ?? 0) + 1</code> became <code>… ?? (0 + 1)</code>. The types fit, so it passes type checking.</p>
+<p>Almide is a language I am building on the premise that AI writes the code. To keep meaning from changing silently, the current compiler parses an old file with two grammars, the old one and the new one. It compares the two trees and makes an error of only those <code>??</code> that disagree.</p>
+<p>To write this article I tested that check exhaustively, and it had missed one. While tracing why, I arrived at a smaller answer. <strong>Without building two trees, just looking at pairs of adjacent operators decides whether the reading changes.</strong> Over about 1.08 million expressions, it missed nothing and flagged nothing extra. Compare C and Go by the same method, and they read 23 of 100 pairs differently.</p>
+<p><a href="https://almide.github.io/advent/2026/day13/">Yesterday</a> we looked at the table of operators' left and right strengths (binding power) and the Pratt parser that looks them up. Today continues from there.</p>
+<h2 id="sec-1"><code>??</code> used to live outside the table</h2>
+<p>In earlier Almide, <code>??</code> did not belong with <code>+</code> and <code>==</code>. Like the <code>.name</code> in <code>user.name</code>, it was read as <strong>something attached right after a value</strong>.</p>
+<p>Write <code>1 + user.name</code> and <code>.name</code> attaches only to <code>user</code>. It does not attach to the whole of <code>1 + user</code>. There is no need to consult the precedence table, because it grabs the value right next to it. The earlier <code>??</code> was the same: it grabbed exactly one value immediately to its left and one immediately to its right.</p>
+<pre data-title="output" tabindex="0"><code>x ?? 0 + 1
+
+Before   (x ?? 0) + 1    ?? grabs its neighbours, x and 0, first
+Now      x ?? (0 + 1)    + is stronger, so 0 + 1 is grouped first</code></pre>
+<p>Today's <code>??</code> is an ordinary binary operator, in the same table as <code>+</code> and <code>==</code>. I placed it weaker than <code>+</code> and stronger than <code>==</code>.</p>
+<p>Swift and JavaScript, which also have <code>??</code>, read it as <code>x ?? (0 + 1)</code> too. Write it with the feel of another language, and only in Almide did it mean something else. The change was made to bring that into line (Figure 1).</p>
+<figure><a href="../images/almide-advent-2026-day14-trees.en.png"><img src="../images/almide-advent-2026-day14-trees.en.png" alt="The two trees of x ?? 0 + 1. Before, + is the root with ?? on its left. Now, ?? is the root with + on its right" loading="lazy"></a><figcaption>Figure 1: Different trees come from the same sequence of tokens</figcaption></figure>
+<h2 id="sec-2">One parser, two tables</h2>
+<p>Reading with two grammars does not mean the old parser is still around. The function that looks up the table checks a flag and switches, nothing more.</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">bp</span><span class="tok-operator">(&amp;</span><span class="tok-keyword">self</span><span class="tok-operator">,</span> <span class="tok-variable">tt</span><span class="tok-operator">:</span> <span class="tok-operator">&amp;</span><span class="tok-type">TokenType</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Option</span><span class="tok-operator">&lt;(</span><span class="tok-variable">u8</span><span class="tok-operator">,</span> <span class="tok-variable">u8</span><span class="tok-operator">)&gt;</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">if</span> <span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-variable">legacy_grouping</span> <span class="tok-operator">{</span> <span class="tok-type">Self</span><span class="tok-operator">::</span><span class="tok-function">legacy_infix_bp</span><span class="tok-operator">(</span><span class="tok-variable">tt</span><span class="tok-operator">)</span> <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span> <span class="tok-type">Self</span><span class="tok-operator">::</span><span class="tok-function">infix_bp</span><span class="tok-operator">(</span><span class="tok-variable">tt</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The old table has no row for <code>??</code>, and only when the flag is set does the same loop that reads <code>.name</code> pick up <code>??</code>. Lexical analysis is shared, and so is the reading of <code>if</code>, <code>match</code> and types. The code kept for the old grammar comes to one table and a few branches.</p>
+<p>On the comparing side, there were three things to decide.</p>
+<p><strong>Which node to compare with which.</strong> The shape of the tree has changed, so lining nodes up from the top does not match them. I use the position (line and column) of the <code>??</code> token as the marker. Nodes made from the same token can be matched wherever in the tree they have moved.</p>
+<p><strong>What to do with parentheses.</strong> In an Almide tree, parentheses remain as nodes. They are all removed before comparing. If <code>(x ?? 0) + 1</code> is what is written, both readings give the same shape and nothing is reported.</p>
+<p><strong>Where to point.</strong> When <code>??</code> is nested and the inner one moves, the contents of the outer one look changed too. What gets reported is only the innermost: a <code>??</code> that disagrees and contains no other disagreement.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E120]</span>: this `??` groups differently since dialect 16: the same text meant something else before</code></pre>
+<p>If <code>@dialect(16)</code> is at the top of the file, that is taken as a declaration that it was written in the new grammar, and nothing is compared.</p>
+<h2 id="sec-3">The side that adds parentheses does not trust its own output</h2>
+<p><code>almide fix</code> automatically adds parentheses that keep the earlier meaning. It is the job of writing out the old tree in the new grammar.</p>
+<p>When writing source from a tree, wrap a child in parentheses if it is weaker. It is a common rule, but there were forms for which it is not enough.</p>
+<ul><li><code>|&gt;</code> is asymmetric, 10 on the left and 25 on the right. Whether the same child needs parentheses depends on whether it is placed on the left or the right</li><li><code>if</code>, <code>match</code> and lambdas have no closing symbol and stretch to the right as far as they can. At the right edge they are read the same with any table, so they are not wrapped</li><li><code>"${x ?? 0 + 1}"</code> inside a string counts too. Write the original string back as it was and the added parentheses disappear</li></ul>
+<p>The finer the rules, the more room for getting them wrong. So the text that was written out is read again with the new grammar, and the file is written only when the result has the same shape as the old tree. Even if a rule about parentheses is wrong, what happens is "cannot fix it", never "fixed it by changing the meaning".</p>
+<h2 id="sec-4">Having two released versions read 898 expressions</h2>
+<p>There are 11 operators: <code>or and == &lt; ?? |&gt; ..&lt; + * ^ &gt;&gt;</code>. With these I made expressions of three and four terms, took every one that contains <code>??</code>, and had the 0.69.0 and 0.71.1 executables read them. The three-term ones also include combinations with the prefixes <code>-</code> and <code>not</code>.</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>Expressions</th><th><code>E120</code></th></tr></thead><tbody><tr><td>The two trees differ</td><td>687</td><td>686</td></tr><tr><td>The two trees are the same</td><td>196</td><td>0</td></tr><tr><td>Contains a syntax error</td><td>15</td><td>0</td></tr></tbody></table></div>
+<p>There were zero extra errors, and <code>almide fix</code> reproduced the old tree in all 686 cases. One was missed.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-variable">a</span> <span class="tok-operator">??</span> <span class="tok-variable">b</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">c</span> <span class="tok-operator">??</span> <span class="tok-variable">d</span></code></pre>
+<p>Let's confirm it in a form that runs. <code>half</code> is a function that returns half of an even number and <code>none</code> for an odd one.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">pick</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">?,</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">d</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-variable">a</span> <span class="tok-operator">??</span> <span class="tok-variable">b</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">half</span> <span class="tok-operator">??</span> <span class="tok-variable">d</span></code></pre>
+<pre data-title="output" tabindex="0"><code>        pick(some(10), 4, 0)   pick(some(3), 4, 0)   pick(none, 4, 0)
+0.69.0  5                      0                     2
+0.71.1  10                     3                     2</code></pre>
+<p>Before, it was <code>((a ?? b) |&gt; half) ?? d</code>, and now it is <code>a ?? ((b |&gt; half) ?? d)</code>. The meaning had changed, and nothing was reported.</p>
+<h2 id="sec-5">The miss was in what was skipped before comparing</h2>
+<p>The comparison of trees was working correctly. The problem was just before it.</p>
+<p>Most uses of <code>??</code> have the form <code>map.get(m, k) ?? 0</code>, which reads the same in either grammar. Reading twice every time is a waste, so there was a shortcut: look at the new tree, and if no <code>??</code> in it could have changed, skip the second read. For each <code>??</code> node it confirms the following.</p>
+<ul><li>The left child is a closed form (a name, a call, parentheses) or a pipe into a closed stage</li><li>The right child is not a binary operator other than <code>??</code></li></ul>
+<p>If both hold, it is taken as "unchanged". Apply this to the new tree of the expression that was missed.</p>
+<pre data-title="output" tabindex="0"><code>a ?? ((b |&gt; c) ?? d)
+
+outer ??   left a is closed. Right is ??                           → unchanged
+inner ??   left b |&gt; c is a pipe into a closed stage. Right is d   → unchanged</code></pre>
+<p>Taken one at a time, both are right. What it does not look at is <strong>the left edge of the right child</strong>. On the right of the outer <code>??</code>, the root alone is a <code>??</code>, but follow the left edge and there is a <code>|&gt;</code>. What sits next to the outer <code>??</code> in the token sequence was not the root <code>??</code> but the left term of this <code>|&gt;</code>. In the earlier grammar, <code>??</code> took that term.</p>
+<p>I add one condition. If the right child is a <code>??</code>, its left child must be closed as well. Anything else gets the second read.</p>
+<h2 id="sec-6">11 of the 121 pairs change</h2>
+<p>Add the condition and this one is stopped. But how can I say that is all of them?</p>
+<p>Which side a Pratt parser gives the <code>b</code> of <code>a ∘ b • c</code> to is decided only by comparing the right strength of <code>∘</code> with the left strength of <code>•</code>. Then it should be enough to line up every pair of operators and look for where the winner switches between old and new. I produced all 121 pairs, 11 × 11 (Figure 2).</p>
+<figure><a href="../images/almide-advent-2026-day14-pairs.en.png"><img src="../images/almide-advent-2026-day14-pairs.en.png" alt="An 11 by 11 table. The winner switches between old and new in 11 cells: only the six in the ?? row, |&gt; ..&lt; + * ^ &gt;&gt;, and the five in the ?? column, ..&lt; + * ^ &gt;&gt;" loading="lazy"></a><figcaption>Figure 2: Rows are the left operator, columns the right operator. Only in the 11 coloured pairs does the middle term go somewhere else</figcaption></figure>
+<p>11 pairs change, and every one of them contains <code>??</code>. Only <code>??</code> was moved and the order among the other operators was not touched, so this is the result you would expect.</p>
+<p>What catches the eye is where it is not symmetric about the diagonal. The pair where <code>??</code> is followed by <code>|&gt;</code> changes, but the pair where <code>|&gt;</code> is followed by <code>??</code> does not. <code>xs |&gt; f ?? d</code> had been read as <code>(xs |&gt; f) ?? d</code> from before. Left to the reading that grabs only its neighbours, <code>f ?? d</code> would be grouped first, so there was special handling that rearranged the tree just before type checking. The expression that was missed had one pair that changes and one that does not, side by side (Figure 3).</p>
+<figure><a href="../images/almide-advent-2026-day14-chain.en.png"><img src="../images/almide-advent-2026-day14-chain.en.png" alt="The operators of a ?? b |&gt; c ?? d grouped into adjacent pairs. The left pair, ?? and |&gt;, reads differently. The right pair, |&gt; and ??, reads the same" loading="lazy"></a><figcaption>Figure 3: The two pairs inside the expression that was missed</figcaption></figure>
+<h2 id="sec-7">The trees were not needed</h2>
+<p>Having come this far, a shorter test comes into view. <strong>If any of these 11 pairs is among the pairs of adjacent operators, the reading changes. If not, it does not.</strong> For prefixes: it changes if the term immediately to the left of <code>??</code> has a prefix on it, as in <code>-x ??</code>. No trees are built. It just looks over the tokens once from the left.</p>
+<p>I used a small model to find out whether that is really enough. I wrote both grammars, old and new, in Python, and first checked them against the two released versions. On the 883 expressions both can read, everything agreed: whether the trees differ, and whether <code>E120</code> is reported. Then I had that model generate expressions of up to six terms (Table 1).</p>
+<p class="tcap"><strong>Table 1: Results of comparing with the model</strong> (counting only expressions that both grammars could read)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Terms</th><th>Expressions</th><th>Missed by the original shortcut</th><th>Shortcut with the added condition</th><th>Test on adjacent pairs only</th></tr></thead><tbody><tr><td>3 (with prefixes)</td><td>567</td><td>0</td><td>missed 0, wasted 0</td><td>missed 0, wasted 0</td></tr><tr><td>4 (with prefixes)</td><td>25,596</td><td>9</td><td>missed 0, wasted 0</td><td>missed 0, wasted 0</td></tr><tr><td>5 (with prefixes)</td><td>1,004,805</td><td>423</td><td>missed 0, wasted 0</td><td>missed 0, wasted 0</td></tr><tr><td>6 (no prefixes)</td><td>50,191</td><td>229</td><td>missed 0, wasted 0</td><td>missed 0, wasted 0</td></tr></tbody></table></div>
+<p>"Wasted" is the number of times an expression that does not change was said to change. Both the shortcut with the added condition and the test on adjacent pairs only agreed completely, over about 1.08 million expressions, with the answer from building two trees and comparing them.</p>
+<h3>Why the neighbours are enough</h3>
+<p>Precedence normally makes even distant operators compete. The <code>+</code> and the <code>==</code> in <code>a + b * c == d</code> are not adjacent, yet which of them comes first matters. That looking at neighbours is enough is thanks to the form of this particular change.</p>
+<p>The operators that change with <code>??</code> were <code>|&gt;</code> <code>..&lt;</code> <code>+</code> <code>*</code> <code>^</code> <code>&gt;&gt;</code>. That is every operator stronger than <code>??</code> in the new table. None is skipped along the way.</p>
+<p>Suppose <code>??</code> and some operator X at a distance compete for a subexpression. They compete only when every operator between them is as strong as X or stronger. If even one is weaker, it is cut off there. If X is one that changes, X is stronger than the new <code>??</code>. The operators in between are at least as strong as that X. So the operators in between are all "ones that change" as well. Then the operator right next to <code>??</code> is also one that changes, and it is found as soon as you look at the neighbour.</p>
+<p>Only one operator was moved within the table, and the range it passed over has no gaps. It is because of this condition that the question comes down to adjacent pairs. Move two or more operators separately, and this argument cannot be used as it is.</p>
+<h2 id="sec-8">What I fixed and what I did not</h2>
+<p>The change that adds the condition to the shortcut is in a <a href="https://github.com/almide/almide/pull/5286">PR</a>. On the compiler side I also put in a test that generates every expression of four terms and checks that "the two trees differ" and "<code>E120</code> is reported" agree. The earlier grammar is still inside the parser, so the test can be written without the old version's executable.</p>
+<p>I have not switched to the test on adjacent pairs only. All the model has is binary operators and prefixes. I have not confirmed expressions with a lambda or an <code>if</code> in the middle, expressions inside strings, or expressions that continue over a line break. The actual compiler does the second read and compares the trees whenever in doubt, so if the shortcut errs on the wide side, all that is lost is time. The one side it must not err on is missing something. This time it had erred on that side.</p>
+<h2 id="sec-9">What you can take away even if you never use Almide</h2>
+<p>The table of pairs can be used not only for the old and new versions of one language but also <strong>between different languages</strong>. Back to the <code>x &lt;&lt; 2 + 1</code> at the start. What C and Go read differently was the pair of <code>&lt;&lt;</code> and <code>+</code>.</p>
+<p>How many other such pairs are there? I picked 10 binary operators whose meaning is common to C, JavaScript, Go, Python and Ruby, and had each language's parser read the expressions of the 100 pairs (Figure 4, Table 2).</p>
+<figure><a href="../images/almide-advent-2026-day14-c-go.en.png"><img src="../images/almide-advent-2026-day14-c-go.en.png" alt="A 10 by 10 table for C and Go. 23 of the 100 pairs are coloured. They gather at the pairs of a bit operation and a comparison, and the pairs of a shift and an addition" loading="lazy"></a><figcaption>Figure 4: The pairs whose reading changes when a C expression is copied into Go. Rows are the left operator, columns the right operator</figcaption></figure>
+<p class="tcap"><strong>Table 2: The 100 pairs when a C expression is copied as it is</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Copied into</th><th>Read differently</th><th>Stopped by an error</th><th>Where most of the differences are</th></tr></thead><tbody><tr><td>JavaScript</td><td>0</td><td>0</td><td>none</td></tr><tr><td>Almide</td><td>9</td><td><strong>55</strong></td><td><code>^</code> with the other operators</td></tr><tr><td>Ruby</td><td>13</td><td>1</td><td><code>&amp;</code> <code>^</code> <code>|</code> with comparisons</td></tr><tr><td>Python</td><td>16</td><td>0</td><td><code>&amp;</code> <code>^</code> <code>|</code> with comparisons, and comparisons written one after another</td></tr><tr><td>Go</td><td><strong>23</strong></td><td>0</td><td><code>&amp;</code> <code>^</code> <code>|</code> with comparisons, <code>&lt;&lt;</code> and <code>&amp;</code> with addition, and among <code>&amp;</code>, <code>^</code> and <code>|</code></td></tr></tbody></table></div>
+<p>JavaScript does not differ from C in a single pair. Even the reading of <code>6 &amp; 3 == 2</code>, said to be easy to trip over, is carried over as it is. Go looks close to C and yet differs the most. It has only five levels of precedence, and it raises <code>&lt;&lt;</code> and <code>&amp;</code> to the same level as multiplication. Of the 23 pairs, the 13 that involve a comparison should mostly be stopped by type checking, because booleans and integers get mixed. <strong>The scary ones are the remaining 10.</strong> They are expressions of integers only, so they silently become a different number.</p>
+<p>Hash functions, random numbers, reading and writing binary formats: this is code that is often copied from a C implementation. It is also where <code>&lt;&lt;</code>, <code>+</code> and <code>&amp;</code> stand side by side without parentheses. If the answers do not match after you copy it, try suspecting these 10 pairs. They also serve as a checklist when you read code you had an AI port.</p>
+<p>Almide stops more than half with an error, because it does not have <code>&lt;&lt;</code>, <code>&amp;</code> and <code>|</code> as operators. Bit operations are written with functions, as in <code>int.bshl(x, 2) + 1</code>, so there is no place to hesitate over precedence. It also stops comparisons written one after another, such as <code>a == b == c</code>. The <code>x &lt;&lt; 2 + 1</code> at the start is, in Almide, a syntax error before it can become a different answer.</p>
+<p>There is a hole as well. The nine pairs that differ all contain <code>^</code>. In C <code>^</code> is exclusive or, but in Almide <code>^</code> is exponentiation. <code>6 ^ 3</code> is 5 in C and 216 in Almide. Before precedence even comes into it, the symbol means something else. And since both sides are integers, it passes type checking too. When you copy from C, change <code>^</code> to <code>int.bxor</code>.</p>
+<p>Seen from the side that makes a language, this table is a list of where people coming from other languages will stumble. Almide moved <code>??</code>, too, in order to reduce the pairs that differ from other languages. Differences are hard to find by staring at precedence tables alone. Expand them into pairs and you can count them.</p>
+<p>One more thing: it seems better to suspect the shortcut that makes a check fast than the check itself. The part that compares the trees had been right from the start, after all.</p>
+<p>Tomorrow is "Five things you want right after assert_eq, built into Almide".</p>
+<details><summary>Conditions for the runs (for anyone who wants to try it themselves)</summary>
+<p>Everything was run on December 12, 2026 on an M4 Pro Mac (macOS 26.3). Almide is the release binaries of <code>almide 0.69.0 (release, 39f128a2d)</code> and <code>almide 0.71.1 (release, 20f97edce)</code>. The precedence changed in 0.69.1. I produced the results for the new precedence by putting <code>@dialect(16)</code> at the top of the file. The <code>pick</code> example is not stopped even without it.</p>
+<p>For the comparison with the release binaries, I removed the parentheses from the JSON that <code>--emit-ast</code> outputs and compared the results. To the 0.69.0 tree, the comparing program applies the rearrangement of <code>|&gt;</code> and <code>??</code> that the type checker of the time performed. The 15 of the 898 that contain a syntax error are forms such as comparisons written one after another.</p>
+<p>The model is about 100 lines of Python and reads about 1.08 million expressions in a few seconds. The 121 pairs in Figure 2 are also output from the model. The five pairs among <code>==</code> and <code>&lt;</code>, and of <code>..&lt;</code> with itself, are syntax errors when written one after another, so they have no winner.</p>
+<p>For the comparison between languages I used the AST dump of Apple clang 21.0.0, acorn, <code>go/parser</code> from Go 1.27rc2, <code>ast</code> from Python 3.14.6 and Prism from Ruby 4.0.5. Almide is <code>--emit-ast</code> from 0.71.1. For Python and Almide, <code>||</code> and <code>&amp;&amp;</code> are read as <code>or</code> and <code>and</code>. Four of Python's 16 pairs are forms such as <code>a &lt; b == c</code>, which it reads as one chained comparison. The one pair Ruby stops is <code>a == b == c</code>. The 55 pairs Almide stops are the 51 that contain <code>&lt;&lt;</code>, <code>&amp;</code> or <code>|</code>, and four with comparisons one after another. The table of pairs looks only at precedence; differences in meaning, such as the width of numbers or the rounding of division, are not included.</p>
+<p>The programs are in <code>bench/day14/two-grammars/</code> and <code>bench/day14/cross-languages/</code>, and the bug is recorded in <a href="https://github.com/almide/almide/issues/5285">Issue 5285</a>.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day13/">Previous day</a><a class="btn ghost" href="../">All 25 days</a><a class="btn ghost" href="../day15/">Next day</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day14">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
