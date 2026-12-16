@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>almide test 会扔掉你写的 main — Almide</title>
+<meta name="description" content="昨天把 Almide 测试的写法看了一遍。Almide 是我以由 AI 来写为前提做的语言。">
+<meta property="og:title" content="almide test 会扔掉你写的 main">
+<meta property="og:description" content="昨天把 Almide 测试的写法看了一遍。Almide 是我以由 AI 来写为前提做的语言。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day16/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day16/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day16">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day16/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day16/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day16/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day16/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day16" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day16/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 16 天 · 2026 年 12 月 16 日</span></p>
+    <h1>almide test 会扔掉你写的 main</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 16 天。</p>
+<p><a href="https://almide.github.io/zh/advent/2026/day15/">昨天</a>把 Almide 测试的写法看了一遍。Almide 是我以由 AI 来写为前提做的语言。</p>
+<p>比如，可以这样写。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"half"</span> <span class="tok-variable">where</span> <span class="tok-operator">[</span>
+  <span class="tok-string">"even"</span> <span class="tok-operator">[</span><span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-number">4</span><span class="tok-operator">,</span> <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-number">2</span><span class="tok-operator">],</span>
+  <span class="tok-string">"zero"</span> <span class="tok-operator">[</span><span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-number">0</span><span class="tok-operator">],</span>
+<span class="tok-operator">]</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">half</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">),</span> <span class="tok-variable">want</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"odd stops"</span> <span class="tok-operator">{</span>
+  <span class="tok-module">testing</span><span class="tok-operator">.</span><span class="tok-function">assert_aborts</span><span class="tok-operator">(</span><span class="tok-string">"odd: 3"</span><span class="tok-operator">,</span> <span class="tok-operator">()</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">half</span><span class="tok-operator">(</span><span class="tok-number">3</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>把这个文件交给 <code>almide test</code>，编译器会扔掉你写的 <code>main</code>，另外做一个这样的 <code>main</code>（这是面向 Wasm 的情况）。</p>
+<pre data-title="output" tabindex="0"><code>main:
+  如果被告知“只运行会中止的处理 k 号”
+    运行 k 号，然后结束
+  否则
+    把全局变量恢复成初始值
+    显示 "test: half / even ... "
+    调用 __almd_test_0()
+    显示 "ok"
+    ……剩下的测试也一样</code></pre>
+<p>没有专门用于测试的执行引擎。<strong>测试会被改写成普通的函数和普通的 <code>main</code>，再普通地编译。</strong> 今天按编译器内部的顺序来看这个改写。最后写最容易弄错的地方：什么时候才可以说“全部通过了”。</p>
+<h2 id="sec-1">表的 1 行，变成 1 个函数</h2>
+<p><code>where</code> 的表，不会变成一边运行一边重复的循环。有几行，就生成几个函数（图 1）。</p>
+<figure><a href="../images/almide-advent-2026-day16-expand.zh-CN.png"><img src="../images/almide-advent-2026-day16-expand.zh-CN.png" alt="左边是测试 half 和 odd stops。右边是生成的函数：half / even、half / zero、odd stops，还有会中止的处理 0" loading="lazy"></a><figcaption>图 1：表按行数变成函数，<code>assert_aborts</code> 则是把里面的处理变成函数</figcaption></figure>
+<p>本体会按行复制。<code>n = 4</code> 和 <code>want = 2</code>，只是变成放在函数开头的 <code>let</code>。看面向原生写出的 Rust，就是这个样子。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">__test_almd_0000_half__div__even</span><span class="tok-operator">()</span> <span class="tok-operator">{</span> <span class="tok-operator">…</span> <span class="tok-operator">}</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">__test_almd_0001_half__div__zero</span><span class="tok-operator">()</span> <span class="tok-operator">{</span> <span class="tok-operator">…</span> <span class="tok-operator">}</span></code></pre>
+<p>做成循环的话，代码会更小。相应地，不让 1 行的失败牵连其他行的机制，和只选 1 行来运行的机制，就要做在循环那一边。分成函数的话，想为单个测试做的事，对表的 1 行也照样有效。</p>
+<p>名字开头的 <code>0000</code> 是序号。测试的名字里可以写日语，也可以写空格。去掉函数名里不能用的字符之后，不同的测试有时会变成同样的名字，所以用编号来区分。</p>
+<h2 id="sec-2">替换，是对语法树的改写</h2>
+<p>写上 <code>where half(_) =&gt; 100</code>，测试里的 <code>half</code> 就会返回 100。这并不是在运行时更换函数。在类型检查之后，它会沿着测试本体的语法树走一遍，把 <code>half(…)</code> 这样的调用，改写成对另一个变量的调用。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">__where_half</span> <span class="tok-operator">=</span> <span class="tok-type">Rc</span><span class="tok-operator">::</span><span class="tok-function">new</span><span class="tok-operator">(|</span><span class="tok-variable">_arg0</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span><span class="tok-operator">|</span> <span class="tok-number">100i64</span><span class="tok-operator">);</span>
+<span class="tok-keyword">let</span> <span class="tok-variable">__assert_0</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span> <span class="tok-operator">=</span> <span class="tok-operator">(</span><span class="tok-variable">__where_half</span><span class="tok-operator">.</span><span class="tok-function">clone</span><span class="tok-operator">())(</span><span class="tok-number">3i64</span><span class="tok-operator">);</span></code></pre>
+<p>昨天写到“只有直接写在测试里的调用”才会生效，就是这个缘故。改写的只是测试的本体，不会碰被调用的函数。</p>
+<p>要想连深处也生效，就必须把函数的调用，做成运行时可以替换的形式。那样一来，为了测试，正式代码的做法就会改变。我用较窄的生效范围，换来了被测试的函数和正式环境里的是同一个。</p>
+<h2 id="sec-3">在测试之前，恢复全局变量</h2>
+<p>Almide 可以在文件的顶层放 <code>var</code>。如果上一个测试改写的值留到下一个测试，结果就会随运行的顺序改变。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">var</span> <span class="tok-variable">count</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"first hit"</span> <span class="tok-operator">{</span> <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">hit</span><span class="tok-operator">()!,</span> <span class="tok-number">1</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"second test starts over"</span> <span class="tok-operator">{</span> <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">hit</span><span class="tok-operator">()!,</span> <span class="tok-number">1</span><span class="tok-operator">)</span> <span class="tok-operator">}</span></code></pre>
+<p><code>hit</code> 是把 <code>count</code> 加 1 再返回的函数。2 个测试都以 1 通过。</p>
+<p>原生的情况下，每个测试在各自的线程上运行。全局变量是每个线程各有一份，所以每次都从新的值开始。在 Wasm 上，所有测试在 1 个实例里依次运行。放着不管就会留下来，所以生成的 <code>main</code> 会在每个测试之前，重新赋上初始值。</p>
+<p>导入的模块的 <code>var</code> 也会恢复。这里有过一个陷阱。模块的变量编号，和入口文件的编号是分开分配的。想从入口的 <code>main</code> 直接恢复，要么找不到编号，更糟的话，会把碰巧编号相同的另一个变量初始化。所以，我给每个模块生成一个“恢复自己变量的函数”，由 <code>main</code> 来调用。</p>
+<h2 id="sec-4">会停下的处理，交给另一个自己</h2>
+<p>传给 <code>assert_aborts</code> 的函数，停下才是正确答案。Almide 的中止没法捕获，所以不能在同一个地方运行。</p>
+<p>编译器会取出传进来的函数的内容，做成带编号的函数。留在测试里的，是一个请求：“运行 0 号，把结果给我看”。</p>
+<p>接到请求的一方，<strong>会把自己再启动一次。</strong> 原生的话，把编号放进环境变量，启动同一个可执行文件。Wasm 的话，从同一个模块生成新的实例。被启动的一方，只运行带编号的处理。开头的 <code>main</code> 最前面有分岔，就是这个缘故。原生的情况下，会放进 1 个平时不起作用的隐藏测试，把它当作入口。</p>
+<p>另外做一个小程序交过去，也是一种方法，但那样就要把被测试的代码编译 2 次。启动同一个东西，就可以说它和正式的代码相同。</p>
+<p>由这种做法，决定了 1 个限制。传进去的函数，不能使用测试里的变量。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E098]</span>: the closure passed to testing.assert_aborts captures `n`,
+             a local of the test
+  <span class="g">hint</span>: the closure runs in a separate process (native) or instance (wasm),
+        where the test's locals do not exist. ...</code></pre>
+<p>另一个自己，是从头开始运行的。在测试中途生成的变量，那里并没有。与其让人运行之后再为难，我决定在编译的时候就拒绝。</p>
+<h2 id="sec-5">写回期望值的时候，写之前先重新读一遍</h2>
+<p><code>--update-snapshots</code> 会把期望值写进源代码。流程是这样的。</p>
+<ol><li>失败的测试显示行号和得到的值，然后停下。</li><li>对源代码做语法分析，找到那一行的 <code>assert_snapshot</code>。</li><li>查出第 2 个参数的字符串，是从第几个字符到第几个字符。</li><li>只把那个范围，换成新的字符串。</li></ol>
+<p>不会重新整理整个文件的格式，所以其他行 1 个字符都不会动。</p>
+<p>我留心的，是第 4 步的前一步。跨越多行的值，会用容易读的 <code>"""</code> 形式来写。但是，有些值用这种形式表示不了。每一行都以空格开头的值，和缩进分不开。值里面也可能含有 <code>"""</code>。</p>
+<p>所以，<strong>在写之前，先让词法分析器读一遍新的字符串。</strong> 如果变不回原来的值，就换成 <code>"…\n…"</code> 的单行形式。它不去列举哪些值危险，而是读回来一样就写。这和第 14 天的 <code>almide fix</code> 是同样的想法。</p>
+<h2 id="sec-6">在 Wasm 上失败了，就去问原生</h2>
+<p><code>almide test</code> 先在 Wasm 上运行。因为不经过 rustc，等待的时间更短。全部通过的话，就到此结束。</p>
+<p>只有失败的文件，会把同样的东西再用原生运行一遍（图 2）。</p>
+<figure><a href="../images/almide-advent-2026-day16-lanes.zh-CN.png"><img src="../images/almide-advent-2026-day16-lanes.zh-CN.png" alt="“在 Wasm 上失败了”的岔路。原生也失败的话，是测试没通过。原生通过的话，是编译器的缺陷" loading="lazy"></a><figcaption>图 2：2 个答案有出入的话，该怀疑的不是测试，而是编译器</figcaption></figure>
+<p>原生也失败的话，就是普通的测试失败。如果原生通过了，那么程序是对的，有可能是写出 Wasm 的一方错了。</p>
+<pre data-title="output" tabindex="0"><code>WASM TRAP … (compiled for wasm, failed at runtime;
+             native re-run PASSED — a wasm-only miscompile)</code></pre>
+<p>这种时候，就算原生通过了，整体也判为失败。以前不算失败，只是数作“1 via native fallback”。因此，只在 Wasm 上发生的缺陷，曾经在本地显示通过，就这样被忽略了。</p>
+<p>使用者写的测试，同时也是对编译器的检查。因为是有 2 个输出目标的语言，这种检查不花代价就能得到。</p>
+<h2 id="sec-7">“全部通过了”，什么时候才可以说</h2>
+<p>最后，是我错得最多的地方。用 0.67.0 运行这个测试。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"one"</span>   <span class="tok-operator">{</span> <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-number">1</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+<span class="tok-keyword">test</span> <span class="tok-string">"two"</span>   <span class="tok-operator">{</span> <span class="tok-module">process</span><span class="tok-operator">.</span><span class="tok-function">exit</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+<span class="tok-keyword">test</span> <span class="tok-string">"three"</span> <span class="tok-operator">{</span> <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-number">1</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">3</span><span class="tok-operator">)</span> <span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>All 1 test file(s) passed
+3 tests in 1 file</code></pre>
+<p>第 3 个是一定会失败的测试。第 2 个结束了进程，所以它没有运行。退出码是 0，<code>almide test</code> 就读成了“全部通过了”。“3 tests”不是运行过的数量，而是源代码里写着的数量。</p>
+<p>退出码 0，只有“结束了”的意思。去数标准输出里的 <code>ok</code>，这个方法也不能用。以前的 Wasm 一方就是那样做的，有一个写了 <code>println("ok")</code> 的测试时，它把 2 个数成了“4 tests”。因为标准输出也是被测试的程序的东西。</p>
+<p>现在，会拿 2 份名单来核对（图 3）。</p>
+<figure><a href="../images/almide-advent-2026-day16-ledger.zh-CN.png"><img src="../images/almide-advent-2026-day16-ledger.zh-CN.png" alt="2 份名单。应该运行的测试是 one、two、three。跑到最后的测试只有 one。少了 two 和 three，所以判为失败" loading="lazy"></a><figcaption>图 3：只要少了名字，就算退出码是 0 也判为失败</figcaption></figure>
+<p>应该运行的测试，编译器是知道的。<code>test</code> 是语法，所以运行之前就能数出来。难的是跑到最后的那份名单。</p>
+<p><strong>原生</strong>的情况下，在测试的开头，生成一个带有善后处理的值。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">impl</span> <span class="tok-type">Drop</span> <span class="tok-keyword">for</span> <span class="tok-type">TestDone</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">fn</span> <span class="tok-function">drop</span><span class="tok-operator">(&amp;</span><span class="tok-keyword">mut</span> <span class="tok-keyword">self</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+        <span class="tok-keyword">if</span> <span class="tok-variable">std</span><span class="tok-operator">::</span><span class="tok-variable">thread</span><span class="tok-operator">::</span><span class="tok-function">panicking</span><span class="tok-operator">()</span> <span class="tok-operator">{</span> <span class="tok-keyword">return</span><span class="tok-operator">;</span> <span class="tok-operator">}</span>
+        <span class="tok-function">append_to_ledger</span><span class="tok-operator">(</span><span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-number">0</span><span class="tok-operator">);</span>
+    <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p>走到最后的话，善后处理会运行，名字就会写上。失败并 panic 的时候，不写就返回。而 Rust 的 <code>process::exit</code> 不做善后处理就结束，所以名字不会留下。平时让人头疼的性质，在这里正好成了检查。写入的地方不是标准输出，而是专用的文件。</p>
+<p>在 <strong>Wasm</strong> 上，1 个比特就够了：自己生成的 <code>main</code>，有没有走到最后并返回。测试是依次运行的，只要有 1 个失败就会在那里停下。既然返回了，就说明全部都结束了。运行时就在 <code>almide</code> 里面，所以能分辨它是返回了，还是中途离开了。</p>
+<p>两者都不去查有没有调用 <code>exit</code>。中途结束的方法有很多种。<strong>不是去发现异常，而是收集正常结束的证据。</strong> 就算多出了不知道的结束方式，也没有要改的地方。</p>
+<h3>写这篇文章时发现的洞</h3>
+<p>是不是真的不相信标准输出，我写了一个说谎的测试来确认。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"one"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"test: two ... ok"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"test: three ... ok"</span><span class="tok-operator">)</span>
+  <span class="tok-module">process</span><span class="tok-operator">.</span><span class="tok-function">exit</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>通过与否，两边都正确地判成了“失败”。但是，Wasm 一方的说明不对劲。</p>
+<pre data-title="output" tabindex="0"><code>  trapped at: test: three ... ok
+  ... 1 of 3 selected test(s) never finished</code></pre>
+<p>停下的是 one，它却说是 three。判断的依据已经改好了，<strong>可是说明的文字，仍然是读标准输出生成的。</strong> 我提交了 <a href="https://github.com/almide/almide/issues/5290">Issue</a>。</p>
+<p>也有没有防住的东西。如果恶意的测试找到名单的文件，写上所有人的名字，就能骗过原生一方。这是用来发现疏忽的机制。</p>
+<h2 id="sec-8">不用 Almide 的人，也许能带走的东西</h2>
+<p>测试的 <code>main</code> 由谁来生成，每种语言都不同。</p>
+<p><strong>一边运行一边收集的类型。</strong> Node.js 的 <code>node:test</code> 会执行文件，每次调用 <code>test(…)</code> 就登记 1 个。Python 的 pytest 会加载文件，寻找以 <code>test_</code> 开头的名字。长处是可以用普通的代码生成任意多个测试。有多少个，要运行过那个文件才能定下来。</p>
+<p><strong>运行之前先收集的类型。</strong> Go 和 Rust。<code>go test</code> 会把列出测试函数的 <code>main</code> 写到文件里，然后编译。看里面，是这样的。</p>
+<pre data-title="go" tabindex="0"><code>var tests = []testing.InternalTest{
+	{"TestOne", _test.TestOne},
+	{"TestTwo", _test.TestTwo},
+	{"TestThree", _test.TestThree},
+}</code></pre>
+<p>Rust 是由 rustc 收集 <code>#[test]</code> 并生成 <code>main</code>。Almide 也是这种类型。</p>
+<p>那么，先收集的语言，会不会发现中途就结束了呢？我在 3 个测试里的第 2 个，结束了进程（表 1）。</p>
+<p class="tcap"><strong>表 1：在第 2 个测试里，以状态 0 结束进程的时候</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>工具</th><th>普通的结束方法</th><th>在更低的层结束</th></tr></thead><tbody><tr><td>Rust 的 <code>cargo test</code></td><td><strong>成功</strong>（<code>process::exit</code>）</td><td></td></tr><tr><td>Go 的 <code>go test</code></td><td>失败（<code>os.Exit</code>）</td><td><strong>成功</strong>（<code>syscall.Exit</code>）</td></tr><tr><td>pytest</td><td>失败（<code>sys.exit</code>）</td><td><strong>成功</strong>（<code>os._exit</code>）</td></tr><tr><td>Node.js 的 <code>node --test</code></td><td><strong>成功</strong>（<code>process.exit</code>）</td><td></td></tr><tr><td>Almide 0.71.1</td><td>失败（<code>process.exit</code>）</td><td></td></tr></tbody></table></div>
+<p><code>cargo test</code> 显示 <code>running 3 tests</code> 之后，什么都不说就结束了。退出码是 0。它知道有 3 个，却没有确认 3 个是不是都结束了。<strong>光有清单还不够，核对过才成为检查。</strong></p>
+<p>Go 和 pytest，用普通的结束方法就会发现。因为它们守在 <code>os.Exit</code> 和 <code>sys.exit</code> 这些出口上。从别的出口离开，就发现不了。</p>
+<p>自己的 CI 里也有可以加的东西。<code>cargo test</code> 只有运行到最后，才会输出 <code>test result:</code> 这一行。这次中途就结束了，所以没有这一行。在退出码之外，再确认有没有这一行，就能发现今天的洞。</p>
+<p>不限于测试。凡是把很多东西集中运行，再用一句“成功”来概括的机制，都可以问同样的问题。那个“成功”，说的是<strong>多少件当中的多少件</strong>结束了？</p>
+<p>明天是“同一份源码，在各家云的运行环境上运行”。</p>
+<details><summary>运行的条件（给想自己试一试的人）</summary>
+<p>都是 2026 年 12 月 12 日在 M4 Pro 的 Mac（macOS 26.3）上运行的。Almide 用的是 <code>almide 0.67.0 (release, e2cb6c3b4)</code> 和 <code>almide 0.71.1 (release, 20f97edce)</code> 的发布二进制，其他是 rustc 1.98.1、Go 1.27rc2、Node.js 26.15.0、Python 3.14.6、pytest 9.1.1。中途结束的洞，在 0.69.0 堵上了。</p>
+<p>开头的 <code>main</code>，是把编译器在中间表示上组装的东西，改写得容易读。Rust 的代码也缩短了名字和类型。Wasm 和原生，中途的做法有些不同。原生的测试每个都在各自的线程上运行，是 Rust 测试框架的行为。我确认了即使加上 <code>--test-threads=1</code>，每个测试的线程编号也不同。带编号的函数名，原生是 <code>__test_almd_0000_…</code>，Wasm 是 <code>__almd_test_0</code>。原生的 <code>main</code> 由 rustc 生成，名单的核对由 <code>almide test</code> 来做。</p>
+<p>在编译器里的位置如下。表的展开和替换在 <code>crates/almide-frontend/src/lower/test_lowering.rs</code>，Wasm 的 <code>main</code> 在 <code>crates/almide-driver/src/test_runner.rs</code>，会停下的处理在 <code>crates/almide-frontend/src/lower/calls_abort_site.rs</code>，期望值的写回在 <code>src/cli/snapshot.rs</code>，2 条路径的核对在 <code>src/cli/commands.rs</code>，名单在 <code>src/cli/test_report.rs</code>。</p>
+<p><code>cargo test</code> 运行了 10 次，10 次的退出码都是 0。Rust 的测试是并发运行的，所以也有可能先显示第 3 个的失败。Go 的 <code>_testmain.go</code>，取自用 <code>go test -work</code> 留下的工作文件夹。</p>
+<p><code>println("ok")</code> 的缺陷记录在 <a href="https://github.com/almide/almide/issues/3489">Issue 3489</a>，中途结束的洞在 <a href="https://github.com/almide/almide/issues/4255">4255</a>，模块变量的编号在 <a href="https://github.com/almide/almide/issues/2751">2751</a>。</p>
+<p>程序在 <code>bench/day16/inside/</code> 和 <code>bench/day16/green/</code> 里。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day15/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day16">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

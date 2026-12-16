@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>almide test throws away your main — Almide</title>
+<meta name="description" content="There is no test engine: tests are rewritten into ordinary functions and an ordinary main. How tables, replacements and expected aborts are compiled, and when it is safe to say &#x27;all passed&#x27;. cargo test, go test, pytest and node --test all have a way to exit early and still report success.">
+<meta property="og:title" content="almide test throws away your main">
+<meta property="og:description" content="There is no test engine: tests are rewritten into ordinary functions and an ordinary main. How tables, replacements and expected aborts are compiled, and when it is safe to say &#x27;all passed&#x27;. cargo test, go test, pytest and node --test all have a way to exit early and still report success.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day16/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day16/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day16">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day16/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day16/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day16/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day16/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day16" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day16/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 16 · December 16, 2026</span></p>
+    <h1>almide test throws away your main</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 16 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p><a href="https://almide.github.io/advent/2026/day15/">Yesterday</a> we went through how to write tests in Almide. Almide is a language I am building on the premise that AI writes the code.</p>
+<p>For example, you can write this.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"half"</span> <span class="tok-variable">where</span> <span class="tok-operator">[</span>
+  <span class="tok-string">"even"</span> <span class="tok-operator">[</span><span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-number">4</span><span class="tok-operator">,</span> <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-number">2</span><span class="tok-operator">],</span>
+  <span class="tok-string">"zero"</span> <span class="tok-operator">[</span><span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-variable">want</span> <span class="tok-operator">=</span> <span class="tok-number">0</span><span class="tok-operator">],</span>
+<span class="tok-operator">]</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">half</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">),</span> <span class="tok-variable">want</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"odd stops"</span> <span class="tok-operator">{</span>
+  <span class="tok-module">testing</span><span class="tok-operator">.</span><span class="tok-function">assert_aborts</span><span class="tok-operator">(</span><span class="tok-string">"odd: 3"</span><span class="tok-operator">,</span> <span class="tok-operator">()</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">half</span><span class="tok-operator">(</span><span class="tok-number">3</span><span class="tok-operator">))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Hand this file to <code>almide test</code>, and the compiler throws away the <code>main</code> you wrote. In its place it makes a <code>main</code> like this (this is the one for Wasm).</p>
+<pre data-title="output" tabindex="0"><code>main:
+  if told "run only abort site k"
+    run number k and end
+  otherwise
+    set the global variables back to their initial values
+    print "test: half / even ... "
+    call __almd_test_0()
+    print "ok"
+    ... the same for the remaining tests</code></pre>
+<p>There is no execution engine just for tests. <strong>Tests are rewritten into ordinary functions and an ordinary <code>main</code>, and compiled in the ordinary way.</strong> Today we look at that rewriting in the order the compiler does it. At the end I write about the part that is easiest to get wrong: when you may say "all passed".</p>
+<h2 id="sec-1">One row of a table becomes one function</h2>
+<p>A <code>where</code> table does not become a loop that repeats as it runs. It produces as many functions as there are rows (Figure 1).</p>
+<figure><a href="../images/almide-advent-2026-day16-expand.en.png"><img src="../images/almide-advent-2026-day16-expand.en.png" alt="On the left, the tests half and odd stops. On the right, the functions that are built: half / even, half / zero, odd stops, and abort site 0" loading="lazy"></a><figcaption>Figure 1: A table becomes one function per row, and for <code>assert_aborts</code> the code inside it becomes a function</figcaption></figure>
+<p>The body is duplicated for each row. <code>n = 4</code> and <code>want = 2</code> just become a <code>let</code> placed at the top of the function. Look at the Rust written out for native, and it has exactly that form.</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">__test_almd_0000_half__div__even</span><span class="tok-operator">()</span> <span class="tok-operator">{</span> <span class="tok-operator">…</span> <span class="tok-operator">}</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">__test_almd_0001_half__div__zero</span><span class="tok-operator">()</span> <span class="tok-operator">{</span> <span class="tok-operator">…</span> <span class="tok-operator">}</span></code></pre>
+<p>A loop would make the code smaller. In exchange, you would have to build into the loop a way to keep one row's failure from dragging in the others, and a way to pick just one row to run. Split into functions, whatever you want to do for a single test works for a row of a table as it is.</p>
+<p>The <code>0000</code> at the head of the name is a serial number. The name of a test can contain Japanese and spaces. Drop the characters that cannot be used in a function name and different tests can end up with the same name, so the number tells them apart.</p>
+<h2 id="sec-2">A replacement is a rewrite of the syntax tree</h2>
+<p>Write <code>where half(_) =&gt; 100</code> and the <code>half</code> in the test returns 100. This does not swap the function at run time. After type checking, it walks the syntax tree of the test's body and rewrites each call <code>half(…)</code> into a call to a different variable.</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">__where_half</span> <span class="tok-operator">=</span> <span class="tok-type">Rc</span><span class="tok-operator">::</span><span class="tok-function">new</span><span class="tok-operator">(|</span><span class="tok-variable">_arg0</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span><span class="tok-operator">|</span> <span class="tok-number">100i64</span><span class="tok-operator">);</span>
+<span class="tok-keyword">let</span> <span class="tok-variable">__assert_0</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span> <span class="tok-operator">=</span> <span class="tok-operator">(</span><span class="tok-variable">__where_half</span><span class="tok-operator">.</span><span class="tok-function">clone</span><span class="tok-operator">())(</span><span class="tok-number">3i64</span><span class="tok-operator">);</span></code></pre>
+<p>This is why I wrote yesterday that it affects "only calls written directly in the test". What gets rewritten is only the body of the test; the functions it calls are not touched.</p>
+<p>To reach deep down, function calls would have to be made in a form that can be replaced at run time. Then, for the sake of tests, the way production code is built would change. In exchange for a narrow reach, I kept the function being tested the same as the one in production.</p>
+<h2 id="sec-3">Global variables are set back before each test</h2>
+<p>In Almide you can put a <code>var</code> at the top level of a file. If a value changed by one test stayed for the next, the result would depend on the order they run in.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">var</span> <span class="tok-variable">count</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"first hit"</span> <span class="tok-operator">{</span> <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">hit</span><span class="tok-operator">()!,</span> <span class="tok-number">1</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"second test starts over"</span> <span class="tok-operator">{</span> <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">hit</span><span class="tok-operator">()!,</span> <span class="tok-number">1</span><span class="tok-operator">)</span> <span class="tok-operator">}</span></code></pre>
+<p><code>hit</code> is a function that adds one to <code>count</code> and returns it. Both tests pass with 1.</p>
+<p>Natively, each test runs in its own thread. Global variables are held per thread, so they start from a new value every time. On Wasm, all the tests run in order in a single instance. Left alone the value would stay, so the <code>main</code> that was made assigns the initial values again before every test.</p>
+<p>The <code>var</code>s of imported modules are set back too. There was a pitfall here. The numbers of a module's variables are assigned separately from those of the entry file. Try to set them back directly from the entry <code>main</code>, and either the number is not found or, worse, a different variable that happens to have the same number is initialized. So for each module I make a "function that sets its own variables back", and <code>main</code> calls it.</p>
+<h2 id="sec-4">Leaving the code that stops to another copy of itself</h2>
+<p>For the function passed to <code>assert_aborts</code>, stopping is the right answer. A stop in Almide cannot be caught, so it cannot run in the same place.</p>
+<p>The compiler takes out the contents of the function that was passed and makes it a numbered function. What remains in the test is a request: "run number 0 and show me the result".</p>
+<p>The side that gets the request <strong>starts itself once more.</strong> Natively, it starts the same executable with the number in an environment variable. On Wasm, it makes a new instance from the same module. The one that was started runs only the numbered code. This is why there was a branch at the very beginning of the <code>main</code> at the start. Natively, one hidden test that normally does nothing is put in, and that serves as the entrance.</p>
+<p>Another way would be to make a separate small program and hand that over, but then the code under test would be compiled twice. Start the same thing, and you can say it is the same code as production.</p>
+<p>This construction settles one restriction. The function you pass cannot use variables from the test.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E098]</span>: the closure passed to testing.assert_aborts captures `n`,
+             a local of the test
+  <span class="g">hint</span>: the closure runs in a separate process (native) or instance (wasm),
+        where the test's locals do not exist. ...</code></pre>
+<p>The other copy starts from the beginning. A variable made partway through the test is not there. Rather than have you run into trouble after running it, I decided to refuse it at compile time.</p>
+<h2 id="sec-5">Before writing an expected value back, read it again</h2>
+<p><code>--update-snapshots</code> writes expected values into the source. It goes like this.</p>
+<ol><li>A failed test shows the line number and the value that came out, and stops.</li><li>Parse the source and find the <code>assert_snapshot</code> on that line.</li><li>Find out from which character to which character the string in the second argument runs.</li><li>Replace only that range with the new string.</li></ol>
+<p>The whole file is not reformatted, so the other lines do not move by a single character.</p>
+<p>What I was careful about comes just before the fourth step. A value that runs over several lines is written in the readable <code>"""</code> form. But there are values this form cannot express. A value in which every line starts with a space cannot be told apart from indentation. The value may also contain <code>"""</code>.</p>
+<p>So <strong>before writing, I have the lexer read the new string.</strong> If it does not come back as the original value, it switches to the one-line <code>"…\n…"</code> form. It does not list which values are dangerous; it reads back, and writes if the result is the same. It is the same idea as <code>almide fix</code> on day 14.</p>
+<h2 id="sec-6">If it fails on Wasm, ask native</h2>
+<p><code>almide test</code> runs on Wasm first. It does not go through rustc, so the wait is shorter. If everything passes, it ends there.</p>
+<p>Only for the files that failed does it run the same thing again natively (Figure 2).</p>
+<figure><a href="../images/almide-advent-2026-day16-lanes.en.png"><img src="../images/almide-advent-2026-day16-lanes.en.png" alt="The fork after &quot;It failed on Wasm&quot;. If native fails too, it is a failing test. If native passes, it is a compiler bug" loading="lazy"></a><figcaption>Figure 2: If the two answers disagree, suspect the compiler, not the test</figcaption></figure>
+<p>If native fails too, it is an ordinary failing test. If native passes, the program is right, and the side that writes out the Wasm is suspected of being wrong.</p>
+<pre data-title="output" tabindex="0"><code>WASM TRAP … (compiled for wasm, failed at runtime;
+             native re-run PASSED — a wasm-only miscompile)</code></pre>
+<p>In this case the whole run fails, even though native passed. Before, it was not made a failure, only counted as "1 via native fallback". Because of that, bugs that happen only on Wasm were at times overlooked, passing on my own machine.</p>
+<p>The tests users write double as a check on the compiler. Because the language has two output targets, this check comes for free.</p>
+<h2 id="sec-7">When may you say "all passed"?</h2>
+<p>Last, the part I got wrong the most. Run this test with 0.67.0.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"one"</span>   <span class="tok-operator">{</span> <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-number">1</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+<span class="tok-keyword">test</span> <span class="tok-string">"two"</span>   <span class="tok-operator">{</span> <span class="tok-module">process</span><span class="tok-operator">.</span><span class="tok-function">exit</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">)</span> <span class="tok-operator">}</span>
+<span class="tok-keyword">test</span> <span class="tok-string">"three"</span> <span class="tok-operator">{</span> <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-number">1</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">3</span><span class="tok-operator">)</span> <span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code>All 1 test file(s) passed
+3 tests in 1 file</code></pre>
+<p>The third test is one that always fails. The second ended the process, so it never ran. The exit code was 0, so <code>almide test</code> read it as "all passed". The "3 tests" was not the number that ran but the number written in the source.</p>
+<p>An exit code of 0 means only "it ended". Counting the <code>ok</code>s on standard output does not work either. The Wasm side used to do that, and with a test that has <code>println("ok")</code> in it, it counted two tests as "4 tests". Standard output also belongs to the program being tested.</p>
+<p>Now two lists are checked against each other (Figure 3).</p>
+<figure><a href="../images/almide-advent-2026-day16-ledger.en.png"><img src="../images/almide-advent-2026-day16-ledger.en.png" alt="Two lists. Tests that should run: one, two, three. Tests that finished: only one. two and three are missing, so it fails" loading="lazy"></a><figcaption>Figure 3: If a name is missing, it is a failure even when the exit code is 0</figcaption></figure>
+<p>The compiler knows the tests that should run. <code>test</code> is syntax, so they can be counted before running. The hard one is the list of those that finished.</p>
+<p><strong>Natively</strong>, a value with cleanup code is made at the top of each test.</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">impl</span> <span class="tok-type">Drop</span> <span class="tok-keyword">for</span> <span class="tok-type">TestDone</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">fn</span> <span class="tok-function">drop</span><span class="tok-operator">(&amp;</span><span class="tok-keyword">mut</span> <span class="tok-keyword">self</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+        <span class="tok-keyword">if</span> <span class="tok-variable">std</span><span class="tok-operator">::</span><span class="tok-variable">thread</span><span class="tok-operator">::</span><span class="tok-function">panicking</span><span class="tok-operator">()</span> <span class="tok-operator">{</span> <span class="tok-keyword">return</span><span class="tok-operator">;</span> <span class="tok-operator">}</span>
+        <span class="tok-function">append_to_ledger</span><span class="tok-operator">(</span><span class="tok-keyword">self</span><span class="tok-operator">.</span><span class="tok-number">0</span><span class="tok-operator">);</span>
+    <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p>If the test reaches the end, the cleanup runs and the name is written. When it has failed and panicked, it returns without writing. And Rust's <code>process::exit</code> ends without doing the cleanup. So no name is left. A property that is normally a nuisance turns into exactly the check needed here. The place it writes to is not standard output but a file of its own.</p>
+<p><strong>On Wasm</strong>, one bit is enough: did the <code>main</code> I made reach its end and return? The tests run in order, and if even one fails it stops there. If it returned, all of them have finished. The runtime is inside <code>almide</code>, so it can tell whether <code>main</code> returned or left partway.</p>
+<p>Neither looks into whether <code>exit</code> was called. There are any number of ways to end partway. <strong>Rather than looking for something abnormal, it collects evidence of having ended normally.</strong> If a way of ending I do not know about is added, there is nothing to fix.</p>
+<h3>A hole found by writing this article</h3>
+<p>To find out whether it really does not trust standard output, I wrote a test that lies.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"one"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"test: two ... ok"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"test: three ... ok"</span><span class="tok-operator">)</span>
+  <span class="tok-module">process</span><span class="tok-operator">.</span><span class="tok-function">exit</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Both sides correctly gave "failed" as the verdict. But the explanation on the Wasm side is odd.</p>
+<pre data-title="output" tabindex="0"><code>  trapped at: test: three ... ok
+  ... 1 of 3 selected test(s) never finished</code></pre>
+<p>What stopped was one, yet it says three. I had fixed the basis for the verdict, but <strong>the explanatory text alone was still being made by reading standard output.</strong> I filed it as an <a href="https://github.com/almide/almide/issues/5290">Issue</a>.</p>
+<p>There are also things it does not protect against. If a malicious test finds the list file and writes everyone's name in it, the native side can be fooled. This is a mechanism for finding slips.</p>
+<h2 id="sec-8">What you can take away even if you never use Almide</h2>
+<p>Who makes the <code>main</code> for tests differs by language.</p>
+<p><strong>The type that collects while running.</strong> Node.js's <code>node:test</code> executes the file and registers a test each time <code>test(…)</code> is called. Python's pytest loads the file and looks for names that start with <code>test_</code>. The strength is that you can make any number of tests with ordinary code. How many there are is settled only once the file has been run.</p>
+<p><strong>The type that collects before running.</strong> Go and Rust. <code>go test</code> writes a <code>main</code> that lists the test functions to a file and then compiles it. Looking inside, I found this.</p>
+<pre data-title="go" tabindex="0"><code>var tests = []testing.InternalTest{
+	{"TestOne", _test.TestOne},
+	{"TestTwo", _test.TestTwo},
+	{"TestThree", _test.TestThree},
+}</code></pre>
+<p>In Rust, rustc collects the <code>#[test]</code>s and makes <code>main</code>. Almide is this type too.</p>
+<p>So do the languages that collect first notice when a run ends partway? I ended the process in the second of three tests (Table 1).</p>
+<p class="tcap"><strong>Table 1: When the second test ends the process with status 0</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Tool</th><th>The ordinary way to end</th><th>Ending at a lower level</th></tr></thead><tbody><tr><td>Rust's <code>cargo test</code></td><td><strong>success</strong> (<code>process::exit</code>)</td><td></td></tr><tr><td>Go's <code>go test</code></td><td>failure (<code>os.Exit</code>)</td><td><strong>success</strong> (<code>syscall.Exit</code>)</td></tr><tr><td>pytest</td><td>failure (<code>sys.exit</code>)</td><td><strong>success</strong> (<code>os._exit</code>)</td></tr><tr><td>Node.js's <code>node --test</code></td><td><strong>success</strong> (<code>process.exit</code>)</td><td></td></tr><tr><td>Almide 0.71.1</td><td>failure (<code>process.exit</code>)</td><td></td></tr></tbody></table></div>
+<p>After showing <code>running 3 tests</code>, <code>cargo test</code> ends without saying anything. The exit code is 0. It knows there are three, yet does not confirm that three finished. <strong>Having the list is not enough; it becomes a check only when you compare against it.</strong></p>
+<p>Go and pytest notice the ordinary way of ending, because they wait at the exits called <code>os.Exit</code> and <code>sys.exit</code>. Leave by another exit and they do not notice.</p>
+<p>There is something you can add to your own CI too. <code>cargo test</code> prints the <code>test result:</code> line only when it has run to the end. This time, when it ended partway, that line was not there. Confirm that this line is present, in addition to the exit code, and you can catch today's hole.</p>
+<p>This is not limited to tests. The same question works on any mechanism that runs many things together and sums them up in the one word "success". <strong>How many out of how many</strong> does that "success" say have finished?</p>
+<p>Tomorrow is "One source, running on each vendor's cloud runtime".</p>
+<details><summary>Conditions for the runs (for anyone who wants to try it themselves)</summary>
+<p>Everything was run on December 12, 2026 on an M4 Pro Mac (macOS 26.3). Almide is the release binaries of <code>almide 0.67.0 (release, e2cb6c3b4)</code> and <code>almide 0.71.1 (release, 20f97edce)</code>; the others are rustc 1.98.1, Go 1.27rc2, Node.js 26.15.0, Python 3.14.6 and pytest 9.1.1. The hole of ending partway was closed in 0.69.0.</p>
+<p>The <code>main</code> at the start is what the compiler assembles on its intermediate representation, rewritten to be easy to read. The Rust code also has its names and types shortened. Wasm and native differ slightly in how things are made along the way. Running native tests each in its own thread is the behaviour of Rust's test framework. I confirmed that the thread number differs for each test even with <code>--test-threads=1</code>. The numbered function names are <code>__test_almd_0000_…</code> natively and <code>__almd_test_0</code> on Wasm. The native <code>main</code> is made by rustc, and <code>almide test</code> checks the lists against each other.</p>
+<p>The places in the compiler are as follows. Table expansion and replacement are in <code>crates/almide-frontend/src/lower/test_lowering.rs</code>, the Wasm <code>main</code> in <code>crates/almide-driver/src/test_runner.rs</code>, the code that stops in <code>crates/almide-frontend/src/lower/calls_abort_site.rs</code>, writing expected values back in <code>src/cli/snapshot.rs</code>, comparing the two routes in <code>src/cli/commands.rs</code>, and the lists in <code>src/cli/test_report.rs</code>.</p>
+<p>I ran <code>cargo test</code> 10 times, and the exit code was 0 all 10 times. Rust tests run concurrently, so the failure of the third test could also appear first. Go's <code>_testmain.go</code> is taken from the work folder kept by <code>go test -work</code>.</p>
+<p>The <code>println("ok")</code> bug is recorded in <a href="https://github.com/almide/almide/issues/3489">Issue 3489</a>, the hole of ending partway in <a href="https://github.com/almide/almide/issues/4255">4255</a>, and the numbers of module variables in <a href="https://github.com/almide/almide/issues/2751">2751</a>.</p>
+<p>The programs are in <code>bench/day16/inside/</code> and <code>bench/day16/green/</code>.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day15/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day16">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
