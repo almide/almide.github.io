@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>同一份源码，在各家云的运行环境上运行 — Almide</title>
+<meta name="description" content="Almide 是我以由 AI 来写为前提做的语言。用同一份源码，可以生成 WebAssembly（以下称 Wasm），也可以生成原生的可执行文件。">
+<meta property="og:title" content="同一份源码，在各家云的运行环境上运行">
+<meta property="og:description" content="Almide 是我以由 AI 来写为前提做的语言。用同一份源码，可以生成 WebAssembly（以下称 Wasm），也可以生成原生的可执行文件。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day17/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day17/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day17">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day17/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day17/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day17/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day17/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day17" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day17/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 17 天 · 2026 年 12 月 17 日</span></p>
+    <h1>同一份源码，在各家云的运行环境上运行</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 17 天。</p>
+<p>Almide 是我以由 AI 来写为前提做的语言。用同一份源码，可以生成 WebAssembly（以下称 Wasm），也可以生成原生的可执行文件。</p>
+<p>今天把一个用 Almide 写的小 API 只构建 1 次，生成 Wasm，再把这 1 个文件做成可以发给 4 家的形式。这 4 家是 Cloudflare Workers、Google Cloud 的 Cloud Run functions、AWS Lambda 和 Azure Functions。</p>
+<pre data-title="output" tabindex="0"><code>905373b1…  build/app.wasm                             40,915 字节
+905373b1…  google-cloud-functions/build/app.wasm
+905373b1…  aws-lambda/build/app.wasm
+905373b1…  azure-functions/build/app.wasm</code></pre>
+<p>不管发给哪一家，包里放的都是哈希相同的文件。按各家分别写的，只有把请求交给 Almide 的 JavaScript。这篇文章里把它叫作适配器。每个都在 15 行到 23 行之间（图 1）。</p>
+<figure><a href="../images/almide-advent-2026-day17-once.zh-CN.png"><img src="../images/almide-advent-2026-day17-once.zh-CN.png" alt="整体的结构图。在本地用 almide build 把 api.almd 只构建 1 次，生成 app.wasm。把同一个 app.wasm 发给 Cloudflare Workers、Cloud Run functions、Lambda 和 Azure Functions。在每一家，请求都依次经过入口、适配器和 app.wasm" loading="lazy"></a><figcaption>图 1：只构建 1 次，把同一个 <code>app.wasm</code> 发给 4 家</figcaption></figure>
+<p>先写清楚确认到了哪一步（表 1）。</p>
+<p class="tcap"><strong>表 1：在 4 家确认过的事</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>在厂商提供的运行环境里跑 18 件（本地，0.71.1）</th><th>在云上跑 18 件</th></tr></thead><tbody><tr><td>Cloudflare Workers</td><td>通过</td><td>通过（以前，0.66.0）</td></tr><tr><td>Cloud Run functions</td><td>通过（有条件）</td><td>通过（以前，0.66.0，有条件）</td></tr><tr><td>AWS Lambda</td><td>通过</td><td><strong>还没有部署</strong></td></tr><tr><td>Azure Functions</td><td>通过</td><td><strong>还没有部署</strong></td></tr></tbody></table></div>
+<p>4 家都提供了和正式环境同一系列的运行环境，可以在本地运行。到这一步为止，4 家都用同一个文件通过了。AWS 和 Azure 的云上，还没有部署。把它放到这 2 家云上的步骤，请当作“这样做应该能运行”来读。</p>
+<h2 id="sec-1">题材是接收字符串、返回字符串的 121 行</h2>
+<p>题材是公开的 <a href="https://github.com/almide/cloud-examples">cloud-examples</a> 里的 JSON API。<code>GET /health</code> 返回 <code>{"ok":true}</code>，<code>POST /greet</code> 接收名字，返回问候。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">pub</span> <span class="tok-keyword">fn</span> <span class="tok-function">handle</span><span class="tok-operator">(</span><span class="tok-variable">method</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">target</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">body</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">path</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">split</span><span class="tok-operator">(</span><span class="tok-variable">target</span><span class="tok-operator">,</span> <span class="tok-string">"?"</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-variable">target</span>
+  <span class="tok-keyword">if</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">body</span><span class="tok-operator">)</span> <span class="tok-operator">&gt;</span> <span class="tok-number">8192</span> <span class="tok-keyword">then</span> <span class="tok-function">error</span><span class="tok-operator">(</span><span class="tok-number">413</span><span class="tok-operator">,</span> <span class="tok-string">"body_too_large"</span><span class="tok-operator">)</span>
+  <span class="tok-keyword">else</span> <span class="tok-keyword">if</span> <span class="tok-variable">path</span> <span class="tok-operator">==</span> <span class="tok-string">"/health"</span> <span class="tok-keyword">then</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">if</span> <span class="tok-variable">method</span> <span class="tok-operator">==</span> <span class="tok-string">"GET"</span> <span class="tok-keyword">then</span> <span class="tok-function">reply</span><span class="tok-operator">(</span><span class="tok-number">200</span><span class="tok-operator">,</span> <span class="tok-module">value</span><span class="tok-operator">.</span><span class="tok-function">object</span><span class="tok-operator">([(</span><span class="tok-string">"ok"</span><span class="tok-operator">,</span> <span class="tok-module">value</span><span class="tok-operator">.</span><span class="tok-function">bool</span><span class="tok-operator">(</span><span class="tok-number">true</span><span class="tok-operator">))]))</span>
+    <span class="tok-keyword">else</span> <span class="tok-function">method_error</span><span class="tok-operator">(</span><span class="tok-string">"GET"</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-keyword">if</span> <span class="tok-variable">path</span> <span class="tok-operator">==</span> <span class="tok-string">"/greet"</span> <span class="tok-keyword">then</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">if</span> <span class="tok-variable">method</span> <span class="tok-operator">==</span> <span class="tok-string">"POST"</span> <span class="tok-keyword">then</span> <span class="tok-function">greet</span><span class="tok-operator">(</span><span class="tok-variable">body</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">else</span> <span class="tok-function">method_error</span><span class="tok-operator">(</span><span class="tok-string">"POST"</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-function">error</span><span class="tok-operator">(</span><span class="tok-number">404</span><span class="tok-operator">,</span> <span class="tok-string">"not_found"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>接收的是方法、路径、正文这 3 个字符串。返回的是 1 个 JSON 字符串，里面放着状态码和正文。AWS 的事件也好，Azure 的请求类型也好，都没有出现。</p>
+<p>变成 Wasm 只要 1 行。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build src/wasm.almd --target wasm --host js -o build/app.wasm</span></code></pre>
+<p>加上 <code>--host js</code>，把字符串交给 Wasm 再接收结果的 JavaScript，也由编译器来生成。Wasm 向外面借用的函数，只有“输出”和“退出”这 2 个。JSON 的解析和输入的检查，都在这 40,915 字节里面。</p>
+<h2 id="sec-2">按各家分别写的，只有拆信封的方法</h2>
+<p>4 家都会替你接收 HTTP 请求，再调用函数。不同的是交过来的形式（表 2）。</p>
+<p class="tcap"><strong>表 2：同一个请求，在各家会从哪里进来</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>方法</th><th>路径</th><th>正文</th><th>写的行数</th></tr></thead><tbody><tr><td>Workers</td><td><code>request.method</code></td><td><code>request.url</code></td><td><code>await request.text()</code></td><td>23</td></tr><tr><td>Cloud Run functions</td><td><code>req.method</code></td><td><code>req.originalUrl</code></td><td><code>req.rawBody</code></td><td>20</td></tr><tr><td>Lambda</td><td><code>event.requestContext.http.method</code></td><td><code>event.rawPath</code></td><td><code>event.body</code>（有时是 base64）</td><td>23</td></tr><tr><td>Azure Functions</td><td><code>request.method</code></td><td><code>request.url</code></td><td><code>await request.text()</code></td><td>15</td></tr></tbody></table></div>
+<p>最短的是 Azure 用的，全部就是这些。</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-operator">{</span> <span class="tok-variable">callApi</span> <span class="tok-operator">}</span> <span class="tok-keyword">from</span> <span class="tok-string">'../../adapters/node-wasm.mjs'</span><span class="tok-operator">;</span>
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">async</span> <span class="tok-keyword">function</span> <span class="tok-function">handler</span><span class="tok-operator">(</span><span class="tok-variable">request</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">const</span> <span class="tok-variable">url</span> <span class="tok-operator">=</span> <span class="tok-keyword">new</span> <span class="tok-type">URL</span><span class="tok-operator">(</span><span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-variable">url</span><span class="tok-operator">);</span>
+  <span class="tok-keyword">const</span> <span class="tok-variable">body</span> <span class="tok-operator">=</span> <span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-variable">method</span> <span class="tok-operator">===</span> <span class="tok-string">'GET'</span> <span class="tok-operator">||</span> <span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-variable">method</span> <span class="tok-operator">===</span> <span class="tok-string">'HEAD'</span> <span class="tok-operator">?</span> <span class="tok-string">''</span> <span class="tok-operator">:</span> <span class="tok-keyword">await</span> <span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-function">text</span><span class="tok-operator">();</span>
+  <span class="tok-keyword">const</span> <span class="tok-variable">result</span> <span class="tok-operator">=</span> <span class="tok-keyword">await</span> <span class="tok-function">callApi</span><span class="tok-operator">(</span><span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-variable">method</span><span class="tok-operator">,</span> <span class="tok-variable">url</span><span class="tok-operator">.</span><span class="tok-variable">pathname</span> <span class="tok-operator">+</span> <span class="tok-variable">url</span><span class="tok-operator">.</span><span class="tok-variable">search</span><span class="tok-operator">,</span> <span class="tok-variable">body</span><span class="tok-operator">);</span>
+  <span class="tok-keyword">return</span> <span class="tok-operator">{</span>
+    <span class="tok-variable">status</span><span class="tok-operator">:</span> <span class="tok-variable">result</span><span class="tok-operator">.</span><span class="tok-variable">status</span><span class="tok-operator">,</span>
+    <span class="tok-variable">headers</span><span class="tok-operator">:</span> <span class="tok-operator">{</span>
+      <span class="tok-string">'content-type'</span><span class="tok-operator">:</span> <span class="tok-string">'application/json; charset=utf-8'</span><span class="tok-operator">,</span>
+      <span class="tok-operator">...(</span><span class="tok-variable">result</span><span class="tok-operator">.</span><span class="tok-variable">allow</span> <span class="tok-operator">?</span> <span class="tok-operator">{</span> <span class="tok-variable">allow</span><span class="tok-operator">:</span> <span class="tok-variable">result</span><span class="tok-operator">.</span><span class="tok-variable">allow</span> <span class="tok-operator">}</span> <span class="tok-operator">:</span> <span class="tok-operator">{}),</span>
+    <span class="tok-operator">},</span>
+    <span class="tok-variable">body</span><span class="tok-operator">:</span> <span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-variable">method</span> <span class="tok-operator">===</span> <span class="tok-string">'HEAD'</span> <span class="tok-operator">?</span> <span class="tok-string">''</span> <span class="tok-operator">:</span> <span class="tok-type">JSON</span><span class="tok-operator">.</span><span class="tok-function">stringify</span><span class="tok-operator">(</span><span class="tok-variable">result</span><span class="tok-operator">.</span><span class="tok-variable">body</span><span class="tok-operator">),</span>
+  <span class="tok-operator">};</span>
+<span class="tok-operator">}</span></code></pre>
+<p>取出 3 个字符串，交给 Almide，再把返回的东西重新装好。只有这些。有哪些路径、名字最多几个字、错误的文字是什么，这样的判断在这里一个也没有。</p>
+<h2 id="sec-3">测试也是 1 套，用 4 次</h2>
+<p>测试有 18 件。里面有带表情符号的名字、坏掉的 JSON、长度的边界、不对的方法，还有不存在的路径。每一件都是“对这个请求，应该是这个响应”的组合，不会出现厂商的名字。</p>
+<p>今天在本地这样跑了 4 家的份。</p>
+<ul><li><strong>Workers</strong>：Cloudflare 提供的、在本地运行 Workers 运行环境的工具</li><li><strong>Cloud Run functions</strong>：启动 Google 的 Functions Framework，通过 HTTP</li><li><strong>Lambda</strong>：把包放进 AWS 提供的 Lambda 用容器镜像，传入 Function URL 那种形式的事件</li><li><strong>Azure Functions</strong>：把包放进 Microsoft 提供的 Azure Functions 容器镜像，通过 HTTP</li></ul>
+<p>2 个镜像里的 Node.js 都是 24.24.0。Lambda 在正文原样传入和以 base64 传入这两种形式下，18 件都通过了。Azure 不管用 <code>application/json</code> 还是 <code>application/octet-stream</code>，都是 18 件通过。没有密钥的请求会以 401 拒绝，这一点也在本地确认了。</p>
+<p>不过，有 1 处没能凑齐 18 件。用 <code>application/json</code> 发给 Cloud Run functions，只有 15 件通过。正文无法当作 JSON 读取的那 3 件，会先被 Google 的 Functions Framework 拒绝，到不了 Almide。用 <code>application/octet-stream</code> 发送，18 件就都通过。部署到云上的时候，结果也一样。</p>
+<h2 id="sec-4">放到 4 家的步骤</h2>
+<p>每一家的包，用 1 条命令就能做好。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ node scripts/package-faas.mjs aws-lambda</span></code></pre>
+<h3>Cloudflare 和 Google，部署过</h3>
+<p>Workers 就是这 1 行。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ npx wrangler deploy --config providers/cloudflare-workers/wrangler.jsonc</span></code></pre>
+<p>用现在的编译器，发送的大小是 45.87 KiB，gzip 之后是 17.92 KiB。默认情况下，得到的 URL 谁都可以调用。</p>
+<p>Google 是把项目名等交给 <code>deploy.sh</code>。这边设置成只有得到许可的调用者才能调用。</p>
+<p>以前用 Almide 0.66.0 部署的时候，两家都在云上确认了 18 件，结束之后就删掉了。用 0.71.1 还没有重新部署。</p>
+<h3>AWS，这样做应该能运行</h3>
+<p>准备好了 AWS SAM 的配置文件。设置是 Node.js 24、内存 256 MB，调用时需要 IAM 认证。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ sam build --template-file providers/aws-lambda/template.yaml</span>
+<span class="c">$ sam deploy --guided --template-file .aws-sam/build/template.yaml</span></code></pre>
+<p>发给 Lambda 的包，做成 zip 是 28,827 字节。从本地直接发送的上限是 50 MB，所以还很宽裕。</p>
+<p>请求应该是这样流动的（图 2）。</p>
+<figure><a href="../images/almide-advent-2026-day17-aws.zh-CN.png"><img src="../images/almide-advent-2026-day17-aws.zh-CN.png" alt="AWS 的结构图。调用者带上签名调用 Function URL。Function URL 确认签名和许可，交给 Lambda 的 handler.mjs。handler.mjs 取出 3 个字符串交给 app.wasm，由 app.wasm 决定答案。日志输出到 CloudWatch Logs。还没有部署" loading="lazy"></a><figcaption>图 2：放到 AWS 上时的结构</figcaption></figure>
+<p>最前面的 Function URL 会确认是谁在调用。按官方的说明，每个请求都需要签名（SigV4），调用者需要 <code>lambda:InvokeFunctionUrl</code> 和 <code>lambda:InvokeFunction</code> 两个许可。不带签名在浏览器里打开，应该也会被拒绝。</p>
+<h3>Azure，这样做应该也能运行</h3>
+<p>Azure 要先建好放置的地方。下面是在官方的步骤里填上 Node.js 24 的结果。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ az group create --name &lt;组&gt; --location &lt;地区&gt;</span>
+<span class="c">$ az storage account create --name &lt;存储&gt; --location &lt;地区&gt; \</span>
+    --resource-group &lt;组&gt; --sku Standard_LRS --allow-blob-public-access false
+<span class="c">$ az functionapp create --resource-group &lt;组&gt; --name &lt;应用&gt; \</span>
+    --storage-account &lt;存储&gt; --flexconsumption-location &lt;地区&gt; \
+    --runtime node --runtime-version 24</code></pre>
+<p>之后，在包的文件夹里发送。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ npm ci --omit=dev</span>
+<span class="c">$ func azure functionapp publish &lt;应用&gt;</span></code></pre>
+<figure><a href="../images/almide-advent-2026-day17-azure.zh-CN.png"><img src="../images/almide-advent-2026-day17-azure.zh-CN.png" alt="Azure 的结构图。调用者带上密钥来调用。Flex Consumption 里的 Functions 宿主确认密钥，交给 handler.mjs。handler.mjs 取出 3 个字符串交给 app.wasm，由 app.wasm 决定答案。另外需要存储账户。还没有部署" loading="lazy"></a><figcaption>图 3：放到 Azure 上时的结构</figcaption></figure>
+<p>和 AWS 不同的是，确认调用者的部分在运行环境里面（图 3）。调用的时候，把密钥放进名为 <code>x-functions-key</code> 的请求头。要注意的是计划的种类。Linux 上旧的消耗计划最高只能用到 Node.js 22，所以选了名为 Flex Consumption 的计划。</p>
+<h2 id="sec-5">试着把适配器本身去掉</h2>
+<p>到这里，各家的 JavaScript 减到了 20 行左右。那么，能不能变成 0 行呢？</p>
+<p>Almide 有自己接收 HTTP 的 <code>http.serve</code>。写一个 18 行的入口，调用刚才的 <code>handle</code>。要点是这里。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">handle</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">:</span> <span class="tok-type">HttpRequest</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">HttpResponse</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">envelope</span> <span class="tok-operator">=</span> <span class="tok-module">json</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">api</span><span class="tok-operator">.</span><span class="tok-function">handle</span><span class="tok-operator">(</span><span class="tok-module">http</span><span class="tok-operator">.</span><span class="tok-function">method</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">),</span> <span class="tok-module">http</span><span class="tok-operator">.</span><span class="tok-function">path</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">),</span> <span class="tok-module">http</span><span class="tok-operator">.</span><span class="tok-function">body</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">)))!</span>
+  <span class="tok-operator">...</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-module">http</span><span class="tok-operator">.</span><span class="tok-function">serve</span><span class="tok-operator">(</span><span class="tok-number">8080</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">handle</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">)!)!</span>
+<span class="tok-operator">}</span></code></pre>
+<p>把它变成 Wasm，就是一个 85,032 字节的文件，带有接收 HTTP 的标准接口（WASI 0.3 的 <code>wasi:http</code>）。不附带 JavaScript。</p>
+<p>要运行它，需要认识这个接口的运行环境。我用了 <a href="https://github.com/Aid-On/nautra">Nautra</a>。它是面向 Wasm 的、类似 Docker 的工具。它也是用 Almide 写的。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ nautra run -p 18099 build/service.wasm</span>
+nautra: serving on http://127.0.0.1:18099</code></pre>
+<p>通过 HTTP 发送同样的 18 件，<strong>18 件全部通过了。</strong> 没有 SDK，没有适配器，也没有按各家分别准备的文件（图 4）。</p>
+<figure><a href="../images/almide-advent-2026-day17-nautra.zh-CN.png"><img src="../images/almide-advent-2026-day17-nautra.zh-CN.png" alt="Nautra 的结构图。在本地，Nautra 接收调用者的 HTTP，通过 wasi:http 交给 service.wasm。没有 JavaScript，也没有 SDK，18 件通过了。作为今后的形式，用虚线表示把同一个镜像放到 Cloudflare Containers、Cloud Run、ECS Fargate 和 Azure Container Apps 的方案" loading="lazy"></a><figcaption>图 4：上面是在本地确认过的形式，虚线里面是今后要做的</figcaption></figure>
+<p>Nautra 也以容器镜像的形式发布。可以放容器的服务，4 家都有。所以能看到这样一种形式：做 1 个放了 <code>service.wasm</code> 的镜像，放到 4 家。这个也还只是在本地运行过。</p>
+<h2 id="sec-6">不用 Almide 的人，也许能带走的东西</h2>
+<p>也许要把同样的处理搬到别的云上的人，不管用什么语言，都有可以试的事。</p>
+<p><strong>首先，把处理的入口做成“接收字符串、返回字符串的函数”。</strong> 各家特有的类型，放在它的外面。有没有分开，在处理这一侧的文件里搜索 <code>event</code> 和 <code>context</code> 就知道了。</p>
+<p><strong>其次，用 HTTP 的组合来写测试。</strong> 形式是“对 <code>POST /greet</code> 发这个正文，就是 400 和这个 JSON”。函数的名字和厂商的名字都不出现，所以换了放置的地方，也可以照样使用。</p>
+<p><strong>最后，在“测试通过了”旁边，写上是在哪里通过的。</strong> 今天的表 1 就是这样。是直接调用了函数，是经过了厂商提供的运行环境，还是真正的云？这 3 种确认的是不同的事。</p>
+<h2 id="sec-7">做 1 个，发出去</h2>
+<p>可移植性，看起来像是靠增加支持的对象来得到的。今天做的正好相反。做了 1 个对哪一家都一无所知的文件，然后发出去。增加的，只有每家 20 行左右。</p>
+<p>剩下的，是真正部署到 AWS 和 Azure。有了结果，我会改写表 1。</p>
+<p>明天是“Almide 的 Wasm 服务器，每个请求都会执行一次 main”。</p>
+<details><summary>运行的条件（给想自己试一试的人）</summary>
+<p>2026 年 12 月 15 日在 M4 Pro 的 Mac 上运行的。Almide 用的是 <code>almide 0.71.1 (release, 20f97edce)</code> 的发布二进制，题材是 cloud-examples 的 main（<code>3d24566</code>），Nautra 是 0.3.0。仓库把 Almide 固定在 0.69.0，但我没有改源码，用 0.71.1 构建了。</p>
+<p>Lambda 和 Azure，是用 Docker 运行了 <code>public.ecr.aws/lambda/nodejs:24</code>（<code>sha256:215ebb08…</code>）和 <code>mcr.microsoft.com/azure-functions/node:4-node24</code>（<code>sha256:44970ac0…</code>）的 linux/amd64。Lambda 的镜像里放的是官方的运行模拟器。Function URL 的签名检查，在这里没有经过。</p>
+<p>除此之外，仓库里的 4 种测试也在 Node.js 24.24.0 上跑了。直接调用函数的（76 件）、使用放进包里的文件的（38 件）、经过 Functions Framework 的（39 件）、经过 Workers 本地环境的（29 件），全部通过。Functions Framework 的测试里，对被拒绝的 3 件写明了“被拒绝才是正确的”。</p>
+<p>云上的结果，是 2026 年 10 月 4 日用 0.66.0 部署时的记录（仓库的 <code>docs/verification.md</code>）。那时的 18 件里，“JSON 后面有多余的字符”这 1 件，期望值和现在不同。因为从 0.69.0 开始，Almide 的 JSON 解析变严格了。</p>
+<p>题材里还有保存笔记的 <code>/notes</code>。它不在今天的 18 件里。<code>http.serve</code> 的入口也不支持 <code>/notes</code>。</p>
+<p>AWS 和 Azure 的步骤，是在 12 月 15 日读了 <a href="https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html">Function URL 的认证</a>、<a href="https://docs.aws.amazon.com/lambda/latest/dg/nodejs-package.html">Lambda 的 zip</a>、<a href="https://learn.microsoft.com/en-us/azure/azure-functions/flex-consumption-how-to">Flex Consumption 的创建方法</a>、<a href="https://learn.microsoft.com/en-us/azure/azure-functions/supported-languages">Azure Functions 支持的语言</a>之后写的。Azure 的官方例子是 Node.js 22，换成 24 的是我。这些步骤都还没有执行过。</p>
+<p><code>http.serve</code> 的入口和今天的记录，在 <code>bench/day17/four-clouds/</code> 里。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day16/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day17">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

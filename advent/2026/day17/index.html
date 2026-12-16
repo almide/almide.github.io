@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>One source, running on each vendor&#x27;s cloud runtime — Almide</title>
+<meta name="description" content="Build a small JSON API to Wasm once and hand the same 40,915-byte file to Cloudflare Workers, Cloud Run functions, AWS Lambda and Azure Functions. Each vendor needs only 15 to 23 lines of JavaScript, and the same 18 tests run against all four. Then the JavaScript goes too.">
+<meta property="og:title" content="One source, running on each vendor&#x27;s cloud runtime">
+<meta property="og:description" content="Build a small JSON API to Wasm once and hand the same 40,915-byte file to Cloudflare Workers, Cloud Run functions, AWS Lambda and Azure Functions. Each vendor needs only 15 to 23 lines of JavaScript, and the same 18 tests run against all four. Then the JavaScript goes too.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day17/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day17/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day17">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day17/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day17/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day17/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day17/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day17" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day17/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 17 · December 17, 2026</span></p>
+    <h1>One source, running on each vendor&#x27;s cloud runtime</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 17 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a language I am building on the premise that AI writes the code. From the same source it can make both WebAssembly (Wasm from here on) and a native executable.</p>
+<p>Today I build a small API written in Almide to Wasm just once, and get that one file ready to hand to four vendors: Cloudflare Workers, Cloud Run functions on Google Cloud, AWS Lambda and Azure Functions.</p>
+<pre data-title="output" tabindex="0"><code>905373b1…  build/app.wasm                             40,915 bytes
+905373b1…  google-cloud-functions/build/app.wasm
+905373b1…  aws-lambda/build/app.wasm
+905373b1…  azure-functions/build/app.wasm</code></pre>
+<p>Whichever vendor a package goes to, it contains a file with the same hash. The only thing I wrote per vendor is the JavaScript that passes a request to Almide. In this article I call it the adapter. Each one is between 15 and 23 lines (Figure 1).</p>
+<figure><a href="../images/almide-advent-2026-day17-once.en.png"><img src="../images/almide-advent-2026-day17-once.en.png" alt="The whole structure. On my machine, api.almd is built once with almide build to make app.wasm. The same app.wasm is handed to Cloudflare Workers, Cloud Run functions, Lambda and Azure Functions. At every vendor a request passes through the entry point, the adapter and app.wasm, in that order" loading="lazy"></a><figcaption>Figure 1: One build. The same <code>app.wasm</code> goes to all four vendors</figcaption></figure>
+<p>First, here is how far I have checked (Table 1).</p>
+<p class="tcap"><strong>Table 1: What I checked at the four vendors</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>18 cases on the runtime the vendor distributes (my machine, 0.71.1)</th><th>18 cases in the cloud</th></tr></thead><tbody><tr><td>Cloudflare Workers</td><td>passed</td><td>passed (earlier, 0.66.0)</td></tr><tr><td>Cloud Run functions</td><td>passed (with a condition)</td><td>passed (earlier, 0.66.0, with a condition)</td></tr><tr><td>AWS Lambda</td><td>passed</td><td><strong>not deployed yet</strong></td></tr><tr><td>Azure Functions</td><td>passed</td><td><strong>not deployed yet</strong></td></tr></tbody></table></div>
+<p>All four vendors distribute a runtime from the same family as production that you can run on your own machine. Up to that point, the same file passed at all four. I have not deployed to the AWS or Azure clouds yet. Please read the steps for putting it on those two as "this should work".</p>
+<h2 id="sec-1">The subject is 121 lines that take strings and return a string</h2>
+<p>The subject is the JSON API in <a href="https://github.com/almide/cloud-examples">cloud-examples</a>, which is public. <code>GET /health</code> returns <code>{"ok":true}</code>, and <code>POST /greet</code> takes a name and returns a greeting.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">pub</span> <span class="tok-keyword">fn</span> <span class="tok-function">handle</span><span class="tok-operator">(</span><span class="tok-variable">method</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">target</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">body</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">path</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">split</span><span class="tok-operator">(</span><span class="tok-variable">target</span><span class="tok-operator">,</span> <span class="tok-string">"?"</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-variable">target</span>
+  <span class="tok-keyword">if</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">body</span><span class="tok-operator">)</span> <span class="tok-operator">&gt;</span> <span class="tok-number">8192</span> <span class="tok-keyword">then</span> <span class="tok-function">error</span><span class="tok-operator">(</span><span class="tok-number">413</span><span class="tok-operator">,</span> <span class="tok-string">"body_too_large"</span><span class="tok-operator">)</span>
+  <span class="tok-keyword">else</span> <span class="tok-keyword">if</span> <span class="tok-variable">path</span> <span class="tok-operator">==</span> <span class="tok-string">"/health"</span> <span class="tok-keyword">then</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">if</span> <span class="tok-variable">method</span> <span class="tok-operator">==</span> <span class="tok-string">"GET"</span> <span class="tok-keyword">then</span> <span class="tok-function">reply</span><span class="tok-operator">(</span><span class="tok-number">200</span><span class="tok-operator">,</span> <span class="tok-module">value</span><span class="tok-operator">.</span><span class="tok-function">object</span><span class="tok-operator">([(</span><span class="tok-string">"ok"</span><span class="tok-operator">,</span> <span class="tok-module">value</span><span class="tok-operator">.</span><span class="tok-function">bool</span><span class="tok-operator">(</span><span class="tok-number">true</span><span class="tok-operator">))]))</span>
+    <span class="tok-keyword">else</span> <span class="tok-function">method_error</span><span class="tok-operator">(</span><span class="tok-string">"GET"</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-keyword">if</span> <span class="tok-variable">path</span> <span class="tok-operator">==</span> <span class="tok-string">"/greet"</span> <span class="tok-keyword">then</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">if</span> <span class="tok-variable">method</span> <span class="tok-operator">==</span> <span class="tok-string">"POST"</span> <span class="tok-keyword">then</span> <span class="tok-function">greet</span><span class="tok-operator">(</span><span class="tok-variable">body</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">else</span> <span class="tok-function">method_error</span><span class="tok-operator">(</span><span class="tok-string">"POST"</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-function">error</span><span class="tok-operator">(</span><span class="tok-number">404</span><span class="tok-operator">,</span> <span class="tok-string">"not_found"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>It takes three strings: the method, the path and the body. It returns one string, a piece of JSON holding the status and the body. Neither an AWS event nor an Azure request type appears.</p>
+<p>Turning it into Wasm takes one line.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build src/wasm.almd --target wasm --host js -o build/app.wasm</span></code></pre>
+<p>With <code>--host js</code>, the compiler also makes the JavaScript that passes strings into Wasm and receives the result. The Wasm borrows only two functions from outside, "write out" and "exit". Parsing the JSON and checking the input are both inside those 40,915 bytes.</p>
+<h2 id="sec-2">What you write per vendor is only how to open the envelope</h2>
+<p>All four vendors receive an HTTP request and call your function for you. What differs is the shape they pass it in (Table 2).</p>
+<p class="tcap"><strong>Table 2: Where the same request arrives, by vendor</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>Method</th><th>Path</th><th>Body</th><th>Lines written</th></tr></thead><tbody><tr><td>Workers</td><td><code>request.method</code></td><td><code>request.url</code></td><td><code>await request.text()</code></td><td>23</td></tr><tr><td>Cloud Run functions</td><td><code>req.method</code></td><td><code>req.originalUrl</code></td><td><code>req.rawBody</code></td><td>20</td></tr><tr><td>Lambda</td><td><code>event.requestContext.http.method</code></td><td><code>event.rawPath</code></td><td><code>event.body</code> (sometimes base64)</td><td>23</td></tr><tr><td>Azure Functions</td><td><code>request.method</code></td><td><code>request.url</code></td><td><code>await request.text()</code></td><td>15</td></tr></tbody></table></div>
+<p>The shortest one, for Azure, is this in full.</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-operator">{</span> <span class="tok-variable">callApi</span> <span class="tok-operator">}</span> <span class="tok-keyword">from</span> <span class="tok-string">'../../adapters/node-wasm.mjs'</span><span class="tok-operator">;</span>
+
+<span class="tok-keyword">export</span> <span class="tok-keyword">async</span> <span class="tok-keyword">function</span> <span class="tok-function">handler</span><span class="tok-operator">(</span><span class="tok-variable">request</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">const</span> <span class="tok-variable">url</span> <span class="tok-operator">=</span> <span class="tok-keyword">new</span> <span class="tok-type">URL</span><span class="tok-operator">(</span><span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-variable">url</span><span class="tok-operator">);</span>
+  <span class="tok-keyword">const</span> <span class="tok-variable">body</span> <span class="tok-operator">=</span> <span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-variable">method</span> <span class="tok-operator">===</span> <span class="tok-string">'GET'</span> <span class="tok-operator">||</span> <span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-variable">method</span> <span class="tok-operator">===</span> <span class="tok-string">'HEAD'</span> <span class="tok-operator">?</span> <span class="tok-string">''</span> <span class="tok-operator">:</span> <span class="tok-keyword">await</span> <span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-function">text</span><span class="tok-operator">();</span>
+  <span class="tok-keyword">const</span> <span class="tok-variable">result</span> <span class="tok-operator">=</span> <span class="tok-keyword">await</span> <span class="tok-function">callApi</span><span class="tok-operator">(</span><span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-variable">method</span><span class="tok-operator">,</span> <span class="tok-variable">url</span><span class="tok-operator">.</span><span class="tok-variable">pathname</span> <span class="tok-operator">+</span> <span class="tok-variable">url</span><span class="tok-operator">.</span><span class="tok-variable">search</span><span class="tok-operator">,</span> <span class="tok-variable">body</span><span class="tok-operator">);</span>
+  <span class="tok-keyword">return</span> <span class="tok-operator">{</span>
+    <span class="tok-variable">status</span><span class="tok-operator">:</span> <span class="tok-variable">result</span><span class="tok-operator">.</span><span class="tok-variable">status</span><span class="tok-operator">,</span>
+    <span class="tok-variable">headers</span><span class="tok-operator">:</span> <span class="tok-operator">{</span>
+      <span class="tok-string">'content-type'</span><span class="tok-operator">:</span> <span class="tok-string">'application/json; charset=utf-8'</span><span class="tok-operator">,</span>
+      <span class="tok-operator">...(</span><span class="tok-variable">result</span><span class="tok-operator">.</span><span class="tok-variable">allow</span> <span class="tok-operator">?</span> <span class="tok-operator">{</span> <span class="tok-variable">allow</span><span class="tok-operator">:</span> <span class="tok-variable">result</span><span class="tok-operator">.</span><span class="tok-variable">allow</span> <span class="tok-operator">}</span> <span class="tok-operator">:</span> <span class="tok-operator">{}),</span>
+    <span class="tok-operator">},</span>
+    <span class="tok-variable">body</span><span class="tok-operator">:</span> <span class="tok-variable">request</span><span class="tok-operator">.</span><span class="tok-variable">method</span> <span class="tok-operator">===</span> <span class="tok-string">'HEAD'</span> <span class="tok-operator">?</span> <span class="tok-string">''</span> <span class="tok-operator">:</span> <span class="tok-type">JSON</span><span class="tok-operator">.</span><span class="tok-function">stringify</span><span class="tok-operator">(</span><span class="tok-variable">result</span><span class="tok-operator">.</span><span class="tok-variable">body</span><span class="tok-operator">),</span>
+  <span class="tok-operator">};</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Take out three strings, pass them to Almide, and repack what comes back. That is all. Which paths exist, how many characters a name may have, what the error text says: not one of those decisions is here.</p>
+<h2 id="sec-3">The tests, too, are one set used four times</h2>
+<p>There are 18 test cases. They include a name with an emoji, broken JSON, length boundaries, wrong methods and paths that do not exist. Each is a pair of "for this request, this response", and no vendor's name appears.</p>
+<p>Today I ran the four vendors' share on my machine like this.</p>
+<ul><li><strong>Workers</strong>: the tool Cloudflare distributes for running the Workers runtime locally</li><li><strong>Cloud Run functions</strong>: Google's Functions Framework started up, over HTTP</li><li><strong>Lambda</strong>: the package put into the container image AWS distributes for Lambda, with events in the shape a Function URL passes</li><li><strong>Azure Functions</strong>: the package put into the Azure Functions container image Microsoft distributes, over HTTP</li></ul>
+<p>Node.js inside both images was 24.24.0. Lambda passed all 18 both when the body is passed as is and when it is passed as base64. Azure passed all 18 with <code>application/json</code> and with <code>application/octet-stream</code>. I could even check on my machine that a request without a key is refused with a 401.</p>
+<p>There was one place, though, where the 18 did not line up. Send to Cloud Run functions as <code>application/json</code>, and only 15 pass. For the 3 cases whose body cannot be read as JSON, Google's Functions Framework refuses them first, and they never reach Almide. Sent as <code>application/octet-stream</code>, all 18 pass. The result was the same when I deployed to the cloud.</p>
+<h2 id="sec-4">Steps for putting it on the four vendors</h2>
+<p>A package is made with one command per vendor.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ node scripts/package-faas.mjs aws-lambda</span></code></pre>
+<h3>Cloudflare and Google: I have deployed there</h3>
+<p>For Workers, it is this one line.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ npx wrangler deploy --config providers/cloudflare-workers/wrangler.jsonc</span></code></pre>
+<p>With the current compiler, what gets sent is 45.87 KiB, or 17.92 KiB after gzip. By default, anyone can call the URL that comes out.</p>
+<p>For Google, you pass the project name and so on to <code>deploy.sh</code>. This one is set up so that only callers you allow can call it.</p>
+<p>When I deployed earlier with Almide 0.66.0, I checked all 18 cases in the cloud for both, and deleted them when I was done. I have not redeployed with 0.71.1 yet.</p>
+<h3>AWS: this should work</h3>
+<p>There is a configuration file for AWS SAM. It is set to Node.js 24 and 256 MB of memory, and calling it requires IAM authentication.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ sam build --template-file providers/aws-lambda/template.yaml</span>
+<span class="c">$ sam deploy --guided --template-file .aws-sam/build/template.yaml</span></code></pre>
+<p>The package to send to Lambda was 28,827 bytes as a zip. The limit for sending directly from your machine is 50 MB, so there is plenty of room.</p>
+<p>A request should flow like this (Figure 2).</p>
+<figure><a href="../images/almide-advent-2026-day17-aws.en.png"><img src="../images/almide-advent-2026-day17-aws.en.png" alt="The structure on AWS. The caller signs the request and calls the Function URL. The Function URL checks the signature and the permissions and passes the request to handler.mjs in Lambda. handler.mjs takes out three strings and passes them to app.wasm, and app.wasm decides the answer. Logs go to CloudWatch Logs. Not deployed yet" loading="lazy"></a><figcaption>Figure 2: The structure when deployed on AWS</figcaption></figure>
+<p>The Function URL at the very front checks who is calling. According to the official documentation, each request needs a signature (SigV4), and the caller needs permission for both <code>lambda:InvokeFunctionUrl</code> and <code>lambda:InvokeFunction</code>. Opening it in a browser without a signature should be refused.</p>
+<h3>Azure: this should work too</h3>
+<p>On Azure you make the place to put it first. These are the official steps with Node.js 24 filled in.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ az group create --name &lt;group&gt; --location &lt;region&gt;</span>
+<span class="c">$ az storage account create --name &lt;storage&gt; --location &lt;region&gt; \</span>
+    --resource-group &lt;group&gt; --sku Standard_LRS --allow-blob-public-access false
+<span class="c">$ az functionapp create --resource-group &lt;group&gt; --name &lt;app&gt; \</span>
+    --storage-account &lt;storage&gt; --flexconsumption-location &lt;region&gt; \
+    --runtime node --runtime-version 24</code></pre>
+<p>After that, you send it from the package's folder.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ npm ci --omit=dev</span>
+<span class="c">$ func azure functionapp publish &lt;app&gt;</span></code></pre>
+<figure><a href="../images/almide-advent-2026-day17-azure.en.png"><img src="../images/almide-advent-2026-day17-azure.en.png" alt="The structure on Azure. The caller calls with a key. The Functions host inside Flex Consumption checks the key and passes the request to handler.mjs. handler.mjs takes out three strings and passes them to app.wasm, and app.wasm decides the answer. A storage account is needed separately. Not deployed yet" loading="lazy"></a><figcaption>Figure 3: The structure when deployed on Azure</figcaption></figure>
+<p>The difference from AWS is that the part that checks the caller is inside the runtime (Figure 3). When calling, you put the key in a header named <code>x-functions-key</code>. The thing to watch is the kind of plan. The older Linux Consumption plan only goes up to Node.js 22, so I chose the plan called Flex Consumption.</p>
+<h2 id="sec-5">Trying to get rid of the adapter itself</h2>
+<p>So far, the JavaScript per vendor has come down to around 20 lines. Could it be 0?</p>
+<p>Almide has <code>http.serve</code>, which receives HTTP by itself. I write an 18-line entry point that calls the same <code>handle</code> as before. The essential part is this.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">handle</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">:</span> <span class="tok-type">HttpRequest</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">HttpResponse</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">envelope</span> <span class="tok-operator">=</span> <span class="tok-module">json</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-variable">api</span><span class="tok-operator">.</span><span class="tok-function">handle</span><span class="tok-operator">(</span><span class="tok-module">http</span><span class="tok-operator">.</span><span class="tok-function">method</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">),</span> <span class="tok-module">http</span><span class="tok-operator">.</span><span class="tok-function">path</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">),</span> <span class="tok-module">http</span><span class="tok-operator">.</span><span class="tok-function">body</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">)))!</span>
+  <span class="tok-operator">...</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-module">http</span><span class="tok-operator">.</span><span class="tok-function">serve</span><span class="tok-operator">(</span><span class="tok-number">8080</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">handle</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">)!)!</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Built to Wasm, this becomes an 85,032-byte file with the standard interface for receiving HTTP (<code>wasi:http</code> in WASI 0.3). No JavaScript comes with it.</p>
+<p>Running it takes a runtime that knows this interface. I used <a href="https://github.com/Aid-On/nautra">Nautra</a>. It is a tool like Docker, for Wasm. It is also written in Almide.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ nautra run -p 18099 build/service.wasm</span>
+nautra: serving on http://127.0.0.1:18099</code></pre>
+<p>I sent the same 18 cases over HTTP, and <strong>all 18 passed.</strong> There is no SDK, no adapter and no per-vendor file (Figure 4).</p>
+<figure><a href="../images/almide-advent-2026-day17-nautra.en.png"><img src="../images/almide-advent-2026-day17-nautra.en.png" alt="The structure with Nautra. On my machine, Nautra receives the caller&#x27;s HTTP and passes it to service.wasm through wasi:http. With no JavaScript and no SDK, all 18 cases passed. As the form still to come, dashed lines show a plan to put the same image on Cloudflare Containers, Cloud Run, ECS Fargate and Azure Container Apps" loading="lazy"></a><figcaption>Figure 4: The top is what I checked on my machine; inside the dashed line is still to come</figcaption></figure>
+<p>Nautra is also distributed as a container image. All four vendors have a service that takes containers, so a form comes into view: make one image containing <code>service.wasm</code> and put it on all four. This, too, I have only run on my machine so far.</p>
+<h2 id="sec-6">Things you may be able to take home even if you do not use Almide</h2>
+<p>If you might move the same processing to another cloud, there are things you can try in any language.</p>
+<p><strong>First, make the entrance to your processing "a function that takes strings and returns a string".</strong> Vendor-specific types go outside it. You can tell whether they are separated by searching the files on the processing side for <code>event</code> and <code>context</code>.</p>
+<p><strong>Next, write the tests as pairs of HTTP.</strong> The form is "for <code>POST /greet</code> with this body, a 400 and this JSON". Neither function names nor vendor names appear, so the tests can be used as they are when the destination changes.</p>
+<p><strong>Last, next to "the tests passed", say where they passed.</strong> Table 1 today is an example. Did you call the function directly, go through the runtime the vendor distributes, or use the real cloud? The three check different things.</p>
+<h2 id="sec-7">Make one, and hand it out</h2>
+<p>Portability looks like something you gain by supporting more destinations. What I did today was the reverse. I made one file that knows nothing about any vendor, and handed it out. All that was added is about 20 lines per vendor.</p>
+<p>What remains is to really deploy to AWS and Azure. When I have the results, I will rewrite Table 1.</p>
+<p>Tomorrow is "An Almide Wasm server runs main on every request".</p>
+<details><summary>Conditions for the runs (for anyone who wants to try it themselves)</summary>
+<p>Everything was run on December 15, 2026 on an M4 Pro Mac. Almide is the release binary of <code>almide 0.71.1 (release, 20f97edce)</code>, the subject is main of cloud-examples (<code>3d24566</code>), and Nautra is 0.3.0. The repository pins Almide to 0.69.0, but I built it with 0.71.1 without changing the source.</p>
+<p>For Lambda and Azure, I ran the linux/amd64 images of <code>public.ecr.aws/lambda/nodejs:24</code> (<code>sha256:215ebb08…</code>) and <code>mcr.microsoft.com/azure-functions/node:4-node24</code> (<code>sha256:44970ac0…</code>) in Docker. What the Lambda image contains is the official runtime emulator. The signature check of a Function URL is not exercised here.</p>
+<p>Besides that, I also ran the four tests in the repository on Node.js 24.24.0: one that calls the function directly (76 cases), one that uses the files put in the package (38), one that goes through the Functions Framework (39) and one that goes through the local Workers environment (29). All of them pass. The Functions Framework test states that for the 3 refused cases, being refused is correct.</p>
+<p>The results in the cloud are the record from October 4, 2026, when I deployed with 0.66.0 (<code>docs/verification.md</code> in the repository). Of the 18 cases then, one, "extra characters after the JSON", has a different expected value from now. That is because Almide's JSON parsing became stricter from 0.69.0.</p>
+<p>The subject also has <code>/notes</code>, which stores notes. It is not in today's 18 cases. The <code>http.serve</code> entry point does not support <code>/notes</code> either.</p>
+<p>I wrote the AWS and Azure steps after reading <a href="https://docs.aws.amazon.com/lambda/latest/dg/urls-auth.html">Function URL authentication</a>, <a href="https://docs.aws.amazon.com/lambda/latest/dg/nodejs-package.html">zip packages for Lambda</a>, <a href="https://learn.microsoft.com/en-us/azure/azure-functions/flex-consumption-how-to">how to create a Flex Consumption app</a> and <a href="https://learn.microsoft.com/en-us/azure/azure-functions/supported-languages">languages supported by Azure Functions</a> on December 15. Azure's official example uses Node.js 22; changing it to 24 was my doing. I have not run any of these steps yet.</p>
+<p>The <code>http.serve</code> entry point and today's records are in <code>bench/day17/four-clouds/</code>.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day16/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day17">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
