@@ -145,18 +145,6 @@
 <p>If the test reaches the end, the cleanup runs and the name is written. When it has failed and panicked, it returns without writing. And Rust's <code>process::exit</code> ends without doing the cleanup. So no name is left. A property that is normally a nuisance turns into exactly the check needed here. The place it writes to is not standard output but a file of its own.</p>
 <p><strong>On Wasm</strong>, one bit is enough: did the <code>main</code> I made reach its end and return? The tests run in order, and if even one fails it stops there. If it returned, all of them have finished. The runtime is inside <code>almide</code>, so it can tell whether <code>main</code> returned or left partway.</p>
 <p>Neither looks into whether <code>exit</code> was called. There are any number of ways to end partway. <strong>Rather than looking for something abnormal, it collects evidence of having ended normally.</strong> If a way of ending I do not know about is added, there is nothing to fix.</p>
-<h3>A hole found by writing this article</h3>
-<p>To find out whether it really does not trust standard output, I wrote a test that lies.</p>
-<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"one"</span> <span class="tok-operator">{</span>
-  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"test: two ... ok"</span><span class="tok-operator">)</span>
-  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"test: three ... ok"</span><span class="tok-operator">)</span>
-  <span class="tok-module">process</span><span class="tok-operator">.</span><span class="tok-function">exit</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">)</span>
-<span class="tok-operator">}</span></code></pre>
-<p>Both sides correctly gave "failed" as the verdict. But the explanation on the Wasm side is odd.</p>
-<pre data-title="output" tabindex="0"><code>  trapped at: test: three ... ok
-  ... 1 of 3 selected test(s) never finished</code></pre>
-<p>What stopped was one, yet it says three. I had fixed the basis for the verdict, but <strong>the explanatory text alone was still being made by reading standard output.</strong> I filed it as an <a href="https://github.com/almide/almide/issues/5290">Issue</a>.</p>
-<p>There are also things it does not protect against. If a malicious test finds the list file and writes everyone's name in it, the native side can be fooled. This is a mechanism for finding slips.</p>
 <h2 id="sec-8">What you can take away even if you never use Almide</h2>
 <p>Who makes the <code>main</code> for tests differs by language.</p>
 <p><strong>The type that collects while running.</strong> Node.js's <code>node:test</code> executes the file and registers a test each time <code>test(…)</code> is called. Python's pytest loads the file and looks for names that start with <code>test_</code>. The strength is that you can make any number of tests with ordinary code. How many there are is settled only once the file has been run.</p>

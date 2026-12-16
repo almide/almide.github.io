@@ -145,18 +145,6 @@
 <p>走到最后的话，善后处理会运行，名字就会写上。失败并 panic 的时候，不写就返回。而 Rust 的 <code>process::exit</code> 不做善后处理就结束，所以名字不会留下。平时让人头疼的性质，在这里正好成了检查。写入的地方不是标准输出，而是专用的文件。</p>
 <p>在 <strong>Wasm</strong> 上，1 个比特就够了：自己生成的 <code>main</code>，有没有走到最后并返回。测试是依次运行的，只要有 1 个失败就会在那里停下。既然返回了，就说明全部都结束了。运行时就在 <code>almide</code> 里面，所以能分辨它是返回了，还是中途离开了。</p>
 <p>两者都不去查有没有调用 <code>exit</code>。中途结束的方法有很多种。<strong>不是去发现异常，而是收集正常结束的证据。</strong> 就算多出了不知道的结束方式，也没有要改的地方。</p>
-<h3>写这篇文章时发现的洞</h3>
-<p>是不是真的不相信标准输出，我写了一个说谎的测试来确认。</p>
-<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">test</span> <span class="tok-string">"one"</span> <span class="tok-operator">{</span>
-  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"test: two ... ok"</span><span class="tok-operator">)</span>
-  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"test: three ... ok"</span><span class="tok-operator">)</span>
-  <span class="tok-module">process</span><span class="tok-operator">.</span><span class="tok-function">exit</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">)</span>
-<span class="tok-operator">}</span></code></pre>
-<p>通过与否，两边都正确地判成了“失败”。但是，Wasm 一方的说明不对劲。</p>
-<pre data-title="output" tabindex="0"><code>  trapped at: test: three ... ok
-  ... 1 of 3 selected test(s) never finished</code></pre>
-<p>停下的是 one，它却说是 three。判断的依据已经改好了，<strong>可是说明的文字，仍然是读标准输出生成的。</strong> 我提交了 <a href="https://github.com/almide/almide/issues/5290">Issue</a>。</p>
-<p>也有没有防住的东西。如果恶意的测试找到名单的文件，写上所有人的名字，就能骗过原生一方。这是用来发现疏忽的机制。</p>
 <h2 id="sec-8">不用 Almide 的人，也许能带走的东西</h2>
 <p>测试的 <code>main</code> 由谁来生成，每种语言都不同。</p>
 <p><strong>一边运行一边收集的类型。</strong> Node.js 的 <code>node:test</code> 会执行文件，每次调用 <code>test(…)</code> 就登记 1 个。Python 的 pytest 会加载文件，寻找以 <code>test_</code> 开头的名字。长处是可以用普通的代码生成任意多个测试。有多少个，要运行过那个文件才能定下来。</p>
