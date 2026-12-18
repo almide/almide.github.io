@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An Almide Wasm server runs main on every request — Almide</title>
+<meta name="description" content="Almide turns an HTTP server&#x27;s main into Wasm with no adapter by keeping the loop and replacing the OS underneath it, so main runs from start to finish on every request. Then each instruction the compiler added is removed in turn: one leaks memory, one returns a wrong answer with a 200, one crashes the instance after a correct answer, and one makes the server about 14 times slower.">
+<meta property="og:title" content="An Almide Wasm server runs main on every request">
+<meta property="og:description" content="Almide turns an HTTP server&#x27;s main into Wasm with no adapter by keeping the loop and replacing the OS underneath it, so main runs from start to finish on every request. Then each instruction the compiler added is removed in turn: one leaks memory, one returns a wrong answer with a 200, one crashes the instance after a correct answer, and one makes the server about 14 times slower.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day18/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day18/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day18">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day18/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day18/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day18/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day18/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day18" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day18/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 18 · December 18, 2026</span></p>
+    <h1>An Almide Wasm server runs main on every request</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 18 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>At the end of <a href="https://almide.github.io/advent/2026/day17/">yesterday's article</a>, I made an HTTP server written in Almide into Wasm with no adapter and ran it. The entry point is just this.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-module">http</span><span class="tok-operator">.</span><span class="tok-function">serve</span><span class="tok-operator">(</span><span class="tok-number">8080</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">handle</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">)!)!</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Natively, <code>main</code> runs only once. It opens a port, enters a loop, and does not return until it is stopped.</p>
+<p>Wasm for the cloud, however, has no port to open. The host receives a request and calls one Wasm function. There is no place to loop, either.</p>
+<p>How did the compiler turn this program into Wasm? <strong>It did not remove the loop. Every time a request arrives, it runs <code>main</code> from the beginning and lets it finish.</strong></p>
+<p>Today I look at that mechanism at the level of Wasm instructions. After that, I remove instructions one at a time from the built Wasm to check whether each one is really needed.</p>
+<p>Each one broke in a different way. One ran out of memory. One returned 200 while answering <code>2757</code> instead of <code>3757</code>. One crashed the instance after answering correctly. One got every answer right but became about 14 times slower.</p>
+<h2 id="sec-1">Keep the loop, replace the OS side</h2>
+<p>There are two ways to rewrite it. Remove the loop and export only the <code>handle</code> inside it. Or keep the loop as it is and replace what the loop calls. Almide chooses the latter.</p>
+<p>The body of <code>http.serve</code> is written in Almide in the standard library. Taking out only the essentials, it looks like this.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">while</span> <span class="tok-variable">serving</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">raw</span> <span class="tok-operator">=</span> <span class="tok-function">__http_serve_next</span><span class="tok-operator">()!</span>          <span class="tok-comment">// get the next request</span>
+  <span class="tok-keyword">if</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">raw</span><span class="tok-operator">)</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-operator">{</span>
+    <span class="tok-variable">serving</span> <span class="tok-operator">=</span> <span class="tok-number">false</span>                       <span class="tok-comment">// no more will come</span>
+  <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-operator">...</span>                                   <span class="tok-comment">// call the handler, check the headers</span>
+    <span class="tok-function">__http_serve_reply</span><span class="tok-operator">(</span><span class="tok-variable">frame</span><span class="tok-operator">,</span> <span class="tok-variable">body</span><span class="tok-operator">)!</span>      <span class="tok-comment">// hand over the response</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p>With <code>almide run</code>, the implementations of <code>next</code> and <code>reply</code> are on the host side, which has a real socket. When you build for the cloud, the compiler adds implementations of the same functions inside the Wasm (Figure 1).</p>
+<figure><a href="../images/almide-advent-2026-day18-shim.en.png"><img src="../images/almide-advent-2026-day18-shim.en.png" alt="The structure inside one Wasm. When the host passes HTTP, the layer that stands in for the OS receives it. When the serving loop calls bind, it always answers success. When the loop calls next, it hands over the one request that arrived. When the loop calls reply, it returns that as the response. When the loop calls next again, it answers that no more will come, the loop ends, and main returns" loading="lazy"></a><figcaption>Figure 1: To the loop, it looks like a server that receives exactly one request and then stops</figcaption></figure>
+<p>To <code>bind</code>, which opens a port, it always answers success. On the first call to <code>next</code>, it hands over the request that just arrived. On the second, it answers "no more will come". That is the same answer as when a native server receives a stop signal, so the loop ends normally and <code>main</code> returns too.</p>
+<p>Done this way, the header checks and the way a 500 is built when the handler fails do not have to be rewritten. The same code runs as in the Wasm for <code>almide run</code>.</p>
+<p>There is almost no rewriting of the source. The call inside <code>main</code> just becomes <code>http.serve(0, app)</code>. The port number is 0 because it is not used.</p>
+<h2 id="sec-2">Handing over just one request with four states</h2>
+<p>The layer that stands in for the OS keeps track of its progress in one global variable. It has four values.</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Value</th><th>Meaning</th><th>What moves it to the next</th></tr></thead><tbody><tr><td>0</td><td>nothing</td><td><code>handle</code> stores the request that arrived</td></tr><tr><td>1</td><td>request stored</td><td>the loop calls <code>next</code></td></tr><tr><td>2</td><td>handed to the loop</td><td>the loop calls <code>reply</code></td></tr><tr><td>3</td><td>response received</td><td><code>handle</code> reads the response and sets it back to 0</td></tr></tbody></table></div>
+<p><code>next</code> hands over a request only when the value is 1. Otherwise it returns an empty answer. "On the second call, it answers that no more will come" is, in substance, this one comparison.</p>
+<p>When <code>main</code> returns, <code>handle</code> checks this value. If it is not 3, it stops with <code>unreachable</code> without building a response.</p>
+<pre data-title="wat" tabindex="0"><code>call $main
+global.get $state
+i32.const 3
+i32.ne
+if
+  unreachable           <span class="c">;; main has finished, but no response is stored</span>
+end</code></pre>
+<p>This is a place where it could have covered things up with an empty response. It only gets here when the compiler or the standard library is wrong, so it throws away the whole instance and lets the host return a 500.</p>
+<p>When it hands over a request, it does not share a struct. It serializes the method, path and headers into one byte sequence with lengths attached, and the loop side reads them back. That is extra work, but the outer layer does not need to know how Almide lists are laid out in memory.</p>
+<h2 id="sec-3">Reading one request's instructions from the top</h2>
+<p>The built Wasm exports a single function, <code>handle</code>. Here is what it calls, in order (I replaced the function indices with names).</p>
+<pre data-title="wat" tabindex="0"><code>call $backpressure.inc        <span class="c">;; tell the host it is about to be busy</span>
+global.get $heap              <span class="c">;; save 9 variables, including the allocation position</span>
+local.set $saved0
+...
+call $request.get-method      <span class="c">;; read the method, path, headers and body</span>
+...
+call $main                    <span class="c">;; here your main runs from start to finish</span>
+...
+call $response.new
+call $task.return             <span class="c">;; the response has been returned</span>
+...
+call $stream.write            <span class="c">;; the body is streamed after returning</span>
+...
+local.get $saved0             <span class="c">;; restore the 9 saved values</span>
+global.set $heap
+...
+call $backpressure.dec        <span class="c">;; it can accept the next one</span></code></pre>
+<p>What stands out is where <code>task.return</code> is. An ordinary function is finished once it returns a value. An async function in WASI 0.3 can keep running after it returns a value. Here, it returns the status and headers first, and writes the body to the stream after that.</p>
+<h2 id="sec-4">An async function, yet the callback is empty</h2>
+<p>When it writes the body, it has to wait if the other side has not read yet. How it waits shows the effect of keeping <code>main</code>.</p>
+<p>The component model underneath WASI 0.3 has two ways to wait. One is to return to the host for a while. The function says "I am waiting for this" and exits, and the host calls a callback when things are ready. The other is to stop right in the middle of the function. When it calls <code>waitable-set.wait</code>, the host keeps it stopped, stack and all.</p>
+<p>The built Wasm registers a callback. Its body, however, was only this.</p>
+<pre data-title="wat" tabindex="0"><code>(func $callback (param i32 i32 i32) (result i32)
+  unreachable)</code></pre>
+<p>It is a function that crashes if called. In practice, it is never called. <code>handle</code> never returns to the host until it is finished, and when it waits it uses the second way.</p>
+<p>To use the first way, the intermediate state has to be moved off the stack first. It might wait many levels deep: from <code>handle</code> to <code>main</code>, to the loop, to your handler. To return, every one of those levels would have to be converted into a form that can resume from the middle. It is the same kind of transformation that turns a Rust <code>async fn</code> into a state machine.</p>
+<p>Almide does not do that. It stops as an ordinary function call. Even if you call <code>env.sleep_ms</code> inside a handler, the function gets no mark like <code>async</code>.</p>
+<p>In exchange, while it is stopped, the previous request stays on that instance's stack. The next request cannot be slipped in partway. This constraint comes back later in the story of <code>backpressure</code>.</p>
+<h2 id="sec-5">What is being saved</h2>
+<p>Back to <code>handle</code>'s instructions. The two outer pairs both look like cleanup. <code>backpressure</code> is a signal meaning "do not come in at the same time", and saving the variables is rewinding memory. I remove them to check whether they are really needed.</p>
+<h3>Without resetting the allocation position, 1 in 25 requests fails</h3>
+<p>On <a href="https://almide.github.io/advent/2026/day06/">day 6</a>, I wrote about dropping a tree all at once. The same thing is done here. When a request is finished, it does not free what remains one by one; it moves the allocation position (the bump pointer) back to where it was.</p>
+<p>I converted the Wasm to text format, replaced the nine <code>global.set</code> with <code>drop</code>, and converted it back to binary. It passes Wasm validation. I put a limit on memory and sent 20,000 requests (Table 1).</p>
+<p class="tcap"><strong>Table 1: Failures out of 20,000 requests</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Memory limit</th><th>As is</th><th>Rewind removed</th></tr></thead><tbody><tr><td>2 MB</td><td>0</td><td>800 (1 in 25)</td></tr><tr><td>8 MB</td><td>0</td><td>172 (about 1 in 116)</td></tr></tbody></table></div>
+<p>Raising the limit by 6 MB made it last about 91 requests longer. Dividing, about 70 KB leaks per request. This is a program whose response body is under 15 bytes.</p>
+<p>Not everything fails because the host throws away an instance that has run out of memory and makes a new one. From outside, it looks like a server that sometimes returns 500. The version as is did not fail on a single one of the 20,000, even at 2 MB.</p>
+<p>So far, this is as expected.</p>
+<h3>Resetting only the allocation position returns a different answer</h3>
+<p>What differs from the tree on day 6 is that, even in the middle of a request, things that are no longer needed are freed by reference counting. Freed blocks are linked into a free list per size, and reused the next time that size is needed.</p>
+<p>If only the allocation position is reset, these lists remain. They still point to places that should already have been cleaned up. In the next request, the same place is handed out both from the allocation position and from a list (Figure 2).</p>
+<figure><a href="../images/almide-advent-2026-day18-heads.en.png"><img src="../images/almide-advent-2026-day18-heads.en.png" alt="The heap shown in three stages. At the end of the first request, freed blocks are linked into a free list. When only the allocation position is moved back to the start, the list still points to the place that was cleaned up. In the second request, the same place is handed out both from the allocation position and from the list, and two values overlap" loading="lazy"></a><figcaption>Figure 2: The allocation position and the lists disagree unless they are reset together</figcaption></figure>
+<p>So what Almide saves is not only the allocation position. <strong>There are 26 in all.</strong> The allocation position, 17 free list heads, 3 for the state of the buffer that builds long lines, the map index, 2 for the environment variable cache, and 2 for the concurrency management table.</p>
+<p>For the free lists, it goes one step further. At the start of a request, after saving the heads, it sets them to 0. At the end, it sets them back to the saved values.</p>
+<p>Are all of them needed? <strong>I built Wasm files that each leave out one of the 26 restores.</strong> I ran programs that use strings, lists, maps, environment variables and <code>fan</code>, and compared each answer with the native one (Table 2).</p>
+<p class="tcap"><strong>Table 2: Leaving out just one restore</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>What was left out</th><th>What happened</th></tr></thead><tbody><tr><td>allocation position</td><td>from the 50th request, a 500 every 50 requests</td></tr><tr><td>map index</td><td>500 from the 3rd request</td></tr><tr><td>environment variable cache (address)</td><td>from the 2nd request, <strong>a wrong answer while still 200</strong></td></tr><tr><td>long line buffer (address)</td><td>500 when printing a line over 64 KB</td></tr><tr><td>long line buffer (capacity)</td><td><strong>every answer correct, then the instance crashes</strong></td></tr><tr><td>the other 21</td><td>no change</td></tr></tbody></table></div>
+<p>The scary ones are the two that do not become 500.</p>
+<p>For environment variables, the list is copied onto the heap the first time it is read, and from the second time on that copy is used. If the address is not reset, it reads what was overwritten by the next request's values as if it were the list of environment variables. A variable that should have been set came back as "not there" in 299 of 300 requests. No error appears anywhere.</p>
+<p>The long line one breaks in an even harder-to-find way. The buffer starts in a fixed 64 KB area and moves to the heap when that is not enough. If only the capacity stays stale, the next long line thinks "it still fits", writes into the fixed area, and overwrites and corrupts the heap next to it. The client receives a correct 200, and then the instance crashed in the cleanup afterwards. Checking all 300 responses: 0 wrong, and 30 instances crashed. A test that only looks at responses will not find it.</p>
+<h3>Leaving out one is fine because there are two guards</h3>
+<p>Of the 21 with no change, 17 are the free list heads. If the story of Figure 2 is true, these should have broken.</p>
+<p>Even with all 17 restores left out, all 3,000 come back correct. That is because they are set to 0 at the start of each request. Even if one is not set back, it is cleared at the start of the next request.</p>
+<p>Then is setting them to 0 the real guard? Leaving out only that one, again everything came back correct. The values set back at the end are always empty. No code runs before the first request, so the saved heads are 0.</p>
+<p><strong>Leaving out both, it broke on the 2nd request.</strong> Of 1,000 requests, 490 were correct. 463 became 500, and 47 returned a wrong answer while still 200.</p>
+<p>The way they were wrong was clear. Alongside it are results from another program, which was made to return its own number.</p>
+<pre data-title="output" tabindex="0"><code>correct      returned
+req 3757     req 2757
+req 4651     req 4650
+w8w8         w7w8
+932|4        932{4</code></pre>
+<p>In each one, one byte is smaller by 1. The character code of <code>|</code> is 124, and <code>{</code> is 123.</p>
+<p>This reads as the trace of an instruction that decrements a reference count rewriting the string of another value. The same place was handed out twice; one side wrote a string, and the other side, thinking its own reference count was there, did a subtraction. Counting all the bytes that differed, in both programs the most common difference was −1.</p>
+<p>I also tried the 17 one at a time, with both guards removed. Seven broke: those from 16 bytes to 1,024 bytes. The lists for larger blocks are not used by this program, so removing them does nothing. <strong>"It was fine to remove" is not the same as "it is not needed".</strong></p>
+<p>The other 4 each had a different reason. The position for writing a line goes back to the start each time a line is finished, so at the end of a request it holds its original value. The number of environment variables is read again once the address is reset, so it is refreshed along with it. The two entries of the concurrency management table are for reading files in parallel. The current Wasm for servers does not support reading files, so they are never used.</p>
+<h2 id="sec-6">Removing <code>backpressure</code> did not break anything, but made it about 14 times slower</h2>
+<p>Next is <code>backpressure</code>. In the compiler's source, the reason is written like this: "one handler at a time per instance". Memory allocation was not built with being interrupted midway by another request in mind.</p>
+<p>As we saw earlier, when it waits, it stops with its stack. If the next request got inside while the handler is waiting, two requests would use one heap at the same time, and the one that finishes would rewind even the memory of the one still running.</p>
+<p>Then if it is removed and requests are sent at the same time, the answers should get mixed. I made a server that waits 20 milliseconds and then returns its own path, and removed the two calls. I sent 20 requests per connection, queued (Table 3).</p>
+<p class="tcap"><strong>Table 3: Time until every request is answered</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Concurrent connections</th><th>As is</th><th><code>backpressure</code> removed</th><th>Wrong answers</th></tr></thead><tbody><tr><td>16</td><td>0.45 s</td><td>0.83 s</td><td>0 for both</td></tr><tr><td>64</td><td>0.45 s</td><td>3.15 s</td><td>0 for both</td></tr><tr><td>128</td><td>0.46 s</td><td>6.26 s</td><td>0 for both</td></tr></tbody></table></div>
+<p>The prediction was wrong. Not a single answer got mixed. Instead, the more were sent at the same time, the slower it got.</p>
+<p>Reading the source of wasmtime, which the host uses, the reasons split into two.</p>
+<p>They do not get mixed because there is another guard here too. While a function of this form is running, wasmtime puts a "do not enter" mark on the instance. Even without <code>backpressure</code>, the next request does not start inside.</p>
+<p>It gets slower because that mark is not visible to the code that decides where to send a request. That code looks only at the <code>backpressure</code> count. If it is 0, it thinks "there is still room" and hands the request to the same instance. The instance that receives it cannot start it, and it waits in line (Figure 3).</p>
+<figure><a href="../images/almide-advent-2026-day18-pressure.en.png"><img src="../images/almide-advent-2026-day18-pressure.en.png" alt="The difference with and without backpressure. With it, the host can tell the instance is busy, so it starts the next instance, and four run at the same time. Without it, the host thinks the instance is free and queues requests on the same instance; only one runs and the rest wait" loading="lazy"></a><figcaption>Figure 3: <code>backpressure</code> was the signal to start a new instance. The times are for 128 connections</figcaption></figure>
+<p>Because there is an instruction that says "one at a time", the whole can run side by side. What I thought was an instruction for stopping things was also an instruction for running them in parallel. Had I deleted those two lines, added for safety, on the grounds that "wasmtime protects it anyway", every test would have passed, and I would have noticed only on the day it came under load.</p>
+<h2 id="sec-7">What you cannot write when <code>main</code> runs every time</h2>
+<p>Running <code>main</code> every time creates a difference from native that must not be visible. So a program where the difference would be visible becomes a compile error.</p>
+<p>You cannot write a <code>var</code> that counts requests. Which instance handles how many is decided by the host.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E008]</span>: this handler can reach `hits`, a `var` — handlers run concurrently</code></pre>
+<p>You also cannot draw a random number in <code>main</code> and read it from the handler. Natively everyone sees the same number; in the cloud it is a different number every time.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E095]</span>: the app passed to http.serve captures `boot`, a local of main</code></pre>
+<p>These two prohibitions are also a premise for rewinding memory.</p>
+<p>What would happen if you could put a string in a <code>var</code> and carry it over to the next request? What a <code>var</code> holds is an address in the heap. After the rewind, that place is handed to the next request. The <code>var</code> ends up pointing to another request's string. What happened with the environment variable cache would happen in the user's program.</p>
+<p>A garbage collector follows the remaining references to find out whether something can be removed. Almide does not follow them. It makes references that cross requests impossible to write. <strong>A restriction added "because handlers run concurrently" is also the reason it is safe to clean up memory just by resetting 26 values.</strong> Allowing <code>var</code> would mean rebuilding the rewind too.</p>
+<p>What a handler can read is a top-level <code>let</code>. Only pure expressions can be written there, so the value is the same no matter how many times it is computed. How many times it ran cannot be told from the answer.</p>
+<p>What can tell is time. I put a loop of 20 million iterations in a top-level <code>let</code> and measured (Table 4).</p>
+<p class="tcap"><strong>Table 4: Time per request</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Request</th><th>Native</th><th><code>almide run</code> (Wasm)</th><th>Wasm for the cloud</th></tr></thead><tbody><tr><td>2nd onward, uses the value</td><td>0.5–1.3 ms</td><td>0.6–1.3 ms</td><td><strong>78–79 ms</strong></td></tr><tr><td>does not use the value</td><td>0.4–0.5 ms</td><td>0.5–0.7 ms</td><td><strong>78 ms</strong></td></tr></tbody></table></div>
+<p>Only the cloud build computes it again every time. <code>main</code> builds the top-level <code>let</code> every time, and the rewind at the end throws it away too. Even a request that does not use the value waits just as long. Building a large table up front is a trick to make things faster natively, and here it works the other way.</p>
+<p>This is a weak point of the current design. To keep a value, it would have to be placed somewhere the rewind does not erase, and it would separately have to be guaranteed that the reference counts of the values there do not change between before and after a request.</p>
+<h2 id="sec-8">Things you may be able to take home even if you do not use Almide</h2>
+<p>What I did today was remove instructions the compiler added and see what breaks. The same way of checking works for a server written in any language. Put in a form you can try yourself, it comes to these four.</p>
+<h3>1. Count how many times initialization runs</h3>
+<p>Even initialization meant to run only once at startup runs, in serverless, every time an instance is created. When instances are created and when they are thrown away is decided by the host. In today's Wasm, the top-level <code>let</code> was computed on every request (Table 4).</p>
+<p><strong>How to try it:</strong> In the initialization, log one line with the time. Send 100 requests and count how many times that line appeared. If it matches the number of instances, it is as you expected. If it is close to 100, every request is paying the time of initialization.</p>
+<h3>2. When you change concurrency settings, send requests at the same time and measure the time</h3>
+<p>Even with <code>backpressure</code> removed, not a single answer was wrong. Only the time changed: at 128 connections, 0.46 seconds became 6.26 seconds. That is because this instruction was also what the host used to decide whether to start a new instance.</p>
+<p><strong>How to try it:</strong> When you change the concurrency or worker count setting, in addition to tests that send one request at a time, send about 100 connections at the same time and compare the time until every request is answered with the time before the change. Today's difference did not show up in a single correctness test.</p>
+<h3>3. Remove processing that seems safe to delete two at a time</h3>
+<p>The two mechanisms guarding the free lists worked correctly when removed one at a time, and broke on the 2nd request when both were removed. With only tests that remove one at a time, I would have judged both "not needed".</p>
+<p><strong>How to try it:</strong> When you find a check or cleanup step whose removal changes nothing, look for another piece of processing that guards the same value. If you find one, remove the two together and run the same tests. If it still does not break, it is reasonable to make it a candidate for removal.</p>
+<h3>4. Count server-side crashes alongside the responses</h3>
+<p>When the restore of the long line buffer was left out, all 300 responses were correct, and behind them 30 instances crashed. In a design where processing continues after the response is returned, like WASI 0.3, failures happen that the client cannot see.</p>
+<p><strong>How to try it:</strong> In the results of a load test, next to the number of responses that came back correct, write the number of crashes and restarts that appeared in the host's log.</p>
+<p>With Wasm, you can try all of these without the source. Convert it to text format with <code>wasm-tools print</code>, delete lines, and convert it back with <code>wasm-tools parse</code>. That is all. What an instruction added by the compiler means is told more accurately by how things break when it is removed than by reading an explanation.</p>
+<h2 id="sec-9">The loop does not notice it has been replaced</h2>
+<p>The <code>http.serve</code> loop thinks it is sitting in front of a socket. In reality, it is inside Wasm, starting and stopping over and over against a single request. So that the difference from native is not visible, the compiler makes <code>var</code> and random numbers drawn in <code>main</code> errors, and puts memory back every time.</p>
+<p>Even so, time cannot be hidden. Put a heavy <code>let</code> there, and even though the value is the same, a look at the clock shows that it is computed every time.</p>
+<p>Tomorrow is "Native and Wasm, the same observable bytes down to the last one".</p>
+<details><summary>Conditions for the runs (for anyone who wants to try it themselves)</summary>
+<p>Everything was run on December 15, 2026 on an M4 Pro Mac. Almide is the release binary of <code>almide 0.71.1 (release, 20f97edce)</code>. The host is <a href="https://github.com/Aid-On/nautra">Nautra</a> 0.3.0, which uses wasmtime from the 49 series inside. It reuses WASI 0.3 instances and passes requests in a queue. Other hosts may differ in the number of instances and how they are reused.</p>
+<p>The instructions are yesterday's <code>service.wasm</code> converted to text format with <code>wasm-tools 1.261.0</code>. Names such as <code>$heap</code> are ones I gave. Of the 26, 9 are global variables and 17 are at low addresses in memory. The instruction sequence in the article shows only the variable side.</p>
+<p>For the part that checks the state value and for the callback, I gave names for readability and left out what comes before and after.</p>
+<p>Table 1 has all 9 variable restores removed. The program builds a string by joining the path 200 times and then returns a short response. There is one connection. Table 3 adds <code>env.sleep_ms(20)</code> to the same program. The time at 16 connections with <code>backpressure</code> removed was 0.55–0.80 seconds in other runs. In both, every response was checked to match its own path.</p>
+<p>Table 2 was run on December 16, 2026. There is one connection, and requests were sent one at a time. "No change" means that 1,000–3,000 answers all matched native; it does not mean it will not break with other programs. The memory limit is 4 MB, and 8 MB for the two long line entries and for the breakdown of how it broke. Long lines are printed in 1 of every 5 requests. For the concurrency management table, I checked by examining the instructions that nothing in the built Wasm other than <code>handle</code> writes to it.</p>
+<p>For the byte differences, I counted only wrong answers that had the same length. Those that were −1 were 117 of 442 bytes in the first program and 139 of 304 bytes in the other. Many of the rest look like they were overwritten by other data, and I did not trace their causes one by one.</p>
+<p>For Table 4, I sent 4 requests in a row to the path that uses the top-level <code>let</code>, and 2 to the path that does not. The very first request took 74.5 ms natively, 17.9 ms with <code>almide run</code>, and 99.2 ms for the cloud build.</p>
+<p>I read the wasmtime source at 49.0.7. Where the request goes is decided in <code>src/handler.rs</code> of <code>wasmtime-wasi-http</code>, the <code>backpressure</code> count is checked by <code>poll_ready_for_concurrent_call</code> in <code>concurrent.rs</code> of <code>wasmtime</code>, and the "do not enter" mark is <code>do_not_enter</code> in the same file.</p>
+<p>In the compiler, checking and rewriting <code>main</code> is in <code>src/serve_export.rs</code>, the layer added inside the Wasm is <code>crates/almide-wasm-run/src/wasi_p3_serve.rs</code>, and the serving loop is <code>stdlib/http_serve.almd</code>. The part that saves the 26 is <code>crates/almide-wasm-run/src/wasi_p3_serve_arena.rs</code>, and the free lists are in <code>crates/almide-wasm/src/runtime_alloc.rs</code>. The reasons for the design are in ADR-0020 and ADR-0023.</p>
+<p>The programs and records are in <code>bench/day18/serve-export/</code>.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day17/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day18">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
