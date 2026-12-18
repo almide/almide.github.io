@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almide 的 Wasm 服务器，每个请求都会执行一次 main — Almide</title>
+<meta name="description" content="昨天的最后，把用 Almide 写的 HTTP 服务器做成了不需要适配器的 Wasm，并运行了它。入口只有这些。">
+<meta property="og:title" content="Almide 的 Wasm 服务器，每个请求都会执行一次 main">
+<meta property="og:description" content="昨天的最后，把用 Almide 写的 HTTP 服务器做成了不需要适配器的 Wasm，并运行了它。入口只有这些。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day18/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day18/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day18">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day18/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day18/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day18/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day18/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day18" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day18/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 18 天 · 2026 年 12 月 18 日</span></p>
+    <h1>Almide 的 Wasm 服务器，每个请求都会执行一次 main</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 18 天。</p>
+<p><a href="https://almide.github.io/zh/advent/2026/day17/">昨天</a>的最后，把用 Almide 写的 HTTP 服务器做成了不需要适配器的 Wasm，并运行了它。入口只有这些。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-module">http</span><span class="tok-operator">.</span><span class="tok-function">serve</span><span class="tok-operator">(</span><span class="tok-number">8080</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">handle</span><span class="tok-operator">(</span><span class="tok-variable">req</span><span class="tok-operator">)!)!</span>
+<span class="tok-operator">}</span></code></pre>
+<p>如果是原生程序，<code>main</code> 只运行 1 次。打开端口，进入循环，在被停止之前不会返回。</p>
+<p>可是，面向云的 Wasm 没有可以打开的端口。宿主接收请求，只调用 Wasm 的 1 个函数。也没有可以循环的地方。</p>
+<p>编译器是怎样把这个程序变成 Wasm 的呢？<strong>循环并没有被删掉。每来一个请求，就从头执行一次 <code>main</code>，让它一直运行到结束。</strong></p>
+<p>今天在 Wasm 指令的层面看一看这个机制。然后，从生成的 Wasm 里把指令一条一条去掉，确认它们是不是真的需要。</p>
+<p>坏掉的方式，每一种都不一样。有内存耗尽的。有一边返回 200，一边把 <code>3757</code> 答成 <code>2757</code> 的。有答对之后实例异常终止的。也有答案全都对，却慢了约 14 倍的。</p>
+<h2 id="sec-1">保留循环，替换掉 OS 那一侧</h2>
+<p>改写的方法，可以想到 2 种。删掉循环，只导出里面的 <code>handle</code>。或者，循环保持原样，替换掉循环调用的对象。Almide 选择了后者。</p>
+<p><code>http.serve</code> 的内容，是用 Almide 写在标准库里的。只取出要点，是这样的。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">while</span> <span class="tok-variable">serving</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">raw</span> <span class="tok-operator">=</span> <span class="tok-function">__http_serve_next</span><span class="tok-operator">()!</span>          <span class="tok-comment">// 取得下一个请求</span>
+  <span class="tok-keyword">if</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">raw</span><span class="tok-operator">)</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-operator">{</span>
+    <span class="tok-variable">serving</span> <span class="tok-operator">=</span> <span class="tok-number">false</span>                       <span class="tok-comment">// 不会再来</span>
+  <span class="tok-operator">}</span> <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-operator">...</span>                                   <span class="tok-comment">// 调用处理函数，检查头部</span>
+    <span class="tok-function">__http_serve_reply</span><span class="tok-operator">(</span><span class="tok-variable">frame</span><span class="tok-operator">,</span> <span class="tok-variable">body</span><span class="tok-operator">)!</span>      <span class="tok-comment">// 交出响应</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p>在 <code>almide run</code> 里，<code>next</code> 和 <code>reply</code> 的实现在拥有真正套接字的宿主那一侧。面向云构建时，编译器会把同样这些函数的实现加到 Wasm 里面（图 1）。</p>
+<figure><a href="../images/almide-advent-2026-day18-shim.zh-CN.png"><img src="../images/almide-advent-2026-day18-shim.zh-CN.png" alt="1 个 Wasm 内部的结构。宿主交来 HTTP，由代替 OS 的层接收。监听循环调用 bind，总是回答成功。调用 next，交出到达的 1 件请求。调用 reply，作为响应返回。再调用一次 next，回答不会再来了，循环结束，main 返回" loading="lazy"></a><figcaption>图 1：在循环看来，这是一个只来了 1 件请求就停止的服务器</figcaption></figure>
+<p>对打开端口的 <code>bind</code>，总是回答成功。第 1 次调用 <code>next</code>，交出现在到达的请求。第 2 次回答“不会再来了”。这和原生程序收到停止信号时的回答相同，所以循环正常结束，<code>main</code> 也会返回。</p>
+<p>这样做的话，头部的检查、处理函数失败时生成 500 的方式，都不用改写。运行的是和 <code>almide run</code> 的 Wasm 相同的代码。</p>
+<p>源码几乎没有改写。只是 <code>main</code> 里的调用变成 <code>http.serve(0, app)</code>。端口号用不到，所以是 0。</p>
+<h2 id="sec-2">用 4 个状态，只交出 1 件</h2>
+<p>代替 OS 的层，用 1 个全局变量记住进度。值有 4 个。</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>值</th><th>含义</th><th>让它前进到下一步的</th></tr></thead><tbody><tr><td>0</td><td>什么都没有</td><td><code>handle</code> 存入到达的请求</td></tr><tr><td>1</td><td>已存入请求</td><td>循环调用 <code>next</code></td></tr><tr><td>2</td><td>已交给循环</td><td>循环调用 <code>reply</code></td></tr><tr><td>3</td><td>已收到响应</td><td><code>handle</code> 读取响应，回到 0</td></tr></tbody></table></div>
+<p><code>next</code> 只在值为 1 时交出请求。其他情况下返回空的回答。“第 2 次回答不会再来了”，内容就是这 1 次比较。</p>
+<p>从 <code>main</code> 返回时，<code>handle</code> 会确认这个值。如果不是 3，就不生成响应，用 <code>unreachable</code> 停下。</p>
+<pre data-title="wat" tabindex="0"><code>call $main
+global.get $state
+i32.const 3
+i32.ne
+if
+  unreachable           <span class="c">;; main 已经结束，却没有存入响应</span>
+end</code></pre>
+<p>这里本来也可以用空的响应糊弄过去。走到这里，只会是编译器或标准库出错的时候，所以把实例整个丢掉，让宿主返回 500。</p>
+<p>交出请求时，不共享结构体。把方法、路径、头部，带上长度序列化成 1 条字节序列，在循环那一侧读回来。这是多余的工夫，但外侧的层就不需要知道 Almide 的列表在内存里的结构。</p>
+<h2 id="sec-3">从上往下读 1 个请求的指令</h2>
+<p>生成的 Wasm 导出的函数，只有 <code>handle</code> 1 个。把它里面调用的东西按顺序排出来（把函数的编号换成了名字）。</p>
+<pre data-title="wat" tabindex="0"><code>call $backpressure.inc        <span class="c">;; 告诉宿主：接下来进入处理中</span>
+global.get $heap              <span class="c">;; 保存分配位置等 9 个变量</span>
+local.set $saved0
+...
+call $request.get-method      <span class="c">;; 读取方法、路径、头部、正文</span>
+...
+call $main                    <span class="c">;; 你的 main 在这里从头到尾执行一遍</span>
+...
+call $response.new
+call $task.return             <span class="c">;; 已返回响应</span>
+...
+call $stream.write            <span class="c">;; 正文在返回之后才写出</span>
+...
+local.get $saved0             <span class="c">;; 恢复保存的 9 个变量</span>
+global.set $heap
+...
+call $backpressure.dec        <span class="c">;; 可以接受下一个</span></code></pre>
+<p>引人注意的是 <code>task.return</code> 的位置。普通的函数，返回值就结束了。WASI 0.3 的异步函数，在返回值之后还能继续运行。这里先返回状态码和头部，之后再把正文写进流里。</p>
+<h2 id="sec-4">明明是异步函数，回调却是空的</h2>
+<p>写正文时，如果对方还没有读，就要等待。<code>main</code> 被保留下来的影响，就出现在这个等待的方式上。</p>
+<p>WASI 0.3 的基础——组件模型里，等待的方式有 2 种。一种是先回到宿主。说一声“我在等这个”，从函数里出来，准备好之后让宿主调用回调。另一种是在函数中途原地停下。调用 <code>waitable-set.wait</code>，宿主会把整个栈停住。</p>
+<p>生成的 Wasm 注册了回调。可是，它的内容只有这些。</p>
+<pre data-title="wat" tabindex="0"><code>(func $callback (param i32 i32 i32) (result i32)
+  unreachable)</code></pre>
+<p>这是一个被调用就会崩溃的函数。实际上，它不会被调用。因为 <code>handle</code> 在结束之前一次也不回到宿主，等待时用的是第 2 种方法。</p>
+<p>要使用第 1 种方法，需要先把中途的状态移到栈外面。等待可能发生在从 <code>handle</code> 到 <code>main</code>、到循环、再到你的处理函数，这样深入好几层的地方。如果要返回，就得把所有这些层都转换成能从中途恢复的形式。这和 Rust 的 <code>async fn</code> 变成状态机，是同一类转换。</p>
+<p>Almide 没有做这件事。它以普通函数调用的样子停下。即使在处理函数里调用 <code>env.sleep_ms</code>，函数上也不会带上 <code>async</code> 那样的标记。</p>
+<p>作为代价，在停住的期间，这个实例的栈上一直放着前一个请求。没办法把下一个请求插到中间。这个限制，后面会回到 <code>backpressure</code> 的话题上。</p>
+<h2 id="sec-5">保存的是什么</h2>
+<p>回到 <code>handle</code> 的指令。外侧的 2 组，看起来都像是收尾工作。<code>backpressure</code> 是“不要同时进来”的信号，变量的保存是内存的回滚。去掉它们，确认是不是真的需要。</p>
+<h3>不把分配位置恢复回去，每 25 个请求就会失败</h3>
+<p><a href="https://almide.github.io/zh/advent/2026/day06/">第 6 天</a>写了把树整个丢掉的话题。这里做的是同样的事。请求结束后，不把剩下的东西一个一个释放，而是把分配位置（bump 指针）恢复到原来的值。</p>
+<p>把 Wasm 转换成文本格式，把 9 个 <code>global.set</code> 换成 <code>drop</code>，再转回二进制。作为 Wasm 的验证可以通过。给内存加上上限，发送 2 万个请求（表 1）。</p>
+<p class="tcap"><strong>表 1：2 万个请求中失败的数量</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>内存的上限</th><th>原样</th><th>去掉回滚</th></tr></thead><tbody><tr><td>2 MB</td><td>0</td><td>800（25 次中 1 次）</td></tr><tr><td>8 MB</td><td>0</td><td>172（约 116 次中 1 次）</td></tr></tbody></table></div>
+<p>上限增加 6 MB，多撑了大约 91 个请求。一除，每个请求漏掉大约 70 KB。这是一个返回的正文还不到 15 字节的程序。</p>
+<p>之所以不是全部失败，是因为宿主会丢掉内存耗尽的实例，重新创建。从外面看，就是一个偶尔会出 500 的服务器。原样的那一边，即使是 2 MB，2 万件里也 1 件都没有失败。</p>
+<p>到这里都和预想的一样。</p>
+<h3>只恢复分配位置，会返回别的答案</h3>
+<p>和第 6 天的树不同的是，即使在请求中途，不再需要的东西也会用引用计数释放。释放的块按大小挂到空闲链表上，下次需要同样大小时再复用。</p>
+<p>如果只恢复分配位置，这个链表会留下来。链表还指着本应已经清理掉的地方。在下一个请求里，同一个地方会既从分配位置、又从链表被交出去（图 2）。</p>
+<figure><a href="../images/almide-advent-2026-day18-heads.zh-CN.png"><img src="../images/almide-advent-2026-day18-heads.zh-CN.png" alt="把堆按 3 个阶段排开的图。第 1 个请求结束时，空出来的块挂在空闲链表上。只把分配位置恢复到开头，链表还指着已清理的地方。第 2 个请求里，同一个地方既从分配位置、又从链表被交出去，2 个值重叠了" loading="lazy"></a><figcaption>图 2：分配位置和链表，不一起恢复就会对不上</figcaption></figure>
+<p>所以，Almide 保存的不只是分配位置。<strong>一共有 26 个。</strong> 分配位置，空闲链表的头 17 个，拼装长行的缓冲区的状态 3 个，map 的索引，环境变量的缓存 2 个，并发处理的管理表 2 个。</p>
+<p>对空闲链表，还多花了一道工夫。在请求开始时保存头之后，把它设为 0。最后，恢复成保存的值。</p>
+<p>全部都需要吗？<strong>做了 26 个 Wasm，每个只去掉 1 个恢复。</strong> 运行使用字符串、列表、map、环境变量和 <code>fan</code> 的程序，把答案和原生的逐件比较（表 2）。</p>
+<p class="tcap"><strong>表 2：只去掉 1 个恢复时</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>去掉的东西</th><th>发生了什么</th></tr></thead><tbody><tr><td>分配位置</td><td>从第 50 件开始，每 50 件出一次 500</td></tr><tr><td>map 的索引</td><td>从第 3 件开始 500</td></tr><tr><td>环境变量的缓存（地址）</td><td>从第 2 件开始，<strong>仍是 200，但答案不对</strong></td></tr><tr><td>长行的缓冲区（地址）</td><td>输出超过 64 KB 的行就是 500</td></tr><tr><td>长行的缓冲区（容量）</td><td><strong>答案全都正确。之后实例异常终止</strong></td></tr><tr><td>其余 21 个</td><td>没有变化</td></tr></tbody></table></div>
+<p>可怕的是不变成 500 的那 2 个。</p>
+<p>环境变量在第一次读取时，把列表复制到堆上，从第 2 次开始看那里。不恢复地址的话，就会把被下一个请求的值覆盖之后的内容，当作环境变量的列表来读。本应设置了的变量，在 300 件里有 299 件返回“没有”。哪里都没有出错。</p>
+<p>长行那一边，是更难发现的坏法。缓冲区从 64 KB 的固定区域开始，不够了就搬到堆上。如果只有容量还是旧的，下一个长行会以为“还放得下”，写进固定区域，覆盖并破坏相邻的堆。客户端收到正确的 200，之后在后续处理里实例异常终止了。把 300 件响应全部检查了一遍，错误 0 件，异常终止的实例 30 个。只看响应的测试发现不了。</p>
+<h3>去掉 1 个也没事，是因为有双重保护</h3>
+<p>没有变化的 21 个里，17 个是空闲链表的头。如果图 2 的说法是真的，这里本应会坏掉。</p>
+<p>即使把 17 个恢复全部去掉，3,000 件也全都正确返回。因为在请求开始时设成了 0。就算忘了恢复，也会在下一个请求开始时被清掉。</p>
+<p>那么，设为 0 的那一边才是关键吗？只去掉那一边，也还是全部正确返回。因为最后恢复的值总是空的。在第一个请求之前没有会运行的代码，所以保存的头是 0。</p>
+<p><strong>两边都去掉，在第 2 件就坏了。</strong> 1,000 件里，正确的是 490 件。463 件变成 500，47 件仍是 200，但返回了不对的答案。</p>
+<p>错的方式很明显。把另一个程序返回自己编号时的结果也排在一起。</p>
+<pre data-title="output" tabindex="0"><code>正确答案     返回的答案
+req 3757     req 2757
+req 4651     req 4650
+w8w8         w7w8
+932|4        932{4</code></pre>
+<p>每一个都是 1 个字节恰好少了 1。<code>|</code> 的字符编码是 124，<code>{</code> 是 123。</p>
+<p>可以读成是把引用计数减 1 的指令，改写了另一个值的字符串留下的痕迹。同一个地方被交出去 2 次，一方写入字符串，另一方以为自己的引用计数在那里，做了减法。把不一样的字节全部数一遍，在 2 个程序里，最多的差都是 −1。</p>
+<p>17 个也一个一个地、在去掉两道保护的形式下试过了。坏掉的是从 16 字节到 1,024 字节的 7 个。更大的块的链表这个程序用不到，所以去掉也什么都不会发生。<strong>“去掉也没事”和“不需要”是两回事。</strong></p>
+<p>剩下的 4 个，理由也各不相同。写行的位置每写完 1 行就回到开头，所以在请求结束时已经是原来的值。环境变量的个数，只要恢复了地址就会重新读取，所以会一起变新。并发处理的管理表那 2 个，是用来并行读文件的。现在的服务器用 Wasm 不支持读取文件，所以不会被用到。</p>
+<h2 id="sec-6">去掉 <code>backpressure</code>，没有坏，但慢了约 14 倍</h2>
+<p>接下来是 <code>backpressure</code>。编译器的源码里，理由是这样写的：“处理函数在 1 个实例里同时只有 1 个”。因为内存分配在设计时，没有考虑中途被别的请求插进来的情况。</p>
+<p>刚才看到，等待时是整个栈停住。如果在处理函数等待期间，下一个请求进到里面，2 个请求会同时使用 1 个堆，先结束的那个，会连正在运行的那个的内存也一起回滚。</p>
+<p>那么，去掉它再同时发送，答案应该会混在一起。我做了一个等 20 毫秒后返回自己路径的服务器，删掉了 2 个调用。每个连接 20 件，排着发送（表 3）。</p>
+<p class="tcap"><strong>表 3：全部回答完所需的时间</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>同时的连接</th><th>原样</th><th>去掉 <code>backpressure</code></th><th>错误的答案</th></tr></thead><tbody><tr><td>16</td><td>0.45 秒</td><td>0.83 秒</td><td>都是 0</td></tr><tr><td>64</td><td>0.45 秒</td><td>3.15 秒</td><td>都是 0</td></tr><tr><td>128</td><td>0.46 秒</td><td>6.26 秒</td><td>都是 0</td></tr></tbody></table></div>
+<p>预想落空了。答案 1 件也没有混在一起。作为代替，同时发送得越多就越慢。</p>
+<p>读了作为宿主使用的 wasmtime 的源码，理由分成 2 个。</p>
+<p>没有混在一起，是因为这里还有另一道保护。wasmtime 在这种形式的函数运行期间，会给实例打上“不要进入”的标记。即使没有 <code>backpressure</code>，下一个请求也不会在里面开始。</p>
+<p>变慢，是因为决定请求分配给谁的代码看不到这个标记。那段代码只看 <code>backpressure</code> 的计数。是 0 的话，就认为“还能进”，交给同一个实例。被交到的请求无法开始，排队等待（图 3）。</p>
+<figure><a href="../images/almide-advent-2026-day18-pressure.zh-CN.png"><img src="../images/almide-advent-2026-day18-pressure.zh-CN.png" alt="有无 backpressure 的区别。有的话，知道正在处理，宿主会启动下一个实例，4 个同时运行。去掉的话，宿主以为空着，让请求在同一个实例排队，只有 1 个在运行，其余的在等待" loading="lazy"></a><figcaption>图 3：<code>backpressure</code> 成了启动新实例的信号。时间是 128 个连接时的</figcaption></figure>
+<p>因为有传达“一次 1 个”的指令，整体才能并行运行。原以为是用来挡住的指令，同时也是让程序并行运行的指令。如果以“wasmtime 会保护”为由删掉为了安全加进去的这 2 行，测试会全部通过，直到加上负载的那一天才会第一次发现。</p>
+<h2 id="sec-7"><code>main</code> 每次都运行，就写不了的东西</h2>
+<p>每次都运行 <code>main</code>，会和原生程序之间产生不应被看到的差异。所以，能看到差异的程序会成为编译错误。</p>
+<p>不能写数请求数量的 <code>var</code>。因为哪个实例负责多少件，是宿主决定的。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E008]</span>: this handler can reach `hits`, a `var` — handlers run concurrently</code></pre>
+<p>也不能在 <code>main</code> 里取随机数，再从处理函数里读它。原生的话所有人看到的是同一个数，在云上则每次都是不同的数。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E095]</span>: the app passed to http.serve captures `boot`, a local of main</code></pre>
+<p>这 2 条禁止，也是内存回滚的前提。</p>
+<p>如果能在 <code>var</code> 里放字符串，带到下一个请求，会怎样？<code>var</code> 持有的是堆里的地址。回滚之后，那个地方会被交给下一个请求。<code>var</code> 就会指向另一个请求的字符串。环境变量的缓存上发生的事，会在使用者的程序里发生。</p>
+<p>如果是垃圾回收器，会顺着剩下的引用，调查能不能删掉。Almide 不去顺着找。因为跨请求的引用被做成了写不出来。<strong>以“会并发运行”为理由加上的限制，也成了只要恢复 26 个值就可以清理内存的理由。</strong> 如果允许 <code>var</code>，回滚也要重做。</p>
+<p>处理函数能读的，是顶层的 <code>let</code>。这里只能写纯粹的表达式，所以不管计算多少次，都是同一个值。运行了多少次，从答案里看不出来。</p>
+<p>看得出来的，是时间。在顶层的 <code>let</code> 里放了 2,000 万次的循环，测量了一下（表 4）。</p>
+<p class="tcap"><strong>表 4：1 个请求的时间</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>请求</th><th>原生</th><th><code>almide run</code>（Wasm）</th><th>面向云的 Wasm</th></tr></thead><tbody><tr><td>第 2 次以后，使用该值</td><td>0.5~1.3 毫秒</td><td>0.6~1.3 毫秒</td><td><strong>78~79 毫秒</strong></td></tr><tr><td>不使用该值</td><td>0.4~0.5 毫秒</td><td>0.5~0.7 毫秒</td><td><strong>78 毫秒</strong></td></tr></tbody></table></div>
+<p>只有面向云的版本每次都重新计算。因为 <code>main</code> 每次都创建顶层的 <code>let</code>，最后的回滚把它也一起丢掉了。不使用这个值的请求，也要等同样的时间。先把大表做好的写法，在原生里是为了变快的技巧，在这里反而起反作用。</p>
+<p>这是现在设计的弱点。如果要留下值，就要把它放在回滚不会清掉的地方，还要另外保证那里的值的引用计数在请求前后不变。</p>
+<h2 id="sec-8">不用 Almide 的人，也许能带走的东西</h2>
+<p>今天做的，是去掉编译器加进去的指令，看会坏掉什么。同样的确认方法，对用任何语言写的服务器都能用。整理成可以在本地试的形式，是下面 4 条。</p>
+<h3>1. 数一数初始化运行了几次</h3>
+<p>本打算只在启动时运行 1 次的初始化，在 Serverless 中也会在每次创建实例时运行。什么时候创建实例、什么时候丢掉，由宿主决定。在今天的 Wasm 里，顶层的 <code>let</code> 每个请求都会计算一次（表 4）。</p>
+<p><strong>试法：</strong> 在初始化里，把时间输出 1 行日志。发送 100 个请求，数一数那一行出现了几次。和实例的数量相同的话，就和想的一样。接近 100 次的话，每个请求都在花初始化的时间。</p>
+<h3>2. 改了并发设置，就同时发送并测量时间</h3>
+<p>去掉 <code>backpressure</code>，答案也 1 件都没有错。变的只有时间，128 个连接时，0.46 秒变成了 6.26 秒。因为这条指令也是宿主决定要不要启动新实例的依据。</p>
+<p><strong>试法：</strong> 改了并发数或 worker 数的设置后，除了 1 件一件发送的测试，再同时发送 100 个左右的连接，把全部回答完的时间和改动前比较。今天的差异，在正确性的测试里 1 个都没有出现。</p>
+<h3>3. 删掉也没事的处理，2 个一起去掉</h3>
+<p>保护空闲链表的 2 个机制，一次去掉 1 个时全部正常运行，两个都去掉就在第 2 件坏掉了。如果只做一次去掉 1 个的试验，两个都会被判断为“不需要”。</p>
+<p><strong>试法：</strong> 找到删掉也什么都不发生的检查或收尾工作时，再找一个保护同一个值的处理。找到的话，把 2 个一起去掉，跑同样的测试。这样也没坏的话，就可以作为删除的候选。</p>
+<h3>4. 和响应并列，数一数服务器端的异常终止</h3>
+<p>去掉长行缓冲区的恢复时，300 件响应全部正确，背后却有 30 个实例异常终止了。在 WASI 0.3 这样返回响应之后处理还会继续的机制里，会发生客户端看不到的失败。</p>
+<p><strong>试法：</strong> 在负载测试的结果里，和正确返回的响应数并列，写上宿主日志里出现的异常终止和重启的次数。</p>
+<p>如果是 Wasm，这些都可以在没有源码的情况下试。只要用 <code>wasm-tools print</code> 转成文本格式，删掉行，再用 <code>wasm-tools parse</code> 转回去。编译器加进去的指令的含义，比起读说明，去掉它时坏掉的方式会告诉你得更准确。</p>
+<h2 id="sec-9">循环察觉不到被替换了</h2>
+<p><code>http.serve</code> 的循环以为自己在套接字前面。实际上，它在 Wasm 里面，以只有 1 件的请求为对象，反复地启动和停止。为了不让和原生的差异被看到，编译器把 <code>var</code> 和在 <code>main</code> 里取的随机数当成错误，每次都把内存恢复原样。</p>
+<p>即便如此，时间藏不住。放一个很重的 <code>let</code>，值虽然相同，但每次都在计算这件事，看看时钟就知道。</p>
+<p>明天是“原生和 Wasm 的输出，直到最后一个字节都相同”。</p>
+<details><summary>运行的条件（给想自己试一试的人）</summary>
+<p>2026 年 12 月 15 日在 M4 Pro 的 Mac 上运行的。Almide 用的是 <code>almide 0.71.1 (release, 20f97edce)</code> 的发布二进制。宿主是 <a href="https://github.com/Aid-On/nautra">Nautra</a> 0.3.0，内部使用 wasmtime 的 49 系列。它会复用 WASI 0.3 的实例，把请求排队交过去。在别的宿主上，实例的数量和复用的方式可能不同。</p>
+<p>指令，是把昨天的 <code>service.wasm</code> 用 <code>wasm-tools 1.261.0</code> 转成文本格式得到的。<code>$heap</code> 等名字是我加的。26 个里，9 个是全局变量，17 个在内存的低地址上。正文里的指令序列，只写了变量那一侧。</p>
+<p>确认状态值的部分和回调，为了好读起了名字，省略了前后。</p>
+<p>表 1 是把 9 个变量的恢复全部去掉的版本。这是一个先做出把路径连接 200 次的字符串，再返回短响应的程序。连接是 1 条。表 3 是在同一个程序上加了 <code>env.sleep_ms(20)</code>。16 个连接时去掉 <code>backpressure</code> 的时间，在另一次运行里是 0.55~0.80 秒。两者都全部确认了响应是否和自己的路径一致。</p>
+<p>表 2 是 2026 年 12 月 16 日运行的。连接是 1 条，一件一件发送。“没有变化”的意思是 1,000~3,000 件的答案和原生全部一致，不是说在别的程序里也不会坏。内存的上限是 4 MB，长行的 2 个和坏法的明细是 8 MB。长行按 5 件里 1 件的比例输出。并发处理的管理表，在生成的 Wasm 里除了 <code>handle</code> 之外没有写入的地方，这一点通过检查指令确认了。</p>
+<p>字节的差，只数了长度相同的错误。是 −1 的，在第 1 个程序里是 442 字节中的 117 个，在另一个里是 304 字节中的 139 个。其余的，多数看起来像是被别的数据覆盖了，没有逐个追查原因。</p>
+<p>表 4 是向使用顶层 <code>let</code> 的路径连续发送 4 次，向不使用的路径连续发送 2 次。最初的 1 次，原生是 74.5 毫秒，<code>almide run</code> 是 17.9 毫秒，面向云的是 99.2 毫秒。</p>
+<p>wasmtime 的源码读的是 49.0.7。决定分配给谁的是 <code>wasmtime-wasi-http</code> 的 <code>src/handler.rs</code>，看 <code>backpressure</code> 计数的是 <code>wasmtime</code> 的 <code>concurrent.rs</code> 里的 <code>poll_ready_for_concurrent_call</code>，“不要进入”的标记是同一个文件里的 <code>do_not_enter</code>。</p>
+<p>编译器里的位置：<code>main</code> 的检查和改写在 <code>src/serve_export.rs</code>，加到 Wasm 里的层在 <code>crates/almide-wasm-run/src/wasi_p3_serve.rs</code>，监听循环在 <code>stdlib/http_serve.almd</code>。保存 26 个值的部分在 <code>crates/almide-wasm-run/src/wasi_p3_serve_arena.rs</code>，空闲链表在 <code>crates/almide-wasm/src/runtime_alloc.rs</code>。设计的理由在 ADR-0020 和 ADR-0023 里。</p>
+<p>程序和记录在 <code>bench/day18/serve-export/</code> 里。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day17/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day18">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>
