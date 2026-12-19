@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unanimous agreement doesn&#x27;t prove correctness: the third judge — Almide</title>
+<meta name="description" content="A gcd compiled by Almide returned 0 for every input, natively and as Wasm, and 394 cross-target checks passed. Why agreement could not see it, the separate specification repository als built to judge the compiler, and seven steps you can try in your own checks.">
+<meta property="og:title" content="Unanimous agreement doesn&#x27;t prove correctness: the third judge">
+<meta property="og:description" content="A gcd compiled by Almide returned 0 for every input, natively and as Wasm, and 394 cross-target checks passed. Why agreement could not see it, the separate specification repository als built to judge the compiler, and seven steps you can try in your own checks.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day20/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day20/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day20">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day20/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day20/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day20/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day20/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day20" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day20/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 20 · December 20, 2026</span></p>
+    <h1>Unanimous agreement doesn&#x27;t prove correctness: the third judge</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 20 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed language built on the assumption that AI writes the code. From the same source it produces WebAssembly (Wasm below) and a native executable. In this calendar, odd days tell the overall story and even days are records and deep dives into what has been tried so far. Today is an even day: the record of a bug that <a href="https://almide.github.io/advent/2026/day19/">yesterday's</a> "compare the two outputs" check missed, and of the judges added after it.</p>
+<aside class="note"><p><strong>What is Wasm (WebAssembly)?</strong> A format for programs that run on top of a browser or a server without caring which OS or CPU is underneath.</p></aside>
+<aside class="note"><p><strong>What is a native executable?</strong> A program translated into machine code for one OS and CPU. A Mac build runs as is on a Mac, a Linux build on Linux.</p></aside>
+<aside class="note"><p><strong>What is a judge (oracle)?</strong> Something that decides whether a program's output is correct. A file of expected values, another implementation, or an answer worked out by hand all count.</p></aside>
+<p>Not long ago, a greatest-common-divisor function compiled by Almide returned 0 for every input.</p>
+<p>The native executable said 0, and Wasm said 0. The check that the two outputs agree covered 394 programs at the time. Even so, all of them passed. The two were wrong in the same way, so comparing them showed no difference.</p>
+<p>When two implementations agree, all you learn is that "there is no difference after the two split apart." A mistake in the part they share stays invisible however many checks you add. To see it, you need a judge that does not go through the shared part.</p>
+<p>Today goes in this order.</p>
+<ol><li>The function that returned 0, and why the checks did not notice</li><li>Two tools we added (programs built backwards from their answer, and an interpreter that runs just before the split)</li><li>Keeping the specification in a repository separate from the compiler, als: the setup and the reasons, and the aviation software standard it takes as its model</li><li>The third tool inside als, an evaluator written from the text of the specification, and what checks it</li><li>Seven steps you can try in your own checks even if you do not use Almide</li></ol>
+<h2 id="sec-1">A gcd that returns 0 for any input</h2>
+<p>Here is the bug cut down to its smallest program. It computes the greatest common divisor (gcd) with Euclid's algorithm, using a temporary variable <code>t</code> to swap values.</p>
+<aside class="note"><p><strong>What is Euclid's algorithm?</strong> An old way to find the greatest common divisor of two numbers. Replace the larger with the remainder of dividing it by the smaller, and repeat until the remainder is 0.</p></aside>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">gcd</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">var</span> <span class="tok-variable">x</span> <span class="tok-operator">=</span> <span class="tok-variable">a</span>
+  <span class="tok-keyword">var</span> <span class="tok-variable">y</span> <span class="tok-operator">=</span> <span class="tok-variable">b</span>
+  <span class="tok-keyword">while</span> <span class="tok-variable">y</span> <span class="tok-operator">!=</span> <span class="tok-number">0</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">t</span> <span class="tok-operator">=</span> <span class="tok-variable">y</span>
+    <span class="tok-variable">y</span> <span class="tok-operator">=</span> <span class="tok-variable">x</span> <span class="tok-operator">%</span> <span class="tok-variable">y</span>
+    <span class="tok-variable">x</span> <span class="tok-operator">=</span> <span class="tok-variable">t</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-variable">x</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The right answer for <code>gcd(12, 18)</code> is 6. But the code the compiler produced at the time returned 0.</p>
+<p>The cause was how <code>let t = y</code> was handled. The compiler did not copy the value into <code>t</code>; it used <code>y</code>'s storage directly as <code>t</code>. A <code>let</code> is a variable that cannot be reassigned, so the reasoning was that a copy makes no difference. But the one being reassigned was <code>y</code>. When <code>y</code> changes on the next line, <code>t</code> changes too.</p>
+<p>Following <code>gcd(12, 18)</code>, it goes like this.</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>Correct behaviour</th><th>Behaviour at the time</th></tr></thead><tbody><tr><td>1st pass</td><td><code>t</code> holds on to 18, <code>y</code> becomes 12, <code>x</code> becomes 18</td><td>when <code>y</code> becomes 12, <code>t</code> becomes 12 too, and so does <code>x</code></td></tr><tr><td>2nd pass</td><td><code>y</code> becomes 6, <code>x</code> becomes 12</td><td>when <code>y</code> becomes 0, <code>t</code> becomes 0 too, and so does <code>x</code></td></tr><tr><td>Result</td><td><code>y</code> becomes 0 on the 3rd pass, and it returns 6</td><td>leaves the loop and returns 0</td></tr></tbody></table></div>
+<p>The loop always ends when <code>y</code> has become 0, so for any input <code>x</code> was 0. This bug was released and reached users' hands.</p>
+<h2 id="sec-2">The 394 passed because the mistake came before the split</h2>
+<p>If the native and Wasm outputs differ by even one byte, that is a bug. So there is a check that runs the same program both ways and compares standard output, standard error and the exit code. The 394 was the number of programs in that check at the time.</p>
+<aside class="note"><p><strong>What is an exit code?</strong> The number a program hands back to the OS when it ends. 0 usually means success and anything else means failure.</p></aside>
+<p>But this check has no expected output written down anywhere. The only thing it compares against is the other output.</p>
+<p>And native and Wasm share the front half of the compiler. Up to parsing, type checking and conversion to the intermediate representation, the same code runs; past that, it splits in two. The <code>let</code> bug was in the shared part before the split.</p>
+<aside class="note"><p><strong>What is parsing?</strong> Reading a source's sequence of characters and assembling it into structure: "this is a function definition," "this is an addition."</p></aside>
+<aside class="note"><p><strong>What is type checking?</strong> Checking before running for mismatches between kinds of values, such as passing a string where an integer goes.</p></aside>
+<aside class="note"><p><strong>What is an intermediate representation?</strong> The internal form a compiler uses after reading the source and before converting it to the output format. The conversions for native and for Wasm both start from here.</p></aside>
+<p>Comparing the two shows only differences that arose after the split. A mistake before the split flows into both unchanged and becomes the same wrong answer.</p>
+<p>It was found by chance. A practice program that was not part of the check (an affine cipher) stopped with a runtime error when run in the Wasm tests. Tracing the cause led to this gcd.</p>
+<aside class="note"><p><strong>What is an affine cipher?</strong> A classical cipher that turns letters into numbers and moves them to other letters with a multiplication and an addition. Finding the number used for decryption involves the greatest common divisor.</p></aside>
+<h2 id="sec-3">We decided not to write expected values by hand</h2>
+<p>The obvious fix is to write each program's expected output in a file.</p>
+<p>We did not take it. Since then, we have decided to forbid files of hand-written expected values. What set it off was finding an AI agent, working on something else, writing placeholder hash values into a table of expected values by hand.</p>
+<aside class="note"><p><strong>What is an AI agent?</strong> An AI that takes instructions and moves the work forward by itself, editing files and running commands over and over.</p></aside>
+<aside class="note"><p><strong>What is a hash?</strong> The result of a computation that turns data of any length into a value of fixed length. If the original data differs by even one byte, the value is completely different. It is used to compare long output in short form.</p></aside>
+<p>A file of expected values is worth exactly as much as where its values came from. A value someone wrote by hand cannot later be told apart: was it computed correctly, or copied in just to make the test pass? So expected values are only those an instrument derived.</p>
+<h2 id="sec-4">Tool 1: decide the answer first, then build the program</h2>
+<p>The first tool went in the same day the bug was fixed. It generates programs working backwards from the answer.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-comment">// @expect a0=-3728</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">var</span> <span class="tok-variable">a0</span> <span class="tok-operator">=</span> <span class="tok-operator">-</span><span class="tok-number">3728</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">snap2</span> <span class="tok-operator">=</span> <span class="tok-variable">a0</span>
+  <span class="tok-variable">a0</span> <span class="tok-operator">=</span> <span class="tok-variable">a0</span> <span class="tok-operator">+</span> <span class="tok-number">1796</span>
+  <span class="tok-variable">a0</span> <span class="tok-operator">=</span> <span class="tok-variable">a0</span> <span class="tok-operator">-</span> <span class="tok-number">1796</span>
+  <span class="tok-variable">a0</span> <span class="tok-operator">=</span> <span class="tok-variable">snap2</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"a0=</span><span class="tok-interp">${</span><span class="tok-variable">a0</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>(A shortened example of a generated program.)</p>
+<p>First, fix one constant. After that, line up only pairs of operations that cancel out: add then subtract, multiply then divide, save a value then restore it. Whatever goes in between, the value that comes out at the end is the starting constant. The right answer is written in the source, so native alone, or Wasm alone, can be judged by itself. Even if the two agree, a value different from the constant is a failure.</p>
+<p><code>let snap2 = a0</code> has the same shape as the gcd bug. But this method only reaches integer arithmetic and control flow. Strings and floating point have no cheap "cancelling operation."</p>
+<h2 id="sec-5">Tool 2: an interpreter that runs just before the split</h2>
+<p>The second tool is an interpreter that runs the compiler's intermediate representation directly. It runs just before the split into native and Wasm, so it goes through neither code generator. The conversion where the gcd bug lived is also downstream of this interpreter.</p>
+<aside class="note"><p><strong>What is an interpreter?</strong> A way of running a program without converting it to machine code, reading it piece by piece and executing it on the spot.</p></aside>
+<aside class="note"><p><strong>What is code generation?</strong> The back half of a compiler, which makes the runnable form (here, Rust code for native, or Wasm) from the intermediate representation.</p></aside>
+<p>There are three rules for the verdict.</p>
+<ul><li>If all three agree, pass</li><li>If native and Wasm disagree, the existing two-way check fails it</li><li>If native and Wasm agree and only the interpreter differs, fail</li></ul>
+<p>The third is the verdict the two-way check could not give.</p>
+<p>The interpreter abstains, with a reason, on programs it cannot run. The policy is that a wrong vote is worse than an honest abstention. Abstaining programs stay on a list with their names and reasons, and the list can only shrink. At the time of writing, the two-way check had grown to 1,068 programs, and on 1,057 of them the interpreter votes as well. The other 11 are abstentions.</p>
+<p>The remaining problem is that this interpreter shares parsing and type checking with the compiler. If there is a mistake in the front half, all three make the same one. The three votes are independent only from the intermediate representation down.</p>
+<p>So the third tool was built without using a single line of the compiler's code. Where it lives is the other main character of this article.</p>
+<h2 id="sec-6">The specification lives in a repository separate from the compiler</h2>
+<p>Almide's specification is in a repository separate from the compiler, <a href="https://github.com/almide/als">almide/als</a>. als stands for Almide Language Specification. It holds only the side that decides "what an Almide program should do," and not a single line of the compiler.</p>
+<figure><a href="../images/almide-advent-2026-day20-als.en.png"><img src="../images/almide-advent-2026-day20-als.en.png" alt="An architecture diagram of als and the compiler. Inside the GitHub almide organization, on the left is almide/als (the judge: spec text, contract ledger, check programs, programs that must be rejected, the evaluator als-ref, the judging script, records, and als&#x27;s own CI), and on the right almide/almide (the player: the reference to als, the compiler&#x27;s front half, native, Wasm and interpreter, the almide command, and almide&#x27;s own CI). Whoever makes a change 1 changes als first, 2 the compiler side moves its reference to als, 3 then fixes the compiler. 4 The judging script runs the almide command, and 5 writes a conformance statement" loading="lazy"></a><figcaption>Figure 1: als and the compiler</figcaption></figure>
+<p>We call als the judge and the compiler the player. als holds the following.</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Content</th><th>What it is</th><th>Count</th></tr></thead><tbody><tr><td>Spec text</td><td>The rules of the language written one section at a time, such as "arguments are evaluated once each, in order from the first"</td><td>140 sections</td></tr><tr><td>Contract ledger</td><td>The promises of the form "this is what you see on native and on Wasm," as on day 19</td><td>466</td></tr><tr><td>Check programs</td><td>Programs that check contracts. Each states at the top which contract it checks</td><td>1,018</td></tr><tr><td>Programs that must be rejected</td><td>Check that a wrong program is rejected with a fixed error. What the language refuses is part of the language too</td><td>1,070</td></tr><tr><td>Evaluator <code>als-ref</code></td><td>This article's third tool</td><td></td></tr><tr><td>Judging script</td><td>Runs all of the above against any <code>almide</code> command and writes a conformance statement</td><td></td></tr><tr><td>Records</td><td>For each contract, whether the spec or the compiler came first; who reviewed which text</td><td></td></tr></tbody></table></div>
+<p>als's CI checks that these all point to each other. Every section of the spec has a contract citing it, and every contract has a spec section and check programs. Add just one of them alone, and CI fails.</p>
+<p>Changes flow in the order of the numbers in the figure.</p>
+<ol><li>To change a behaviour, change als first. The spec text, the contract and the check programs go in one PR</li><li>The compiler repository pins one commit of als and uses that. When als changes, the pin moves to the new commit</li><li>Then the compiler is fixed to pass the new als. This is a separate PR, reviewed separately</li><li>The judging script runs the check programs against the built <code>almide</code> command and compares the output</li><li>The result stays in a conformance statement: which als, which command, what ran and how many, and which failed. About anything the statement does not list, it claims neither pass nor fail</li></ol>
+<aside class="note"><p><strong>What is a PR (pull request)?</strong> A request, on GitHub, to have a change taken in. It is taken in after review.</p></aside>
+<aside class="note"><p><strong>What does pinning a commit mean?</strong> When using another repository, naming the version at one specific point instead of "the latest." Even if the other side changes, you are not affected until you move the pin.</p></aside>
+<h2 id="sec-7">Why a separate repository</h2>
+<p>You can write tests inside a single repository too. There are three reasons it was split anyway. The "aviation software standard" behind them comes in the next section.</p>
+<h3>So the player cannot rewrite the judge</h3>
+<p>In one repository, a PR that fixes the compiler can rewrite expected values and spec text in the same breath. When a test fails, you can fix the test instead of the compiler. People do it, and AI agents do it especially often (that is tomorrow's subject).</p>
+<p>With separate repositories, changing the spec takes a PR to als. That PR is reviewed as a change to the spec, apart from the change to the compiler.</p>
+<h3>The history shows the spec came first</h3>
+<p>Lay the two repositories' histories side by side and you can compare when a contract entered als with when that behaviour entered a compiler release. als computes this for every contract and keeps it on record (Table 1).</p>
+<p class="tcap"><strong>Table 1: The 466 contracts, spec versus compiler, which came first</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Class</th><th>Meaning</th><th>Count</th></tr></thead><tbody><tr><td>Spec first</td><td>When the contract entered als, the behaviour had not been released yet</td><td>161</td></tr><tr><td>Same time</td><td>Entered together with the compiler, in the period before the repositories were split</td><td>156</td></tr><tr><td>After</td><td>A contract written later over behaviour already released</td><td>132</td></tr><tr><td>No record</td><td>The times to compare are not on record</td><td>17</td></tr></tbody></table></div>
+<p>The class is never written by hand; a script computes it from the two times. The 132 in "After" can only go down. Raising it requires a written reason in the PR. Of the 167 contracts that entered after the repositories were split, 161 were "Spec first."</p>
+<h3>Swap the compiler, and the same judge still measures it</h3>
+<p>What goes into als is decided by one question: "would this stay the same if the compiler were swapped for another correct one?" What would stay goes to als; what is particular to that compiler goes to the compiler's repository.</p>
+<p>In fact, the new compiler being rebuilt right now pins the same als. The old compiler and the new one are measured by the same judge, so what the rebuild changed can be compared with the same yardstick. It is the same shape as the WebAssembly specification and its test programs living in a repository apart from each browser's implementation.</p>
+<h2 id="sec-8">Built against the aviation software standard</h2>
+<p>All of this has a model: the standard for software carried on aircraft, DO-178C.</p>
+<aside class="note"><p><strong>What is DO-178C?</strong> The international standard for developing software that flies on aircraft. A bug in aircraft software can cost lives, so it asks in detail that the requirements, "what it should do," be written first, that requirements and tests be traceable in both directions, and that records of what was checked be kept.</p></aside>
+<p>Why aviation? Almide assumes code that AI writes and people do not read in full. To trust code no one reads, you need a reason other than "someone read it, so it is fine." Aviation has built up that reason out of "requirements," "verification" and "records," and out of keeping them independent of the implementation. So the quality bar is set at that level, and the shape the standard asks for is copied into als one piece at a time.</p>
+<h3>What the standard asks for, and its form in als</h3>
+<p>als has a document that says, for each item the standard asks for, "what meets it and what checks that." Put plainly, it reads as in Table 2.</p>
+<p class="tcap"><strong>Table 2: What DO-178C asks for, and its form in als</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>What the standard asks for</th><th>Its form in als</th><th>What checks it</th></tr></thead><tbody><tr><td>Rules for how requirements are written</td><td>Rules for writing the spec text (how sections are numbered, words that must not be used, and so on)</td><td>A script that checks the writing</td></tr><tr><td>Number requirements, and trace between requirements and tests in both directions</td><td>Spec sections ⇄ contracts ⇄ check programs all point to each other</td><td>CI's cross-reference check. The check itself has been confirmed to fail on deliberately broken data</td></tr><tr><td>Review of whether requirements are accurate, consistent and complete</td><td>A review record per section, with a hash of the text as it was reviewed</td><td>A check of the records. If the text changes by even one character, that record becomes void</td></tr><tr><td>Requirements before code</td><td>The per-contract record of which came first (Table 1)</td><td>A script that computes the class from the two times. The "After" count can only go down</td></tr><tr><td>Configuration management</td><td>A separate repository. main changes only through PRs. Users pin commits. Loosening a threshold is its own commit, with a date and a reason</td><td>GitHub branch protection, and a check that a loosening commit stands alone</td></tr><tr><td>Records of verification results</td><td>Conformance statements: which als, which command, what ran and how many, and which failed</td><td>The judging script</td></tr><tr><td>Trustworthiness of the tools used for verification</td><td>Every tool that gives pass or fail carries evidence that it really does fail what is wrong</td><td>The judging script's self-test and others. Tools without such evidence: 0</td></tr><tr><td>Problem reporting</td><td>Kinds of issue are fixed in advance (a spec error, two readings left open, implementations disagreeing, and so on). While a spec error or two open readings remain, no formal edition of the spec is cut</td><td>Issue templates and labels</td></tr></tbody></table></div>
+<aside class="note"><p><strong>What is configuration management?</strong> Managing files so that you can later trace which file changed, when, and by which decision.</p></aside>
+<aside class="note"><p><strong>What is branch protection?</strong> A GitHub setting that keeps main from changing unless the agreed steps (a PR and review, passing checks, and so on) have been followed.</p></aside>
+<h3>What it does not claim is written down too</h3>
+<p>The same document also lists "what als does not claim." Unless they are written with the same weight as the claims, readers take the claims more broadly than meant. The main four are these.</p>
+<ul><li><strong>There is no check by an independent person.</strong> This project is one person and AI agents. What is independent is only the structure: two repositories, two sets of checks, the spec-first order, and a judging script anyone can run. The setting that assigns a reviewer role and the field for a reviewer in PRs are in place and switched off. What is missing is the person</li><li><strong>The requirements have only one level.</strong> The standard asks that large requirements be broken into finer ones and traced on to design and code. What als can trace is the single level between requirements and tests</li><li><strong>There is no formal edition yet.</strong> Users pin a commit, not a named edition</li><li><strong>Most requirements were written afterwards.</strong> The 132 "After" in Table 1 are those. The spec-first order holds only for what came after the repositories were split</li></ul>
+<p>All 140 sections of the spec have a review record, but the reviewer is the person who wrote them, and the record says "not independent." This is not a claim that it could fly on an aircraft. It is that the shape the standard asks for was built first, so that what is missing can be counted.</p>
+<h2 id="sec-9">Tool 3: the evaluator inside als, written from the text of the specification</h2>
+<p>Inside als there is an evaluator, <code>als-ref</code>, written by reading only the text of the specification.</p>
+<aside class="note"><p><strong>What is an evaluator?</strong> Here, a program that reads a source and works out what that program prints. It is written to follow the specification rather than to be fast.</p></aside>
+<p>Who is compared with whom is drawn in Figure 2.</p>
+<pre data-title="output" tabindex="0"><code>source ─┬─ compiler front half (parsing, type checking, IR)
+        │     ├─ Rust code → rustc → native ──────── output A
+        │     ├─ Wasm ──────────────────────────────── output B
+        │     └─ IR interpreter ────────────────────── output C
+        │
+        └─ als-ref (evaluator written from the spec text) ── output R
+
+existing check   A = B
+three-way vote   A = B = C     (C shares the front half too)
+third judge      A = R and B = R</code></pre>
+<p><strong>Figure 2: The four outputs, and what the three kinds of check compare</strong> (<code>rustc</code> is the Rust compiler)</p>
+<p><code>als-ref</code> shares nothing from the source onward. Where to make it independent was decided as follows.</p>
+<ul><li>The parser is written from the grammar definition. It depends on no part of the compiler</li><li>It evaluates the source directly, not the intermediate representation. Values are held as abstract values such as "the integer 6" or "the string first," not as bytes in memory</li><li>It does not port the existing interpreter's rules. Porting them would carry over the very meaning we want to check</li><li>It does not use Rust's standard library for splitting strings, printing numbers or sorting (the calls are forbidden by configuration). The native side also runs on Rust, so calling the same functions would make agreement a foregone conclusion</li></ul>
+<p>The rule for the verdict changes too. On a program the evaluator could run, native and Wasm must each equal the evaluator's output. Agreeing with each other is no longer enough to pass.</p>
+<h2 id="sec-10">The evaluator evaluates arguments in written order, the compiler in definition order</h2>
+<p>Let's build the evaluator and run it. First, the gcd from the top.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ als-ref run gcd.almd</span>
+gcd(12, 18) = 6
+gcd(6, 26) = 2</code></pre>
+<p>Build and run it natively with today's compiler, or run it as Wasm, and the same two lines come out.</p>
+<p>Next, an example where they do not agree. The arguments are passed by name, in the reverse of the order they are defined. <code>tagged</code> is a function that only prints the name it receives and then returns the value. The print order shows which argument was computed first.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">tagged</span><span class="tok-operator">(</span><span class="tok-variable">tag</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">v</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-variable">tag</span><span class="tok-operator">)</span>
+  <span class="tok-variable">v</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">use2</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-variable">a</span> <span class="tok-operator">*</span> <span class="tok-number">10</span> <span class="tok-operator">+</span> <span class="tok-variable">b</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-function">use2</span><span class="tok-operator">(</span><span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-function">tagged</span><span class="tok-operator">(</span><span class="tok-string">"first"</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-function">tagged</span><span class="tok-operator">(</span><span class="tok-string">"second"</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))))</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ als-ref run order.almd</span>
+first
+second
+21
+<span class="c">$ ./order</span>
+second
+first
+21
+<span class="c">$ almide run order.almd --target wasm</span>
+second
+first
+21</code></pre>
+<p>(<code>./order</code> is the native executable built with <code>almide build order.almd -o order</code>.)</p>
+<p>The evaluator evaluates arguments in the order they are written (starting with <code>b</code>). The compiler, natively and as Wasm, evaluates them in the order the function defines them (starting with <code>a</code>). The final <code>21</code> is the same everywhere; only the order of the prints in between differs. Native and Wasm agree, so this is a disagreement the two-way check cannot find.</p>
+<p>Which is right is not decided by majority. Even if the compiler is ahead two to one, those are two votes from the same code. What decides is the text of the specification.</p>
+<p>The specification says "arguments are evaluated once each, in order from the first," and the evaluator read that as written order. But the text does not say outright whether "the first" means the first written or the first defined. At the time of writing it still decides neither, so this one case is "awaiting a ruling," counted as neither pass nor fail. It is recorded as such in als's notes on the evaluator and in a note at the top of the check program.</p>
+<p>The order of the fix follows als's rules too. First write the order into the text of the als specification, and only then fix whichever of the compiler or the evaluator does not match.</p>
+<p>The evaluator has also found mistakes on the specification's side. The first time it was run through, it found 6 places where the spec text was out of date or contradicted a check program.</p>
+<p>There are other cases where native and Wasm were wrong in the same way. <code>fan.bounded</code>, which puts a limit on how much work the parallel construct <code>fan</code> does, once returned <code>ok(0)</code> (success, value 0) instead of an error on reaching the limit. Native and Wasm both did. Watching for agreement cannot reveal that, so the list of promises now says "a result that reached the limit is always an error," pinned down by a check program.</p>
+<h2 id="sec-11">The judge is checked with 49 proven samples and 0 abstentions</h2>
+<p><code>als-ref</code> is about 26,000 lines of Rust, also written by me and AI agents. The same crew as the compiler. Only the structure of the code is independent. The people who wrote it are not.</p>
+<p>So what checks the judge itself? These four.</p>
+<ul><li>For a very small sublanguage of Almide there is an evaluator written in the proof assistant Lean. <code>als-ref</code> must reproduce the 49 programs generated from it without a single byte of difference. If they disagree, then by definition <code>als-ref</code> is the one that is wrong</li><li>There is a check that fails at build time as soon as <code>als-ref</code> starts using any part of the compiler</li><li>What it cannot run, it abstains on with a class attached, and the number of abstentions can only go down. The first time, of the 602 check programs in als, it could evaluate 173. Since then, abstentions have been pinned at 0</li><li>The judging procedure has a self-test that checks it against 30 scenarios. Among them: when "the two targets agree but differ from the evaluator," the verdict is fail</li></ul>
+<aside class="note"><p><strong>What is a sublanguage?</strong> A small part taken out of a language's features. Here, the parts whose meaning is easy to define strictly, such as integer arithmetic and conditionals.</p></aside>
+<aside class="note"><p><strong>What is a proof assistant (Lean)?</strong> Software for writing mathematical proofs on a computer and checking mechanically that they are correct. Lean is one. Here, the meaning of part of Almide is defined strictly in Lean, and an evaluator that behaves exactly as defined is built from it.</p></aside>
+<p>I ran the first and third again for this article.</p>
+<pre data-title="output" tabindex="0"><code>ref-kernel OK: 49/49 kernel programs reproduced byte-for-byte, twice (agreement 1.0, deterministic).
+ref-totality OK: 1028 programs, 1028 evaluated, 0 abstained in 0 classes (ceiling 0), no evaluator fault, 833 stdlib functions implemented.</code></pre>
+<p>The first line says the 49 programs made from the Lean evaluator were each run twice and all 49 were reproduced without a single byte of difference. The second says all 1,028 check programs could be evaluated, with 0 abstentions. The 1,028 are every check program in als now, including those added since the first 602.</p>
+<h2 id="sec-12">Things you may be able to take home even if you do not use Almide</h2>
+<p>Checks that compare the outputs of several implementations are common well beyond compilers. Running a new implementation next to the old one and comparing, comparing the results of the same request in production and staging, matching up the results of two libraries. Every one of them tempts you to read "they agree, so it is correct," but today's gcd agreed and was wrong every time. Put in a form you can try yourself, here are seven.</p>
+<h3>1. Draw how much of the same code the two things you compare go through</h3>
+<p>Native and Wasm shared everything from parsing to the intermediate representation. A mistake in that part does not come out by comparing the two.</p>
+<p><strong>How to try it:</strong> For each implementation you compare, draw the path from input to output as one line. Mark where it goes through the same library, the same configuration file, the same database, the same preprocessing. A mistake made in a marked stretch cannot be found by that comparison. Write down, one by one, whether you check those stretches some other way.</p>
+<h3>2. Build inputs whose answer you know, and judge one implementation alone</h3>
+<p>Line up only operations that cancel out, like add-then-subtract or save-then-restore, and the value that comes out is the one you chose at the start. Even with nothing to compare against, one implementation can be judged right or wrong.</p>
+<p><strong>How to try it:</strong> Find pairs of "there and back" operations in your own code: encode then decode, add then delete, send a payment then refund it. Starting from a random initial value, run many such pairs stacked on each other, and check that you end up back at the initial value. Include among the pairs the "hold on to a value and put it back later" shape of the gcd bug.</p>
+<h3>3. Keep where expected values came from, and do not let hand-written values in</h3>
+<p>AI agents sometimes rewrite expected values to make tests pass. A hand-written value cannot later be told apart: computed, or just copied in?</p>
+<p><strong>How to try it:</strong> Generate expected-value files with the command that produces them. At the top of the file, write one line with the command that generated it. In CI, run that command again and fail if the result differs by even one byte from the file in the repository. That way, an expected value rewritten by hand is caught by CI.</p>
+<aside class="note"><p><strong>What is CI?</strong> Continuous Integration. A setup that automatically runs the build and the tests every time a change is sent.</p></aside>
+<h3>4. Build a small separate implementation that avoids the shared part, and let it abstain on what it cannot judge</h3>
+<p><code>als-ref</code> is a third implementation with its own parser, its own way of holding values and its own libraries. It does not need to be fast, and it does not need to handle everything.</p>
+<p><strong>How to try it:</strong> Pick one core piece of processing you want to check, and write a separate, slow, naive implementation by reading only the specification or documentation. Do not look at the existing code, and do not use the libraries the existing implementation uses. Feed random input to both and compare the output. Inputs the separate implementation cannot handle are recorded as "abstained," with a reason, and CI counts them and fails if the number goes up. Abstaining is better than quietly returning a wrong answer.</p>
+<h3>5. When they split, decide by the specification, not by majority</h3>
+<p>The argument-order case split into two votes for the compiler and one for the evaluator. But the compiler's two votes came from the same code.</p>
+<p><strong>How to try it:</strong> When implementations split, first look in the specification or documentation for the sentence that decides that behaviour. If you find it, fix the one that does not match it. If you do not, fix neither implementation; record the case, with both outputs, as "awaiting a ruling." Until a sentence is added on the specification's side, that case counts as neither pass nor fail.</p>
+<h3>6. Keep the specification and the checks in a repository apart from the implementation</h3>
+<p>In one repository, a PR that fixes the implementation can rewrite the tests and the specification along with it. Splitting off als made a change to the specification a separate PR with a separate review, and made it possible to compare in the history which came first.</p>
+<p><strong>How to try it:</strong> You do not have to split everything at once. First move only the sentences "we promise this behaviour" and the tests that check them into a separate repository. From the implementation's repository, refer to a pinned commit of it and run the tests in CI. From then on, make it the rule that changing a behaviour starts with a PR over there. If you count, for each promise, "written first, or written afterwards," you can see whether the rule is kept.</p>
+<h3>7. Next to what you have done, write what you have not</h3>
+<p>als lists "what it does not claim" in the same document that says, against the aviation standard, "what meets each item." That there is no independent reviewer, and that most requirements were written afterwards, are written there too.</p>
+<p><strong>How to try it:</strong> Take what your README says about testing and quality and turn it into a table that puts each claim next to "what checks it." Move every row where you cannot name a check into a "what we do not claim" column. Write what can be counted as a count, and make it a ceiling that can only go down, so the next time you look you can tell whether you moved forward or back.</p>
+<h2 id="sec-13">The reader's head used to be the "other implementation"</h2>
+<p>When two implementations agree, all you learn is that "there is no difference after the two split apart." Add as many checks as you like; the shared part stays out of sight.</p>
+<p>The evaluator is independent in the structure of its code, but the writers are the same. The argument-order case is still awaiting a ruling. Even so, I think what lets you trust code you cannot read in full is less the number of checks than how differently the checks break. Line up judges that come in by a different door, hold values in a different form, and get things wrong in a different way. When people read code, the reader's head was that "other implementation." If the code can no longer be read in full, the only option is to build a stand-in and keep it there.</p>
+<p>Tomorrow is "The AI deletes the test and says “it passes.” Almide doesn't let that through".</p>
+<details><summary>Conditions for the runs (for anyone who wants to check the numbers or measure them again)</summary>
+<p>The record of the gcd bug is Issue #1322 and the fix commit 1d94812c2e. The count of 394 is in the description of commit 0a4270f967, which added the programs built backwards from their answer. The decision not to write expected values by hand is als's <code>docs/adr/0014-expectations-are-derived.md</code>.</p>
+<p>The runs were made on a GCE n2-standard-8 (Ubuntu 24.04). For als I used commit <code>adb8c228</code>, the one the compiler repository names as its reference. <code>als-ref</code> was built with <code>cargo build --release</code> in <code>ref/</code>; its source is 19 files, 26,577 lines.</p>
+<p>The two self-checks are the output of <code>scripts/check-ref-kernel.py</code> and <code>scripts/check-ref-totality.py</code>. The interpreter's vote counts are the number of check programs (1,068) and of abstentions (11) in <code>proofs/ledger-counts.toml</code> in the compiler repository. The first-run 602 and 173, the 6 on the specification's side, and the one argument-order case awaiting a ruling are written in als's <code>README.md</code> and <code>docs/ref/PARSER-NOTES.md</code>. The commit that set the abstention ceiling to 0 is 40e95028.</p>
+<p>The counts of what is in als (140 sections of spec, 466 contracts, 1,018 check programs, 1,070 programs that must be rejected) and Table 1 were also counted at the same <code>adb8c228</code>. Table 1 is als's <code>proofs/contract-provenance.toml</code>, the review records are <code>proofs/als-validation.toml</code>, and Table 2 and "what it does not claim" are als's <code>QUALIFICATION.md</code>. The contracts that entered after the repositories were split are those whose recorded time is on or after the day of the split.</p>
+<p>The programs are in <code>bench/day20/</code>.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day19/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day20">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
