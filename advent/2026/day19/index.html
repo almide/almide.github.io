@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Native and Wasm, the same observable bytes down to the last one — Almide</title>
+<meta name="description" content="The same Almide source built natively and to Wasm once differed in the 17th digit, and every check passed. How the two targets now print byte-identical output, what that cost, and five things you can try in your own code.">
+<meta property="og:title" content="Native and Wasm, the same observable bytes down to the last one">
+<meta property="og:description" content="The same Almide source built natively and to Wasm once differed in the 17th digit, and every check passed. How the two targets now print byte-identical output, what that cost, and five things you can try in your own code.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day19/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day19/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day19">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day19/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day19/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day19/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day19/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day19" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day19/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 19 · December 19, 2026</span></p>
+    <h1>Native and Wasm, the same observable bytes down to the last one</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 19 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed language built on the assumption that AI writes the code. From the same source it produces WebAssembly (Wasm below) and a native executable.</p>
+<aside class="note"><p><strong>What is Wasm (WebAssembly)?</strong> A format for programs that run on top of a browser or a server without caring which OS or CPU is underneath.</p></aside>
+<aside class="note"><p><strong>What is a native executable?</strong> A program translated into machine code for one OS and CPU. A Mac build runs as is on a Mac, a Linux build on Linux.</p></aside>
+<aside class="note"><p><strong>What is an exit code?</strong> The number a program hands back to the OS when it ends. 0 usually means success and anything else means failure. In a shell you can see it with <code>echo $?</code>.</p></aside>
+<p><code>1.5620815356808382</code> and <code>1.5620815356808384</code>.</p>
+<p>I built the same Almide source as a native executable and as Wasm, ran both, and only the 17th digit differed. This mismatch was released and reached users' hands, and all the while every check passed.</p>
+<p>Today both print <code>…8384</code>. Almide promises that, between native and Wasm, standard output, standard error and the exit code are the same down to the last byte.</p>
+<p>AI usually gets the tests to pass on one target and says "it passes." If you run natively on the server and as Wasm in the browser or at the edge, that test had better guarantee something about the other target too. A machine cannot check "roughly the same." But "not one byte different" is a one-line comparison.</p>
+<p>Today goes in this order.</p>
+<ol><li>Show the same output for real</li><li>The 17th-digit mismatch: what was happening, and how it slipped past the checks</li><li>What we gave up to make them match</li><li>How the promise is written down, and what lies outside it</li><li>Five steps you can try in your own code even if you do not use Almide</li></ol>
+<h2 id="sec-1">Built two ways and run three ways, the hashes match</h2>
+<p>The subject is 1.3 to the power 1.7. Side by side: computing it element by element over a matrix, and computing a single number.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">m</span> <span class="tok-operator">=</span> <span class="tok-module">matrix</span><span class="tok-operator">.</span><span class="tok-function">from_lists</span><span class="tok-operator">([[</span><span class="tok-number">0.7</span><span class="tok-operator">,</span> <span class="tok-number">1.3</span><span class="tok-operator">,</span> <span class="tok-number">2.1</span><span class="tok-operator">]])</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-module">matrix</span><span class="tok-operator">.</span><span class="tok-function">to_lists</span><span class="tok-operator">(</span><span class="tok-module">matrix</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">float</span><span class="tok-operator">.</span><span class="tok-function">pow</span><span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">,</span> <span class="tok-number">1.7</span><span class="tok-operator">)))</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-module">float</span><span class="tok-operator">.</span><span class="tok-function">pow</span><span class="tok-operator">(</span><span class="tok-number">1.3</span><span class="tok-operator">,</span> <span class="tok-number">1.7</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>I built this as a native executable and as Wasm, and ran it three ways: native, Node.js's WASI, and the Wasm runtime built into Almide. Lining up the raw output would be long, so I compare it as a hash called SHA-256.</p>
+<aside class="note"><p><strong>What is WASI?</strong> The standard interface through which Wasm uses files and standard output. Node.js includes a way to run Wasm through it.</p></aside>
+<aside class="note"><p><strong>What is SHA-256 (a hash)?</strong> A computation that turns data of any length into a value of fixed length. If the original data differs by even one byte, the value is completely different. Here it is used to compare long output in short form.</p></aside>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build pow.almd --release -o pow</span>
+<span class="c">$ ./pow</span>
+[[0.5453391388693143, 1.5620815356808384, 3.5299845213183545]]
+1.5620815356808384
+
+<span class="c">$ ./pow | sha256sum</span>
+e7794503735bb081…
+<span class="c">$ almide build pow.almd --target wasm -o pow.wasm</span>
+<span class="c">$ node --no-warnings run.mjs pow.wasm | sha256sum</span>
+e7794503735bb081…
+<span class="c">$ almide run pow.almd --target wasm | sha256sum</span>
+e7794503735bb081…</code></pre>
+<p>All three hashes matched. If the output differed by even one byte, the hash would be an entirely different value.</p>
+<p>Still, this is one program. The repository's checks make the same comparison on every change. I quote those numbers later on.</p>
+<h2 id="sec-2">The promise includes how a program fails</h2>
+<p>The promise covers more than standard output. It covers how a program fails, too.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">share</span><span class="tok-operator">(</span><span class="tok-variable">total</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">people</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-variable">total</span> <span class="tok-operator">/</span> <span class="tok-variable">people</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-function">share</span><span class="tok-operator">(</span><span class="tok-number">10</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-function">share</span><span class="tok-operator">(</span><span class="tok-number">10</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide run div.almd --target wasm; echo "exit=$?"</span>
+5
+Error: division by zero
+exit=1</code></pre>
+<p>With the native executable and with Node.js's WASI as well, all three — standard output, standard error and the exit code — were the same.</p>
+<p>Left undecided, this is a place where they diverge. A Rust program that divides by zero panics and stops with exit code 101. In Wasm the instruction traps, and how things end after that differs from one runtime to the next.</p>
+<aside class="note"><p><strong>What is a panic?</strong> The way a Rust program stops when it reaches a state it cannot continue from.</p></aside>
+<aside class="note"><p><strong>What is a trap?</strong> When a Wasm instruction cannot be carried out (division by zero, for example), execution is cut off on the spot. What message is printed after that, and with which exit code it ends, is up to whatever is running the Wasm.</p></aside>
+<p>Almide writes each promise of the form "this is what you see whichever way you run it" as a short sentence, one at a time, and calls them contracts. For division by zero we decided: "print <code>Error: division by zero</code> to standard error and stop with exit code 1. Do not turn it into a native panic or a Wasm trap."</p>
+<p>That makes integers line up. Floating point is what is hard to line up.</p>
+<aside class="note"><p><strong>What is floating point?</strong> The way a computer approximately represents decimals like <code>1.3</code>. Most decimals cannot be represented exactly, so the nearest representable value stands in for them.</p></aside>
+<h2 id="sec-3">The 17th digit was different</h2>
+<p>The mismatch at the top was found in a program that raises each element of a matrix to the power 1.7. 1.3 to the power 1.7 came out as in Table 1.</p>
+<p class="tcap"><strong>Table 1: Output of 1.3 to the power 1.7</strong> (the values before the fix are from the record of the time, and are now kept inside a check program)</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>How it ran</th><th>Output</th></tr></thead><tbody><tr><td>Native (before the fix)</td><td><code>1.5620815356808382</code></td></tr><tr><td>Wasm (before the fix)</td><td><code>1.5620815356808384</code></td></tr><tr><td>Native and Wasm (now)</td><td><code>1.5620815356808384</code></td></tr></tbody></table></div>
+<p>A computer's decimals (double precision) can only represent values spaced out along the number line. <code>…8382</code> and <code>…8384</code> are two neighbours in that row. Nothing in between can be represented, so the true answer has to be rounded to one of the two.</p>
+<aside class="note"><p><strong>What is double precision?</strong> The standard 64-bit floating-point format. It has roughly 16–17 decimal digits of precision. Python's <code>float</code> and JavaScript's numbers are this.</p></aside>
+<p>Whichever way it is rounded, the difference is not something you can call a wrong calculation. But a test that compares output as text passes on one target and fails on the other.</p>
+<h2 id="sec-4">Wasm has no power instruction, and the power was computed in two places</h2>
+<p>The cause was that there were two places computing the power.</p>
+<p>Wasm has instructions for addition and square root. It has none for the power or for <code>sin</code>. So the Wasm side carries its own code that computes the power. It is the math functions of a C library called musl, ported to Almide: 393 lines.</p>
+<aside class="note"><p><strong>What is musl?</strong> One of the C standard libraries widely used on Linux. Its math functions originally come from FreeBSD.</p></aside>
+<p>The native side was calling Rust's <code>f64::powf</code>. That leaves the computation to the OS's math library (libm). libm is implemented differently on each OS, and the last digit can differ.</p>
+<aside class="note"><p><strong>What is libm?</strong> A library of math functions such as <code>pow</code> and <code>sin</code>. It comes with the OS, and its contents differ between Mac and Linux.</p></aside>
+<p>You can see this without Almide. Python's <code>**</code> calls the OS's libm.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 -c "print(1.3**1.7)"</span>
+1.5620815356808382</code></pre>
+<p>Python on a Mac gave <code>…8382</code>, and Almide's Wasm gave <code>…8384</code>. Who you hand the computation to changes the last digit. In JavaScript too, just updating the engine can change the last digit of <code>Math.pow</code>.</p>
+<p>Almide had dealt with this problem once before. It carried the musl implementation in Rust as well, so that native code would not call the OS's libm either. It is the same decision as Java's <code>StrictMath</code>. <code>float.pow</code>, which computes a single number, has given the same answer on both targets ever since.</p>
+<aside class="note"><p><strong>What is Java's StrictMath?</strong> A math-function class in Java's standard library. It computes with a fixed implementation so the result is the same in every environment. The ordinary <code>Math</code> is allowed to use the environment's implementation for speed.</p></aside>
+<p>But the matrix had been left out. Element-wise power on a matrix is swapped for a dedicated function to make it fast. Inside that function, an <code>x.powf(exp)</code> was still there.</p>
+<h2 id="sec-5">The checks passed for two reasons</h2>
+<p>The mismatch reached users, yet not one check failed. There were two reasons.</p>
+<p>First. The standard library's matrix tests were written with a comparison that tolerates an error of up to 0.00001. A difference in the 17th digit slips straight through that net.</p>
+<aside class="note"><p><strong>What is a comparison that tolerates error?</strong> A way of comparing that allows a small difference, as in "pass if within 0.00001 of the expected value." In floating point even the order of the computation can change the last digit, so it is common.</p></aside>
+<p>Second. The check program comparing native and Wasm output used a matrix whose elements were all 1. 1 to any power is 1, so even with the computation done in different places, no difference appears.</p>
+<p>Comparing with a tolerance is the ordinary way to write floating-point tests. A matrix of all 1s is a common test input too. Two ordinary habits stacked up and hid the mismatch.</p>
+<p>The fix was small. The six <code>powf</code> and <code>exp</code> calls in the matrix runtime library were replaced with calls to our own implementation. And a check program was added that uses a matrix of scattered values. That the values are scattered was written into the contract as part of the promise.</p>
+<aside class="note"><p><strong>What is a runtime library?</strong> Parts provided by the language that go into a compiled program along with it. Matrix computation happens here too.</p></aside>
+<p>A check that closes the same loophole went in at the same time. It is a list of every place in the runtime library that calls a Rust math function (that is, the OS's libm), each with a written verdict on "may this call it?" The places counted went from 17 to 5 that same day, and now there is one. The one left builds powers of two by multiplication and does not call libm.</p>
+<h2 id="sec-6">Choosing the same answer over the nearest one, 4,245 bytes bigger</h2>
+<p>Here is what we gave up.</p>
+<p>Computing 1.3 to the power 1.7 to 60 digits gives <code>1.56208153568083828304…</code>. The double-precision value nearest to this is <code>…8382</code>. For this value the OS's libm is the more accurate one, and the <code>…8384</code> that Almide lined up on is its neighbour.</p>
+<p>We had to choose which value to print. To print the nearest <code>…8382</code>, we would have to leave it to the OS's libm. But then Linux, Mac and the browser split on the last digit again. Almide gave up accuracy in the last digit only, and took the side of printing the same value wherever it runs.</p>
+<p>What we decided is these three things, kept in a document as a design decision.</p>
+<ul><li>Math functions such as the power and <code>sin</code> are owned by Almide, one implementation only, used wherever the program runs. The OS's are not used</li><li>On accuracy, the only promise is "it may be off by as much as the neighbouring value of the true one." It does not promise "it always prints the nearest value"</li><li>In exchange, it promises the output does not differ by a single byte wherever it runs</li></ul>
+<p>Which is worse: the 17th digit off by one, or an answer that changes with where you run it? In a setting where AI gets a test to pass on one side and says "it passes," we judged the latter to be worse.</p>
+<p>Size grew, too. A program that only prints <code>float.pow(1.3, 1.7)</code> became 8,714 bytes as Wasm. One that only prints a multiplication is 4,469 bytes. The 4,245-byte difference is what owning the power ourselves added. The native side also computes with the same steps, without using the implementation the OS provides.</p>
+<h2 id="sec-7">The promise is kept by pairs of sentences and programs that check them</h2>
+<p>The promises that have come up so far, for division by zero and for the matrix power, are each written as a short sentence and lined up in one file. These are the contracts, and at the time of writing there are 466. For example:</p>
+<ul><li>Divide by zero, and it prints <code>Error: division by zero</code> to standard error and stops with exit code 1</li><li>Element-wise power on a matrix is checked with a matrix of scattered values (today's case)</li><li>NaN is printed as the same bit pattern wherever it was produced. There are many bit patterns that mean NaN, and Intel and ARM CPUs can produce different ones</li></ul>
+<aside class="note"><p><strong>What is NaN?</strong> Not a Number. A special value for a result that cannot be represented as a number, such as 0 divided by 0. There are many bit patterns for it, and different CPUs produce different ones.</p></aside>
+<p>Writing a sentence does not tell you whether it is kept. So every contract comes with small programs that check it. There are 1,068 check programs in all. On every change, CI runs all of them both natively and as Wasm, and compares whether standard output, standard error and the exit code differ by even one byte. If even one differs, the check fails.</p>
+<aside class="note"><p><strong>What is CI?</strong> Continuous Integration. A setup that automatically runs the build and the tests every time a change is sent.</p></aside>
+<p>Apart from that, there are two more mechanisms that compare.</p>
+<ul><li>Every night, programs are generated at random and run on both targets to look for differences (fuzzing). It is there to try ways of writing that people do not think of</li><li>The Wasm output path covered in <a href="https://almide.github.io/advent/2026/day18/">yesterday's article</a> was switched over only after confirming, when it was rebuilt, that it produced the same output as native on all 610 check programs</li></ul>
+<aside class="note"><p><strong>What is fuzzing?</strong> A testing method that feeds in large amounts of randomly generated input to look for unexpected behaviour.</p></aside>
+<h2 id="sec-8">What lies outside the promise</h2>
+<p>What is the same is the output of running. The files produced are of course different. Running time and memory use are outside the promise as well.</p>
+<p>Even within the output there are places that differ on purpose.</p>
+<ul><li><code>env.os()</code> (a function that returns the name of the OS it is running on) returns the real OS name natively and <code>wasi</code> in Wasm. We judged that lying to a program that asks where it is running would be the defect. The location of the temporary directory is treated the same way</li><li>The bytes of compressed data differ between native and Wasm, because the way they compress differs. What is promised is that decompressing gives back the original</li><li>When function calls go so deep that they use up the stack, the depth at which they stop differs (I wrote about it on <a href="https://almide.github.io/advent/2026/day11/">day 11</a>)</li></ul>
+<aside class="note"><p><strong>What is the stack?</strong> The area where each function call piles up that function's working values. Its size is limited, so calls that go too deep use it up.</p></aside>
+<p>Some programs cannot become Wasm. In that case the build stops with an error, and nothing that behaves differently comes out.</p>
+<h2 id="sec-9">Things you may be able to take home even if you do not use Almide</h2>
+<p>Today's mismatch is not specific to one language or compiler. It happens anywhere you run the same code in more than one place: server and browser, Linux and Mac, x86 and ARM. And with the ordinary way of writing tests, you do not see it. Put in a form you can try yourself, here are five.</p>
+<h3>1. Next to comparisons with a tolerance, put one check for an exact match</h3>
+<p>A comparison with a tolerance checks "is the answer roughly right." It cannot check "is it the same wherever it runs." Today's mismatch hid inside a comparison that allowed up to 0.00001.</p>
+<p><strong>How to try it:</strong> Write one test that prints floating-point results in full, without rounding (in Python, <code>repr(x)</code> or <code>x.hex()</code>). Run it in each environment you run on, and compare the hashes of the output. If CI already runs on several OSes or CPUs, all you add is a step that collects each job's output hash in one place and checks that they match.</p>
+<h3>2. Do not use test inputs that stay the same under the computation</h3>
+<p>A matrix of all 1s stayed 1 whatever power it was raised to. 0 and 1 are values that tend to give the same answer even when what is computed differs. Tests with such inputs pass even when you swap the computation.</p>
+<p><strong>How to try it:</strong> Deliberately replace the body of the function under test with a different computation (turn <code>pow</code> into a multiplication, say). If the test still passes, the input is weak. Change the input to scattered, uneven values such as <code>0.7, 1.3, 2.1</code>, swap the body again, and confirm the test now fails.</p>
+<h3>3. Count every call whose answer depends on the environment</h3>
+<p>Today's cause was one place left among 17. Fix one and, if the same kind of call remains elsewhere, the same thing happens again.</p>
+<p><strong>How to try it:</strong> Search the whole codebase for calls to math functions such as <code>pow</code>, <code>exp</code>, <code>log</code>, <code>sin</code> and <code>cos</code>. Make a list that says, one by one, "may the answer change with the environment?" and put it in the repository. If CI fails when a call not on the list appears, newly written code is watched too.</p>
+<h3>4. Decide up front, and write down, whether you promise "the same answer" or "the nearest answer"</h3>
+<p>The two can conflict. Almide chose the same answer and accepted printing a digit that is not the nearest value. Choose the other way, and you accept that the last digit changes with the environment. Both are legitimate choices. What causes trouble is expecting both without deciding.</p>
+<p><strong>How to try it:</strong> In the description of each function that returns floating point, write one line: either "returns the same value in every environment" or "the last digit may change with the environment." For the former, attach the exact-match check from 1 to that function. For the latter, decide not to write tests that compare its output as text.</p>
+<h3>5. Compare how things fail, too, per environment</h3>
+<p>Division by zero ends differently on native and Wasm unless something is decided. If you only compare output from normal runs, you do not see this difference.</p>
+<p><strong>How to try it:</strong> Prepare a few inputs that fail on purpose: division by zero, an out-of-range index, opening a file that does not exist. In each environment you run on, record the text of standard error and the exit code, and line them up. If they differ, decide which one to match and write it down.</p>
+<h2 id="sec-10">A test on one side becomes a guarantee for the other</h2>
+<p>With code people write, you might notice a one-digit difference by reading it: "this calls libm." But if AI writes it and people do not read all of it, what you can rely on is only the result of running it.</p>
+<p>When someone decides how much difference to allow, a mismatch hides inside that tolerance, as it did this time. I think choosing the standard "not one byte different" was right.</p>
+<p>But today's story has a sequel. Native and Wasm now both answer <code>…8384</code>. The nearest value was <code>…8382</code>. That the two agree does not mean the answer is correct.</p>
+<p>Tomorrow is "Unanimous agreement doesn't prove correctness: the third judge".</p>
+<details><summary>Conditions for the runs (for anyone who wants to check the numbers or measure them again)</summary>
+<p>The three-way comparison of native, Node.js's WASI and the built-in runtime was taken on a GCE n2-standard-8 (Ubuntu 24.04). <code>run.mjs</code>, which runs the Wasm under Node.js, is six lines that load it with <code>node:wasi</code> and call <code>start</code>. The division-by-zero program was run on the same machine; on all three, standard output was <code>5</code>, standard error was <code>Error: division by zero</code>, and the exit code was 1. On an Apple M4 Pro Mac as well, the output of Node.js's WASI and of the built-in runtime gives the same hash.</p>
+<p>The Python value was taken on a Mac. The 60-digit value was computed with Python's <code>decimal</code> (80 digits) as <code>exp(1.7 × ln 1.3)</code>, using exactly the values the double-precision 1.3 and 1.7 represent. The differences from the two candidates are 9.8×10⁻¹⁷ for <code>…8382</code> and 1.2×10⁻¹⁶ for <code>…8384</code>.</p>
+<p>The Wasm sizes were built on a Mac, and the programs are <code>p0.almd</code> and <code>p1.almd</code> in <code>bench/day19/</code>. The power implementation is <code>stdlib/math_fpow.almd</code>, the fix commit is 24d2587b67, and the counted list is <code>proofs/libm-determinism-audit.toml</code>.</p>
+<p>The contracts are in <code>docs/contracts/contracts.toml</code> and the check programs in <code>spec/wasm_cross/</code>. The contract numbers mentioned in the text are C-001 for division by zero, C-223 for the matrix power (its check program is <code>matrix_pow_libm.almd</code>), C-210 for NaN, C-189 for <code>env.os()</code>, C-331 for compression and C-196 for the stack. The record of the design decision on how math functions are handled is ADR-0016.</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day18/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day19">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>

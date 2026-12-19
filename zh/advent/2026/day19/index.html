@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>原生和 Wasm 的输出，直到最后一个字节都相同 — Almide</title>
+<meta name="description" content="Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:title" content="原生和 Wasm 的输出，直到最后一个字节都相同">
+<meta property="og:description" content="Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day19/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day19/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day19">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day19/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day19/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day19/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day19/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day19" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day19/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 19 天 · 2026 年 12 月 19 日</span></p>
+    <h1>原生和 Wasm 的输出，直到最后一个字节都相同</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 19 天。</p>
+<p>Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。</p>
+<aside class="note"><p><strong>什么是 Wasm（WebAssembly）</strong> 一种程序格式，可以在浏览器或服务器上运行，不用在意 OS 和 CPU 的差别。</p></aside>
+<aside class="note"><p><strong>什么是原生可执行文件</strong> 为某个 OS 和 CPU 翻译成机器码的程序。Mac 上的直接在 Mac 上运行，Linux 上的直接在 Linux 上运行。</p></aside>
+<aside class="note"><p><strong>什么是退出码</strong> 程序结束时交还给 OS 的编号。通常 0 表示成功，其他表示失败。在 shell 里可以用 <code>echo $?</code> 查看。</p></aside>
+<p><code>1.5620815356808382</code> 和 <code>1.5620815356808384</code>。</p>
+<p>把同一份 Almide 源码分别做成原生可执行文件和 Wasm 来运行，只有第 17 位不同。这个不一致随着发布到了用户手里，而在这期间，检查全部通过了。</p>
+<p>现在两边都输出 <code>…8384</code>。Almide 承诺：原生和 Wasm 的标准输出、标准错误、退出码，直到最后一个字节都相同。</p>
+<p>AI 通常在其中一个目标上让测试通过，然后说"通过了"。如果服务器上用原生运行，浏览器或边缘用 Wasm 运行，那么这个测试最好对另一边也能保证点什么。"大致相同"机器没法确认。但"一个字节都不差"的话，比较只要写 1 行。</p>
+<p>今天按下面的顺序写。</p>
+<ol><li>实际展示输出相同的样子</li><li>第 17 位不一致的那件事：发生了什么，为什么从检查中漏了过去</li><li>为了对齐放弃了什么</li><li>承诺是怎么写下来的，什么在承诺之外</li><li>不用 Almide 的人，也能在自己的代码里试的 5 个步骤</li></ol>
+<h2 id="sec-1">做成 2 种形式、用 3 种方式运行，哈希一致</h2>
+<p>题材是 1.3 的 1.7 次方。把对矩阵逐个元素计算的写法，和只计算 1 个数的写法并排放在一起。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">m</span> <span class="tok-operator">=</span> <span class="tok-module">matrix</span><span class="tok-operator">.</span><span class="tok-function">from_lists</span><span class="tok-operator">([[</span><span class="tok-number">0.7</span><span class="tok-operator">,</span> <span class="tok-number">1.3</span><span class="tok-operator">,</span> <span class="tok-number">2.1</span><span class="tok-operator">]])</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-module">matrix</span><span class="tok-operator">.</span><span class="tok-function">to_lists</span><span class="tok-operator">(</span><span class="tok-module">matrix</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">(</span><span class="tok-variable">m</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">float</span><span class="tok-operator">.</span><span class="tok-function">pow</span><span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">,</span> <span class="tok-number">1.7</span><span class="tok-operator">)))</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-module">float</span><span class="tok-operator">.</span><span class="tok-function">pow</span><span class="tok-operator">(</span><span class="tok-number">1.3</span><span class="tok-operator">,</span> <span class="tok-number">1.7</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>把它做成原生可执行文件和 Wasm，用 3 种方式运行：原生、Node.js 的 WASI，以及 Almide 内置的 Wasm 运行环境。直接把输出排出来太长，所以转成叫 SHA-256 的哈希来比较。</p>
+<aside class="note"><p><strong>什么是 WASI</strong> Wasm 使用文件和标准输出的标准接口。Node.js 内置了通过它运行 Wasm 的功能。</p></aside>
+<aside class="note"><p><strong>什么是 SHA-256（哈希）</strong> 一种把任意长度的数据变成固定长度的值的计算。原始数据哪怕只差 1 个字节，得到的值也完全不同。这里用它来把很长的输出缩短后比较。</p></aside>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build pow.almd --release -o pow</span>
+<span class="c">$ ./pow</span>
+[[0.5453391388693143, 1.5620815356808384, 3.5299845213183545]]
+1.5620815356808384
+
+<span class="c">$ ./pow | sha256sum</span>
+e7794503735bb081…
+<span class="c">$ almide build pow.almd --target wasm -o pow.wasm</span>
+<span class="c">$ node --no-warnings run.mjs pow.wasm | sha256sum</span>
+e7794503735bb081…
+<span class="c">$ almide run pow.almd --target wasm | sha256sum</span>
+e7794503735bb081…</code></pre>
+<p>3 个哈希都一致。输出哪怕差 1 个字节，哈希就会是完全不同的值。</p>
+<p>不过，这只是 1 个程序的事。仓库的检查在每次改动时都做同样的比较。那边的数字放到后半部分引用。</p>
+<h2 id="sec-2">承诺里也包括失败的方式</h2>
+<p>承诺里不只有标准输出，也包括失败的方式。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">share</span><span class="tok-operator">(</span><span class="tok-variable">total</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">people</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-variable">total</span> <span class="tok-operator">/</span> <span class="tok-variable">people</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-function">share</span><span class="tok-operator">(</span><span class="tok-number">10</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-function">share</span><span class="tok-operator">(</span><span class="tok-number">10</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide run div.almd --target wasm; echo "exit=$?"</span>
+5
+Error: division by zero
+exit=1</code></pre>
+<p>原生可执行文件和 Node.js 的 WASI 也一样，标准输出、标准错误、退出码这 3 样都相同。</p>
+<p>如果什么都不规定，这里就是会出现分歧的地方。Rust 程序除以零会 panic，以退出码 101 停下。Wasm 里是指令 trap，之后怎么结束，各个运行环境不一样。</p>
+<aside class="note"><p><strong>什么是 panic</strong> Rust 程序遇到无法继续的状态时停下来的机制。</p></aside>
+<aside class="note"><p><strong>什么是 trap</strong> Wasm 的指令遇到无法执行的状态（比如除以零）时，当场中止执行。中止后输出什么消息、以哪个退出码结束，由运行 Wasm 的一方决定。</p></aside>
+<p>Almide 把"不管用哪边运行都这样表现"的承诺一条一条写成短句，称为契约。关于除以零，我们规定："向标准错误输出 <code>Error: division by zero</code>，以退出码 1 停下。既不变成原生的 panic，也不变成 Wasm 的 trap。"</p>
+<p>整数这样就对齐了。难对齐的是浮点数。</p>
+<aside class="note"><p><strong>什么是浮点数</strong> 计算机近似表示 <code>1.3</code> 这类小数的方法。大多数小数无法精确表示，用最接近的值来代替。</p></aside>
+<h2 id="sec-3">第 17 位不一样</h2>
+<p>开头的不一致，是在把矩阵的每个元素做 1.7 次方的程序里发现的。1.3 的 1.7 次方变成了表 1 那样。</p>
+<p class="tcap"><strong>表 1：1.3 的 1.7 次方的输出</strong>（修复前的值是当时的记录，现在保留在检查用的程序里）</p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>运行方式</th><th>输出</th></tr></thead><tbody><tr><td>原生（修复前）</td><td><code>1.5620815356808382</code></td></tr><tr><td>Wasm（修复前）</td><td><code>1.5620815356808384</code></td></tr><tr><td>原生和 Wasm（现在）</td><td><code>1.5620815356808384</code></td></tr></tbody></table></div>
+<p>计算机的小数（双精度）只能表示在数轴上间隔排列的值。<code>…8382</code> 和 <code>…8384</code> 是这个序列里相邻的 2 个。两者之间的值表示不了，所以真正的答案只能舍入成这 2 个中的一个。</p>
+<aside class="note"><p><strong>什么是双精度</strong> 浮点数里用 64 位表示的标准格式。十进制大约有 16〜17 位的精度。Python 的 <code>float</code> 和 JavaScript 的数都是它。</p></aside>
+<p>不管舍入成哪个，作为计算都不能说是错的差别。但是把输出当作字符串比较的测试，会在一边成功，在另一边失败。</p>
+<h2 id="sec-4">Wasm 没有求幂的指令，计算的地方有 2 处</h2>
+<p>原因是计算幂的地方有 2 处。</p>
+<p>Wasm 有加法和平方根的指令，但没有求幂和 <code>sin</code> 的指令。所以 Wasm 这边自己带着计算幂的代码。它是把一个叫 musl 的 C 库的数学函数移植到 Almide 的，有 393 行。</p>
+<aside class="note"><p><strong>什么是 musl</strong> Linux 上广泛使用的 C 语言标准库之一。数学函数的实现原本来自 FreeBSD。</p></aside>
+<p>原生这边调用的是 Rust 的 <code>f64::powf</code>。它把计算交给 OS 的数学库（libm）。libm 在每个 OS 上实现都不同，最后 1 位可能会不一样。</p>
+<aside class="note"><p><strong>什么是 libm</strong> 收集了 <code>pow</code>、<code>sin</code> 等数学函数的库。随 OS 附带，Mac 和 Linux 的内容不同。</p></aside>
+<p>这个不用 Almide 也能看到。Python 的 <code>**</code> 调用 OS 的 libm。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ python3 -c "print(1.3**1.7)"</span>
+1.5620815356808382</code></pre>
+<p>Mac 上的 Python 是 <code>…8382</code>，Almide 的 Wasm 是 <code>…8384</code>。交给谁来计算，最后一位就会变。JavaScript 也是，只是更新了引擎，<code>Math.pow</code> 的最后一位就可能变化。</p>
+<p>Almide 以前已经对这个问题处理过一次：在 Rust 里也带上 musl 的实现，让原生也不调用 OS 的 libm。这和 Java 的 <code>StrictMath</code> 是同样的判断。只计算 1 个数的 <code>float.pow</code>，从那以后两边一直是同样的答案。</p>
+<aside class="note"><p><strong>什么是 Java 的 StrictMath</strong> Java 标准库里的数学函数类。为了在任何环境下结果都相同，用固定的实现来计算。普通的 <code>Math</code> 为了速度，允许使用环境自己的实现。</p></aside>
+<p>然而，矩阵被漏掉了。矩阵逐元素的求幂，为了提速会被替换成专用的函数。那个函数里还留着 <code>x.powf(exp)</code>。</p>
+<h2 id="sec-5">检查通过了，原因有 2 个</h2>
+<p>不一致已经到了用户手里，检查却一个都没失败。原因有 2 个。</p>
+<p>第 1 个。标准库里矩阵的测试，是用允许误差到 0.00001 的比较写的。第 17 位的差别会直接从这张网里漏过去。</p>
+<aside class="note"><p><strong>什么是允许误差的比较</strong> 像"和期望值相差在 0.00001 以内就算通过"这样，允许少量差别的比较写法。浮点数连计算顺序都会改变最后一位，所以很常用。</p></aside>
+<p>第 2 个。比较原生和 Wasm 输出的检查用程序，用的是所有元素都是 1 的矩阵。1 的几次方都是 1，所以计算的地方不同也不会出现差别。</p>
+<p>允许误差的比较，是浮点数测试的普通写法。全是 1 的矩阵，作为测试输入也很常见。2 个普通的写法叠在一起，把不一致藏了起来。</p>
+<p>修复很小。把矩阵运行时库里 6 处 <code>powf</code> 和 <code>exp</code>，换成了调用自己的实现。然后加了一个使用元素值各不相同的矩阵的检查用程序。值各不相同这一点，也作为承诺的一部分写进了契约。</p>
+<aside class="note"><p><strong>什么是运行时库</strong> 编译后的程序里一起带上的、由语言一方准备的部件。矩阵的计算也在这里进行。</p></aside>
+<p>堵住同一个漏洞的检查也在这时加了进来。它是一份清单：把运行时库里调用 Rust 数学函数（也就是 OS 的 libm）的地方全部数出来，一个一个写上"可不可以调用"的判定。数出来的地方当天就从 17 处减到 5 处，现在是 1 处。剩下的这 1 处是用乘法生成 2 的幂的处理，不调用 libm。</p>
+<h2 id="sec-6">选了相同的答案而不是最接近的答案，大了 4,245 字节</h2>
+<p>这里有放弃掉的东西。</p>
+<p>用 60 位精度计算 1.3 的 1.7 次方，是 <code>1.56208153568083828304…</code>。离它最近的双精度值是 <code>…8382</code>。就这个值而言，OS 的 libm 更准确，Almide 对齐到的 <code>…8384</code> 是它相邻的值。</p>
+<p>我们必须选择输出哪个值。想输出最接近的 <code>…8382</code>，就得交给 OS 的 libm。但那样的话，Linux、Mac 和浏览器又会在最后一位上分开。Almide 只在最后 1 位上让出了准确度，选择了不管在哪运行都输出相同值的一边。</p>
+<p>决定的是下面 3 件事，作为设计判断留在了文档里。</p>
+<ul><li>求幂、<code>sin</code> 这样的数学函数，由 Almide 自己只持有 1 个实现，在哪运行都用它。不用 OS 的</li><li>关于准确度，只承诺"可能偏离到真值的相邻值"。不承诺"总是输出最接近的值"</li><li>作为交换，承诺不管在哪运行，输出一个字节都不差</li></ul>
+<p>第 17 位偏 1 个，和答案随运行的地方而变，哪个更麻烦？在 AI 让一边的测试通过就说"通过了"的用法里，我们判断后者更麻烦。</p>
+<p>体积也变大了。只输出 <code>float.pow(1.3, 1.7)</code> 的程序，作为 Wasm 是 8,714 字节。只输出一个乘法的话是 4,469 字节。差出来的 4,245 字节，是自己持有求幂而增加的部分。原生这边也不用 OS 准备的实现，用同样的步骤计算。</p>
+<h2 id="sec-7">承诺靠"句子"和"确认它的程序"的组合来守住</h2>
+<p>到这里出现过的除以零、矩阵求幂的承诺，每一条都写成短句，排在 1 个文件里。这就是契约，在写作时有 466 条。例如下面这些。</p>
+<ul><li>除以零时，向标准错误输出 <code>Error: division by zero</code>，以退出码 1 停下</li><li>矩阵逐元素的求幂，用值各不相同的矩阵来确认（今天这件事）</li><li>NaN 不管在哪里产生，都以同样的位排列输出。表示 NaN 的位排列有很多种，Intel 的 CPU 和 ARM 的 CPU 产生的形式可能不同</li></ul>
+<aside class="note"><p><strong>什么是 NaN</strong> Not a Number。像 0 除以 0 那样，表示无法作为数字表示的结果的特殊值。作为位排列有很多种，不同 CPU 产生的形式不同。</p></aside>
+<p>只写下句子，并不知道有没有被守住。所以每条契约一定带着用来确认它的小程序。检查用的程序一共有 1,068 个。每次提交改动，CI 都会把它们全部在原生和 Wasm 两边运行，比较标准输出、标准错误、退出码是否有哪怕 1 个字节的不同。只要有 1 个不同，检查就失败。</p>
+<aside class="note"><p><strong>什么是 CI</strong> Continuous Integration。每次提交改动，都自动跑构建和测试的机制。</p></aside>
+<p>除此之外，进行比较的机制还有 2 个。</p>
+<ul><li>每天晚上随机生成程序，在两边运行，寻找有没有差别（模糊测试）。为的是试一试人想不到的写法</li><li><a href="https://almide.github.io/zh/advent/2026/day18/">昨天的文章</a>讲到的 Wasm 输出机制，在重新做的时候，确认了在全部 610 个检查用程序上都和原生输出相同之后才切换过去</li></ul>
+<aside class="note"><p><strong>什么是模糊测试</strong> 大量输入随机生成的数据，寻找意外行为的测试方法。</p></aside>
+<h2 id="sec-8">承诺之外的东西</h2>
+<p>相同的是运行的输出。生成的文件当然不同。运行时间和内存用量也在承诺之外。</p>
+<p>输出里面，也有故意让它不同的地方。</p>
+<ul><li><code>env.os()</code>（返回正在运行的 OS 名称的函数）在原生上返回真实的 OS 名，在 Wasm 上返回 <code>wasi</code>。我们认为，对询问自己在哪里运行的程序撒谎才是缺陷。临时目录的位置也同样处理</li><li>压缩后的数据内容，原生和 Wasm 不同，因为压缩的方式不同。承诺的是解压之后能还原</li><li>函数调用太深、用完栈的时候，在多深的地方停下是不同的（写在<a href="https://almide.github.io/zh/advent/2026/day11/">第 11 天</a>）</li></ul>
+<aside class="note"><p><strong>什么是栈</strong> 每次调用函数时，堆放该函数工作用值的区域。大小有限，所以函数调用太深就会用完。</p></aside>
+<p>也有做不成 Wasm 的程序。那种情况下构建会以错误停下，不会产出行为不同的东西。</p>
+<h2 id="sec-9">不用 Almide 的人，也许能带走的东西</h2>
+<p>今天的不一致，不是某个语言或编译器特有的事。只要把同一份代码放在多个地方运行，比如服务器和浏览器、Linux 和 Mac、x86 和 ARM，哪里都会发生。而且用普通的测试写法看不出来。整理成手边就能试的形式，是下面 5 个。</p>
+<h3>1. 在允许误差的比较旁边，放 1 个"完全一致"的检查</h3>
+<p>允许误差的比较，确认的是"答案大致对不对"。确认不了"在哪运行都一样吗"。今天的不一致，就藏在允许到 0.00001 的比较里面。</p>
+<p><strong>试法：</strong> 写 1 个测试，把浮点数的结果不舍入、全位输出（Python 的话用 <code>repr(x)</code> 或 <code>x.hex()</code>）。在每个要运行的环境里执行，比较输出的哈希。如果 CI 已经在多个 OS 或 CPU 上运行，只要加一个步骤，把各个任务输出的哈希收集到一处，确认它们一致。</p>
+<h3>2. 测试的输入不要用计算之后也不变的值</h3>
+<p>全是 1 的矩阵，几次方都是 1。0 和 1 是即使计算内容不同，也容易得到相同答案的值。用这种输入的测试，换掉计算也会通过。</p>
+<p><strong>试法：</strong> 故意把被测函数的内容换成别的计算（比如把 <code>pow</code> 换成乘法）。如果测试还是通过，说明输入太弱。把输入换成 <code>0.7, 1.3, 2.1</code> 这样各不相同、不整齐的值，再换一次，确认测试会失败。</p>
+<h3>3. 把答案随环境变化的调用全部数出来</h3>
+<p>今天的原因，是 17 处里剩下的 1 处。修好 1 处，如果同类的调用还留在别的地方，同样的事还会发生。</p>
+<p><strong>试法：</strong> 在整个代码里搜索 <code>pow</code>、<code>exp</code>、<code>log</code>、<code>sin</code>、<code>cos</code> 这样的数学函数调用。做一份清单，一条一条写上"答案可不可以随环境变化"，放进仓库。如果清单里没有的调用增加了就让 CI 失败，新写的代码也能盯住。</p>
+<h3>4. 承诺"相同的答案"还是"最接近的答案"，先决定并写下来</h3>
+<p>这 2 者有时不能兼得。Almide 选了相同的答案，接受了输出不是最接近值的那一位。反过来选，就是接受最后一位随环境变化。两者都是正当的选择。麻烦的是不做决定却两边都期待。</p>
+<p><strong>试法：</strong> 在返回浮点数的函数的说明里写 1 行："在任何环境都返回相同的值"，或者"最后一位可能随环境变化"。前者就给那个函数加上 1 的完全一致检查。后者就决定不写把它的输出当字符串比较的测试。</p>
+<h3>5. 失败的方式也按环境比较</h3>
+<p>除以零，如果什么都不规定，原生和 Wasm 会以不同的方式结束。只比较正常运行时的输出，看不到这个差别。</p>
+<p><strong>试法：</strong> 准备几个故意失败的输入：除以零、越界的下标、打开不存在的文件。在每个要运行的环境里，记录标准错误的文字和退出码，并排比较。如果不同，就决定对齐到哪一边并写下来。</p>
+<h2 id="sec-10">一边的测试成为另一边的保证</h2>
+<p>如果是人写的代码，1 位的差别也许读了就能发现："这里调用了 libm"。但如果写的是 AI、人不会全读，能依靠的就只有运行的结果。</p>
+<p>一旦由某个人决定允许多大的差别，就会像这次一样，不一致藏在那个允许误差里。我觉得选择"一个字节都不差"这个标准是对的。</p>
+<p>不过，今天的事还有后续。原生和 Wasm 现在一起回答 <code>…8384</code>。最接近的值是 <code>…8382</code>。2 者一致，并不意味着那个答案是正确的。</p>
+<p>明天是"全体一致不能证明正确：第三个裁判"。</p>
+<details><summary>测量的条件（给想确认数字、想自己重新测的人）</summary>
+<p>原生、Node.js 的 WASI、内置运行环境这 3 种的比较，是在 GCE 的 n2-standard-8（Ubuntu 24.04）上取的。在 Node.js 上运行 Wasm 的 <code>run.mjs</code>，是用 <code>node:wasi</code> 加载并调用 <code>start</code> 的 6 行。除以零的程序也在同一台机器上，3 种都是标准输出为 <code>5</code>、标准错误为 <code>Error: division by zero</code>、退出码为 1。在 Apple M4 Pro 的 Mac 上，Node.js 的 WASI 和内置运行环境的输出也是同样的哈希。</p>
+<p>Python 的值是在 Mac 上取的。60 位的值，是用 Python 的 <code>decimal</code>（80 位）把双精度的 1.3 和 1.7 实际表示的值按 <code>exp(1.7 × ln 1.3)</code> 计算的。与 2 个候选的差，<code>…8382</code> 是 9.8×10⁻¹⁷，<code>…8384</code> 是 1.2×10⁻¹⁶。</p>
+<p>Wasm 的大小是在 Mac 上构建的值，程序是 <code>bench/day19/</code> 里的 <code>p0.almd</code> 和 <code>p1.almd</code>。求幂的实现是 <code>stdlib/math_fpow.almd</code>，修复的提交是 24d2587b67，数出来的清单是 <code>proofs/libm-determinism-audit.toml</code>。</p>
+<p>契约在 <code>docs/contracts/contracts.toml</code>，检查用的程序在 <code>spec/wasm_cross/</code>。正文里提到的契约编号：除以零是 C-001，矩阵求幂是 C-223（检查用的程序是 <code>matrix_pow_libm.almd</code>），NaN 是 C-210，<code>env.os()</code> 是 C-189，压缩是 C-331，栈是 C-196。决定数学函数处理方式的设计判断记录是 ADR-0016。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day18/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day19">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>
