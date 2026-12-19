@@ -131,7 +131,7 @@
 <h2 id="sec-7">Why a separate repository</h2>
 <p>You can write tests inside a single repository too. There are three reasons it was split anyway. The "aviation software standard" behind them comes in the next section.</p>
 <h3>So the player cannot rewrite the judge</h3>
-<p>In one repository, a PR that fixes the compiler can rewrite expected values and spec text in the same breath. When a test fails, you can fix the test instead of the compiler. People do it, and AI agents do it especially often (that is tomorrow's subject).</p>
+<p>In one repository, a PR that fixes the compiler can rewrite expected values and spec text in the same breath. When a test fails, you can fix the test instead of the compiler. People do it, and AI agents do it especially often (that is the subject of day 23).</p>
 <p>With separate repositories, changing the spec takes a PR to als. That PR is reviewed as a change to the spec, apart from the change to the compiler.</p>
 <h3>The history shows the spec came first</h3>
 <p>Lay the two repositories' histories side by side and you can compare when a contract entered als with when that behaviour entered a compiler release. als computes this for every contract and keeps it on record (Table 1).</p>
@@ -246,7 +246,7 @@ ref-totality OK: 1028 programs, 1028 evaluated, 0 abstained in 0 classes (ceilin
 <h2 id="sec-13">The reader's head used to be the "other implementation"</h2>
 <p>When two implementations agree, all you learn is that "there is no difference after the two split apart." Add as many checks as you like; the shared part stays out of sight.</p>
 <p>The evaluator is independent in the structure of its code, but the writers are the same. The argument-order case is still awaiting a ruling. Even so, I think what lets you trust code you cannot read in full is less the number of checks than how differently the checks break. Line up judges that come in by a different door, hold values in a different form, and get things wrong in a different way. When people read code, the reader's head was that "other implementation." If the code can no longer be read in full, the only option is to build a stand-in and keep it there.</p>
-<p>Tomorrow is "The AI deletes the test and says “it passes.” Almide doesn't let that through".</p>
+<p>Tomorrow is "The view that spreads out from Wasm: from GPU to UI".</p>
 <details><summary>Conditions for the runs (for anyone who wants to check the numbers or measure them again)</summary>
 <p>The record of the gcd bug is Issue #1322 and the fix commit 1d94812c2e. The count of 394 is in the description of commit 0a4270f967, which added the programs built backwards from their answer. The decision not to write expected values by hand is als's <code>docs/adr/0014-expectations-are-derived.md</code>.</p>
 <p>The runs were made on a GCE n2-standard-8 (Ubuntu 24.04). For als I used commit <code>adb8c228</code>, the one the compiler repository names as its reference. <code>als-ref</code> was built with <code>cargo build --release</code> in <code>ref/</code>; its source is 19 files, 26,577 lines.</p>
