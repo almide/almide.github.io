@@ -246,7 +246,7 @@ ref-totality OK: 1028 programs, 1028 evaluated, 0 abstained in 0 classes (ceilin
 <h2 id="sec-13">读的人的脑袋，曾经是那个"另一个实现"</h2>
 <p>2 个实现一致的时候，能知道的只是"2 者分开之后没有差别"。检查的数量加多少，共享的地方都还是看不见。</p>
 <p>评估器独立的是代码的结构，写的人是同一批。参数顺序那 1 件，也还在等待裁定。即便如此，我认为能让人信任读不完的代码的，与其说是检查的数量，不如说是检查之间坏法的不同。并排放上从不同的入口进来、用不同的形式保存值、以不同的方式出错的裁判。人还在读代码的时候，读的人的脑袋就是那个"另一个实现"。如果读不完了，就只能做一个替代品放在那里。</p>
-<p>明天是"从 Wasm 展开的风景：从 GPU 到 UI"。</p>
+<p>明天是"从 Wasm 起步的 GPU×UI，用同一份代码扩展到 6 个操作系统"。</p>
 <details><summary>测量的条件（给想确认数字、想自己重新测的人）</summary>
 <p>gcd 缺陷的记录是 Issue #1322 和修复的提交 1d94812c2e。394 这个数，写在加入从答案倒推生成的程序的提交 0a4270f967 的说明里。不手写期望值的决定，是 als 的 <code>docs/adr/0014-expectations-are-derived.md</code>。</p>
 <p>运行是在 GCE 的 n2-standard-8（Ubuntu 24.04）上进行的。als 用的是编译器仓库点名作为基准的提交 <code>adb8c228</code>。<code>als-ref</code> 是在 <code>ref/</code> 里用 <code>cargo build --release</code> 构建的，源码是 19 个文件、26,577 行。</p>
