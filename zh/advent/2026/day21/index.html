@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>从 Wasm 起步的 GPU×UI，用同一份代码扩展到 6 个操作系统 — Almide</title>
+<meta name="description" content="Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:title" content="从 Wasm 起步的 GPU×UI，用同一份代码扩展到 6 个操作系统">
+<meta property="og:description" content="Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day21/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day21/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day21">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day21/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day21/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day21/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day21/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day21" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day21/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 21 天 · 2026 年 12 月 21 日</span></p>
+    <h1>从 Wasm 起步的 GPU×UI，用同一份代码扩展到 6 个操作系统</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 21 天。</p>
+<p>Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。</p>
+<aside class="note"><p><strong>什么是 Wasm（WebAssembly）</strong> 一种程序格式，可以在浏览器或服务器上运行，不用在意 OS 和 CPU 的差别。</p></aside>
+<aside class="note"><p><strong>什么是原生可执行文件</strong> 为某个 OS 和 CPU 翻译成机器码的程序。Mac 上的直接在 Mac 上运行，Linux 上的直接在 Linux 上运行。</p></aside>
+<h2 id="sec-1">写 1 次，就能在 6 个平台上运行</h2>
+<figure><a href="../images/almide-advent-2026-day21-six.zh-CN.png"><img src="../images/almide-advent-2026-day21-six.zh-CN.png" alt="在 6 个平台上打开 Almide Playground 的画面。左边 4 张是 Web、macOS、Linux、Windows，右边 2 张是 Android 和 iOS。每一张都显示着同样的编辑器、同样的示例代码、同样排列的按钮" loading="lazy"></a><figcaption>图 1：在 6 个平台上打开 Almide Playground 的样子（每一张都是 CI 自动运行并截下的画面）</figcaption></figure>
+<p><strong><a href="https://github.com/almide/almide-ui">Almide UI</a> 是一个 UI 框架，用 1 份 Almide 源码做出 Web、iOS、Android、macOS、Windows、Linux 的应用。</strong></p>
+<p>画面上看得见的东西，全部是自己让 GPU 画出来的。按钮、文字、光标，都不是浏览器或 OS 的部件。</p>
+<p>图 1 是用 Almide UI 做的 <a href="https://almide.github.io/almide-ui/">Playground</a>。它是一个可以当场写 Almide 代码并运行的应用，打开链接，就能在现在的浏览器里直接上手。</p>
+<h3>在哪里都一样</h3>
+<p>让浏览器和原生画同样的 7 个场景来比较，不同的像素是 0 个。因为全部像素都是自己画的，所以不管在哪里运行，外观都一样，动起来也一样。</p>
+<h3>小</h3>
+<p>按一下按钮数字就增加的应用是 26 行。发布到 Web 的 Wasm，压缩后是 70 KB。布局、按钮、文字的画法、发给 GPU 的指令，全都在这里面。</p>
+<h3>一直做到上架应用商店</h3>
+<p><code>almdui dev</code> 每次保存都会重新构建应用并重新打开。<code>almdui build</code> 连提交到 Google Play、App Store、Microsoft Store 以及 Linux 的 Flathub 的包都会做出来。</p>
+<h2 id="sec-2">UI 本身是 Almide，与 OS 的交界是 Rust 和 JavaScript</h2>
+<p>Almide UI 并不是全部用 Almide 写的。按语言来分，是下面这样。</p>
+<p class="tcap"><strong>表 1：Almide UI 和 Playground 按编写语言的划分</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>部分</th><th>语言</th></tr></thead><tbody><tr><td>UI 的部件、布局、文字排版、绘制（<code>almide_ui</code> 和 <code>snaidhm</code>）</td><td>Almide</td></tr><tr><td>原生的宿主（把窗口、GPU、输入、读屏接到 OS 上）</td><td>Rust</td></tr><tr><td>浏览器的宿主</td><td>JavaScript</td></tr><tr><td>Playground 的画面和编辑器</td><td>Almide</td></tr><tr><td>把编译器和 Wasm 运行环境嵌入 Playground 的部分</td><td>Rust</td></tr></tbody></table></div>
+<p>打开窗口、向 GPU 发送指令、接上 OS 的读屏软件，这些与 OS 的交界是用 Rust 和 JavaScript 写的，处理 GPU 用的是 wgpu 等 Rust 的库。在它之上的 UI 本身，全部是 Almide。从第 3 天到第 18 天，我一直在把 Almide 的 Wasm 做得小、快、在哪里都能运行。在这个 Wasm 之上，把从 GPU 到 UI 一层层叠上去，会是怎样的风景，今天就来看一看。</p>
+<p>今天按下面的顺序写。</p>
+<ol><li>写一个 26 行的应用，在 6 个平台上运行</li><li>起点是：想画得比浏览器更快</li><li>Wasm 不能直接调用 GPU，中间放 1 层 JavaScript</li><li>全部像素自己画，和 Zed 的 GPUI 是同样的思路</li><li>1 份源码能在 6 个 OS 上运行，是因为和 OS 的往来只用数值</li><li>在 Playground 里，把用户的应用作为 Wasm 运行</li><li>不用 Almide 的人，也能在自己的应用里试的 5 个步骤</li></ol>
+<h2 id="sec-3">26 行的应用，在 6 个平台上运行</h2>
+<p><code>almdui new</code> 生成的第一个应用，是按一下按钮数字就增加的计数器。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-module">almide_ui</span>
+<span class="tok-keyword">import</span> <span class="tok-module">almide_ui</span><span class="tok-operator">.</span><span class="tok-variable">view</span> <span class="tok-variable">as</span> <span class="tok-variable">v</span>
+<span class="tok-keyword">import</span> <span class="tok-module">almide_ui</span><span class="tok-operator">.</span><span class="tok-variable">widgets</span> <span class="tok-variable">as</span> <span class="tok-variable">w</span>
+
+<span class="tok-keyword">var</span> <span class="tok-variable">count</span> <span class="tok-operator">=</span> <span class="tok-number">0</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">bump</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span> <span class="tok-variable">count</span> <span class="tok-operator">=</span> <span class="tok-variable">count</span> <span class="tok-operator">+</span> <span class="tok-number">1</span> <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">view</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-type">View</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-comment">// light or dark, as the system is (and it follows when that changes)</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">th</span> <span class="tok-operator">=</span> <span class="tok-variable">w</span><span class="tok-operator">.</span><span class="tok-function">system</span><span class="tok-operator">()</span>
+  <span class="tok-module">almide_ui</span><span class="tok-operator">.</span><span class="tok-function">set_background</span><span class="tok-operator">(</span><span class="tok-variable">th</span><span class="tok-operator">.</span><span class="tok-variable">bg</span><span class="tok-operator">)</span>
+  <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-function">col</span><span class="tok-operator">([</span>
+    <span class="tok-variable">w</span><span class="tok-operator">.</span><span class="tok-function">title</span><span class="tok-operator">(</span><span class="tok-variable">th</span><span class="tok-operator">,</span> <span class="tok-string">"Hello"</span><span class="tok-operator">),</span>
+    <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">count</span><span class="tok-operator">))</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-function">font</span><span class="tok-operator">(</span><span class="tok-number">64.0</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-function">bold</span><span class="tok-operator">()</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-function">color</span><span class="tok-operator">(</span><span class="tok-variable">th</span><span class="tok-operator">.</span><span class="tok-variable">text</span><span class="tok-operator">),</span>
+    <span class="tok-variable">w</span><span class="tok-operator">.</span><span class="tok-function">button</span><span class="tok-operator">(</span><span class="tok-variable">th</span><span class="tok-operator">,</span> <span class="tok-string">"Count"</span><span class="tok-operator">,</span> <span class="tok-operator">()</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">bump</span><span class="tok-operator">()),</span>
+  <span class="tok-operator">])</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-function">gap</span><span class="tok-operator">(</span><span class="tok-number">20.0</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-function">align</span><span class="tok-operator">(</span><span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-type">Middle</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-function">justify</span><span class="tok-operator">(</span><span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-type">Center</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-function">fill</span><span class="tok-operator">()</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-operator">@</span><span class="tok-function">export</span><span class="tok-operator">(</span><span class="tok-variable">wasm</span><span class="tok-operator">,</span> <span class="tok-string">"almide_ui_event"</span><span class="tok-operator">)</span>
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">almide_ui_event</span><span class="tok-operator">(</span><span class="tok-variable">kind</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">x</span><span class="tok-operator">:</span> <span class="tok-type">Float</span><span class="tok-operator">,</span> <span class="tok-variable">y</span><span class="tok-operator">:</span> <span class="tok-type">Float</span><span class="tok-operator">,</span> <span class="tok-variable">z</span><span class="tok-operator">:</span> <span class="tok-type">Float</span><span class="tok-operator">,</span> <span class="tok-variable">w</span><span class="tok-operator">:</span> <span class="tok-type">Float</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span>
+  <span class="tok-module">almide_ui</span><span class="tok-operator">.</span><span class="tok-function">dispatch</span><span class="tok-operator">(</span><span class="tok-variable">kind</span><span class="tok-operator">,</span> <span class="tok-variable">a</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">,</span> <span class="tok-variable">x</span><span class="tok-operator">,</span> <span class="tok-variable">y</span><span class="tok-operator">,</span> <span class="tok-variable">z</span><span class="tok-operator">,</span> <span class="tok-variable">w</span><span class="tok-operator">)!</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-module">almide_ui</span><span class="tok-operator">.</span><span class="tok-function">run</span><span class="tok-operator">(</span><span class="tok-module">almide_ui</span><span class="tok-operator">.</span><span class="tok-function">app</span><span class="tok-operator">(</span><span class="tok-variable">view</span><span class="tok-operator">))</span></code></pre>
+<p>要写的只有返回画面的函数 <code>view()</code> 和用按钮改变状态的函数 <code>bump()</code>。按钮被按下时 <code>count</code> 增加，框架再调用一次 <code>view()</code> 来重画。<code>almide_ui_event</code> 那 3 行，是在 Web 上接收浏览器发来的信号的入口，每个应用里都放着同样的东西。</p>
+<p>运行和分发都是命令。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almdui new hello &amp;&amp; cd hello</span>
+<span class="c">$ almdui dev              # 在浏览器里打开。保存后重新构建并重新加载</span>
+<span class="c">$ almdui dev macos        # 作为 Mac 的应用打开</span>
+<span class="c">$ almdui run ios          # iPhone 的模拟器（android 则是 Emulator）</span>
+<span class="c">$ almdui build android    # 做出提交到应用商店的包</span></code></pre>
+<p><code>almdui build</code> 连提交到 Google Play 的格式、Xcode 的归档、Mac App Store 的 <code>.pkg</code>、Windows 的 MSIX、面向 Linux 的 Flathub 的包都会做出来。</p>
+<aside class="note"><p><strong>什么是 MSIX、Flathub</strong> MSIX 是分发 Windows 应用时用的包格式。Flathub 是分发 Linux 应用的商店。</p></aside>
+<p>面向 Web 构建时，这个计数器的 Wasm 是 174,589 字节。用 gzip 压缩后分发，是 70 KB。布局、按钮、文字的画法，直到发给 GPU 的指令，UI 需要的东西全都在这里面。</p>
+<h2 id="sec-4">起点是：想画得比浏览器更快</h2>
+<p>Almide UI 并不是从一开始就以 6 个平台为目标。Almide UI 这个名字是最近才起的，开始写这个日历的时候，它还在以 ceangal 这个名字运行。那个 ceangal 是只能在浏览器里运行的 UI。日语的输入和文字的选择，也都交给了浏览器。</p>
+<p>最初的动机只有 1 个。<strong>想用 Wasm，把画面画得比浏览器的普通绘制更快。</strong></p>
+<p>普通的 Web 应用用 JavaScript 改写 DOM。从那以后，是浏览器的工作。计算哪条 CSS 作用于哪个元素，决定元素的位置和大小，决定按什么顺序画什么，把图层叠起来交给 GPU（图 2 的左边）。</p>
+<aside class="note"><p><strong>什么是 DOM</strong> 浏览器持有的、表示页面内容的树。每个按钮、每个段落都作为 1 个“元素”放在里面，用 JavaScript 改写它，浏览器就会重新生成画面。</p></aside>
+<aside class="note"><p><strong>什么是 GPU</strong> 专门负责画面绘制的部件。擅长把大量的矩形和文字并排着同时画出来。</p></aside>
+<p>这条路是为了能显示任何页面而做的。作为交换，应用这一侧选不了里面怎么做。就算把计算移到 Wasm 里做得再快，只要最后还是改写 DOM，从那以后的速度就由浏览器决定。</p>
+<p>既然这样，决定位置和大小的地方，决定画什么的地方，全部在 Wasm 里做完，只把结果交给 GPU 就好了。当时是这样想的（图 2 的右边）。这样一来，Wasm 的计算速度应该就会直接变成画面的速度。</p>
+<figure><a href="../images/almide-advent-2026-day21-pipeline.zh-CN.png"><img src="../images/almide-advent-2026-day21-pipeline.zh-CN.png" alt="把到画面变化为止的路径左右并排比较的图。左边是“普通的 Web 应用（DOM）”，自己的代码只到 JavaScript 改变状态、改写 DOM 为止。之后的样式计算、布局、绘制、合成这 4 步是浏览器的工作，里面选不了。右边是“Almide UI（在浏览器里运行时）”，应用改变状态并用 view() 重新生成画面、布局、把要画的东西的清单排进内存，这 3 步在 Wasm 里面，到这里为止全部是自己的代码。之后 JavaScript 的宿主把清单一起交给 WebGPU，WebGPU 向 GPU 发送指令。两条路最后都是 GPU 把画面涂出来" loading="lazy"></a><figcaption>图 2：到画面变化为止的路径。普通的 Web 应用和 Almide UI</figcaption></figure>
+<p>图里的绿色，是和应用一起分发的自己的代码。灰色是浏览器持有的部分。左边，自己的代码只有最开始的 1 段。右边，布局也好，画什么也好，都在自己的代码里。</p>
+<h2 id="sec-5">Wasm 不能直接调用 GPU，中间放 1 层 JavaScript</h2>
+<p>然而，从 Wasm 到 GPU，没法笔直地走过去。在浏览器里使用 GPU 的入口是 WebGPU，它是从 JavaScript 调用的 API。交给 GPU 的数据的容器（缓冲区）也好，图像的素材（纹理）也好，都是作为 JavaScript 的对象返回的。另一方面，Wasm 的函数能和外部往来的，原本就只有数值。Almide 生成的 Wasm 没法原样接收 JavaScript 的对象。</p>
+<aside class="note"><p><strong>什么是 WebGPU</strong> 从浏览器使用 GPU 的新标准。从 JavaScript 调用。</p></aside>
+<p>于是，我在 Wasm 和 WebGPU 之间放了 1 层 JavaScript。这篇文章里把它叫作“宿主”。宿主做的事只有 2 件。</p>
+<ul><li><strong>持有一张编号表</strong>：把 WebGPU 的对象放进表里，只把编号返回给 Wasm。Wasm 说“3 号缓冲区”时，查表把它变回对象</li><li><strong>用位置和长度来接收</strong>：数据就留在 Wasm 的内存里。Wasm 传达的只有“从内存的哪里开始、多少字节”这 2 个数。宿主不把那个位置的数据改装成 JavaScript 的对象，原样交给 WebGPU</li></ul>
+<aside class="note"><p><strong>什么是宿主</strong> 运行 Wasm 程序、并承担它与外部世界（画面、文件、网络等）往来的一方。被运行的应用一方叫作“客体”（guest）。</p></aside>
+<p>从按下按钮到画面变化，按顺序追下来，就是图 3 那样。这是刚才的计数器里按下“Count”的时候。</p>
+<figure><a href="../images/almide-advent-2026-day21-frame.zh-CN.png"><img src="../images/almide-advent-2026-day21-frame.zh-CN.png" alt="用浏览器、JavaScript 的宿主、Wasm 这 3 列，表示从按下按钮到画面变化的图。1：浏览器把点击送过来，宿主把事件的种类和坐标变成数值，调用 Wasm 的函数 almide_ui_event。2：Wasm 查出点中了哪个按钮，调用 bump()，请求下一帧。3：下一帧来了，宿主把种类换成“帧”，调用同一个函数。4：Wasm 按 view()、布局的顺序进行，把要画的东西的清单排进内存。5：Wasm 把“往 3 号缓冲区，从内存的这个位置开始、这么长”和“把排好的东西全部画出来”一起交出去。宿主查编号表把它变回 WebGPU 的对象，内存里的那个位置不改装就交出去。6：WebGPU 发送给 GPU，GPU 用着色器涂出来，画面变化" loading="lazy"></a><figcaption>图 3：从按下按钮到画面变化。按编号的顺序进行</figcaption></figure>
+<ol><li>浏览器把点击送过来。宿主把事件的种类和坐标变成数值，调用 Wasm 的 1 个函数</li><li>在 Wasm 里，查出点中了哪个按钮，调用 <code>bump()</code>。这里还不画，只是请求在下一帧重画</li><li>到了可以改写画面的时间，浏览器会来通知。宿主把种类换成“帧”，调用同一个函数</li><li>在 Wasm 里调用 <code>view()</code>，计算布局，把要画的东西排进内存。矩形、文字、阴影，都是同样形状的数据</li><li>排完之后，一起交出去：“往 3 号缓冲区，从内存的这个位置开始、这么长”和“把排好的东西全部画出来”</li><li>宿主把编号变回对象，调用 WebGPU，GPU 把画面涂出来</li></ol>
+<aside class="note"><p><strong>什么是帧</strong> 把画面重画 1 次。普通的屏幕 1 秒重画 60 次，所以 1 帧能用的时间是 16.7 毫秒。</p></aside>
+<p>起作用的是 5。跨过 Wasm 和 JavaScript 的边界，不是按部件，而是 1 帧合在一起的 1 批。画面上有多少矩形和文字，调用的次数都不会增加。实际数了一下，要画的东西 100 个左右的画面，和超过 1,000 个的画面，绘制用的调用次数是一样的。</p>
+<p>用这种做法，让打开了 1 万行文件的编辑器滚动，在浏览器里 1 帧花的时间平均是 4.49 毫秒。测法明天再写。没有和用 DOM 做的同样画面比较过，所以还不能说到“比浏览器的普通绘制更快”这一步。能说的是：决定画面速度的，不再是浏览器内部的机制，而是自己的代码了。</p>
+<p>而且，“交出去的只有编号，以及位置和长度”这个约定，它的形状在浏览器之外也能原样使用。这一点在扩展到 6 个平台的时候起了作用。</p>
+<h2 id="sec-6">全部像素自己画，和 Zed 的 GPUI 是同样的思路</h2>
+<p>让同一个应用在多个平台上运行的方法，大致分为 3 种。</p>
+<ul><li>内部带一个浏览器，用 HTML 做画面（Electron 等）</li><li>用共通的写法调用各个 OS 自带的按钮和输入框（React Native 等）</li><li>画面的像素全部由自己让 GPU 画出来（Flutter 等）</li></ul>
+<p>Almide UI 是第 3 种。这条路不是 Almide UI 开辟的。把画面全部自己画、从手机到桌面再到浏览器都以同样的外观运行，把这种做法变成被广泛使用的形式的，是 Flutter。编辑器 Zed 使用的 Rust 写的 UI 框架 GPUI，让我们看到了：把整个 UI 交给 GPU 来画，作为编辑器也能跑得足够快。Almide UI 从这 2 者学到了很多。</p>
+<p>不过，Almide UI 并不是 GPUI 的移植。出发点如前面所写，是浏览器。前身 ceangal 是 2026 年 5 月开始做的。10 月初，保持 Wasm 的约定的形状不变，把它重新做成了面向 6 个平台的东西。iOS 和 Android 从重做的那一天起就在里面。</p>
+<p>GPUI 那边，能在浏览器里运行是同一年的 2 月，比这边早。另一方面，GPUI 加入对 iOS 的支持是 10 月中旬，和 Almide UI 的重做几乎是同一时期。Android 目前只有 Almide UI 支持。我觉得比较贴切的说法是：两边是从不同的路去看同一片风景。</p>
+<p>构造上最接近的是 GPUI。两者都用自己的绘制让 GPU 画出整个 UI，在浏览器里也都以 Wasm 运行。能运行的地方也大幅重叠。不同的是编写的语言，以及是否由 1 个 CLI 一直负责到 Android 和制作上架应用商店的包。</p>
+<p class="tcap"><strong>表 2：Almide UI 和 GPUI</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>Almide UI</th><th>GPUI</th></tr></thead><tbody><tr><td>编写的语言</td><td>Almide</td><td>Rust</td></tr><tr><td>运行的地方</td><td>Web、iOS、Android、macOS、Windows、Linux</td><td>macOS、Windows、Linux、FreeBSD、Web（Wasm）。iOS 是实验性的</td></tr><tr><td>绘制</td><td>自己的绘制。原生用 wgpu，浏览器用 WebGPU</td><td>自己的绘制。按平台分别使用 Metal、DirectX 11、wgpu</td></tr></tbody></table></div>
+<aside class="note"><p><strong>什么是 wgpu</strong> 一个 Rust 的库，用和 WebGPU 同样形状的指令，就能使用 Mac、Windows、Linux、iPhone、Android 的 GPU。</p></aside>
+<p>全部自己画，工夫会增加。按钮的外观、文字的排法、光标的闪烁，全都要由这边来承担。作为交换，不管在哪里运行，外观都一样，动起来也一样。也就是说，第 19 天和第 20 天写的“把原生和 Wasm 的输出比到 1 个字节”的思路，可以扩展到画面上。把浏览器和原生画出的画面按像素比较的检查，实际上就在 CI 里运行。在本地的 Mac 上跑同样的检查，编辑器和演示的 7 个场景，每一个不同的像素都是 0 个。怎么比较的，明天详细写。</p>
+<p>自己承担的东西里，费工夫的是文字。</p>
+<ul><li>按文字的种类选择字体（希腊字母、西里尔字母、阿拉伯文字、希伯来文字、泰文、印度的文字、日语、彩色表情符号）</li><li>像阿拉伯文字和印度的文字那样，字形随前后文字变化的文字，要正确地连起来。结果是和广泛使用的文字排版库 HarfBuzz 对照来确认的</li><li>从右往左写的文字和从左往右写的文字混在一起的行，要按 Unicode 的规定排列，并且能编辑</li></ul>
+<p>画面的结构也交给了读屏软件。Mac 和 iPhone 的 VoiceOver、Android 的 TalkBack、浏览器的读屏，都能读出按钮的名字和角色。这是因为，自己画像素的话，OS 的部件原本带着的“这是按钮”这一信息就消失了，需要另外交出去。</p>
+<h2 id="sec-7">1 份源码能在 6 个 OS 上运行，是因为和 OS 的往来只用数值</h2>
+<p>在浏览器里运行的 UI，是怎么扩展到 6 个平台的？做的事情是：把和刚才的 JavaScript 宿主同样的约定，用 Rust 再实现 1 个。整体画在了图 4 里。</p>
+<figure><a href="../images/almide-advent-2026-day21-stack.zh-CN.png"><img src="../images/almide-advent-2026-day21-stack.zh-CN.png" alt="Almide UI 的结构图。最上面的绿色框是客体，是用 Almide 写的部分：应用、负责布局、部件和文字排版的 almide_ui、负责绘制的 snaidhm。它下面的深蓝色带是和宿主的约定，排着 GPU、窗口和事件、文字输入、读屏、存储、通信、文件、剪贴板、在 Playground 里运行程序用的函数。跨过边界的只有整数和小数。再往下分成左右两边。左边的蓝色框是浏览器，应用是 Wasm。从 JavaScript 的宿主出发，绘制走向 WebGPU，日语输入和读屏走向看不见的 DOM，浏览器内部的 WebGPU 实现把它转换成 OS 的 GPU API。右边的橙色框是原生，应用是原生代码。从 Rust 的宿主出发，GPU 走向 wgpu，窗口和输入走向 winit，读屏走向 AccessKit。wgpu 按 OS 使用不同的 API：macOS 和 iOS 上是 Metal，Windows 上是 DirectX 12 或 Vulkan，Linux 和 Android 上是 Vulkan 或 OpenGL ES。读屏是 macOS 和 iOS 的 VoiceOver、Android 的 TalkBack。最下面的紫色带是 GPU 实物，不管走哪条路，最后运行的都是 snaidhm 的同一个着色器" loading="lazy"></a><figcaption>图 4：Almide UI 的结构。从应用到 GPU</figcaption></figure>
+<p>最上面的绿色框，全部是用 Almide 写的：应用、负责布局、部件和文字排版的 <code>almide_ui</code>、负责绘制的 <code>snaidhm</code>。在 Web 上这些整个变成 Wasm，在其他平台上变成原生代码。</p>
+<p>它的下面分成 2 条路。两边都是宿主，负责打开窗口、向 GPU 发送指令、接收键盘和触摸这些因平台而异的工作。</p>
+<ul><li><strong>浏览器这条路（左）</strong>：JavaScript 的宿主把绘制交给 WebGPU。为了日语输入和读屏，放了一个在画面上看不见的 DOM。把 WebGPU 转换成 OS 的 GPU API，是浏览器的工作</li><li><strong>原生这条路（右）</strong>：Rust 的宿主把 GPU 交给 wgpu，把窗口和输入交给 winit，把读屏交给 AccessKit。wgpu 按 OS 分别使用 GPU 的 API：macOS 和 iOS 上是 Metal，Windows 上是 DirectX 12 或 Vulkan，Linux 和 Android 上是 Vulkan 或 OpenGL ES</li></ul>
+<p>而且，不管走哪条路，最后在 GPU 上运行的，都是 <code>snaidhm</code> 持有的同一个着色器。Almide UI 没有自己写的，是 wgpu、winit、AccessKit、浏览器的 WebGPU 这些与 OS 和 GPU 交界处的部件。那里依靠的是各自领域里长期打磨出来的东西。</p>
+<aside class="note"><p><strong>什么是 Metal、DirectX 12、Vulkan、OpenGL ES</strong> OS 为使用 GPU 而准备的指令体系。Apple 的机器以 Metal 为主，Windows 以 DirectX 为主，Linux 和 Android 以 Vulkan 和 OpenGL ES 为主。wgpu 把这些差别归成 1 种形式呈现出来。</p></aside>
+<aside class="note"><p><strong>什么是 winit、AccessKit</strong> 两者都是 Rust 的库。winit 在各个 OS 上打开窗口并接收输入，AccessKit 把画面的结构交给各个 OS 的读屏机制。</p></aside>
+<p>2 者之间的约定，只有一份固定的函数清单。里面排着 GPU、窗口和事件、文字输入、读屏、剪贴板、存储、通信、文件，以及在 Playground 里运行程序用的函数。并且规定，可以跨过这条边界的只有整数和小数。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-operator">@</span><span class="tok-function">extern</span><span class="tok-operator">(</span><span class="tok-variable">wasm</span><span class="tok-operator">,</span> <span class="tok-string">"gpu"</span><span class="tok-operator">,</span> <span class="tok-string">"create_buffer"</span><span class="tok-operator">)</span>
+<span class="tok-operator">@</span><span class="tok-function">extern</span><span class="tok-operator">(</span><span class="tok-variable">rust</span><span class="tok-operator">,</span> <span class="tok-string">"crate::gpu"</span><span class="tok-operator">,</span> <span class="tok-string">"create_buffer"</span><span class="tok-operator">)</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">create_buffer</span><span class="tok-operator">(</span><span class="tok-variable">size</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">usage</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-variable">_</span></code></pre>
+<p>在 1 个函数上，并排写出 Wasm 时的调用目标和原生时的调用目标。参数和返回值都是 <code>Int</code>。正如在浏览器那里看到的，GPU 的缓冲区这类属于对方的东西用编号（整数）来指，字符串和字节序列用“从内存的哪里开始、多少字节”这 2 个数来传。宿主向应用返回数据时，也是应用先准备好容器，宿主往里面写。宿主不会分配应用的内存。</p>
+<p>这个形状，正是 Wasm 原本和外部往来时的形状本身。因为 Wasm 的函数能往来的，原本就只有数值。我把它原样套用到了原生上。多亏这样，浏览器用的 JavaScript 宿主和原生用的 Rust 宿主，能遵守完全相同的约定。即使 Almide 的编译器在内存里排列数据的方式变了，这个约定也不变。</p>
+<p>这份函数清单集中在 1 个文件里，并用检查来确认每个宿主是否全部实现了。</p>
+<h2 id="sec-8">在 Playground 里，把用户的应用作为 Wasm 运行</h2>
+<p>图 4 里原生的 Rust 宿主，还有 1 个任务：在原生的 Playground 里，运行用户写的应用。</p>
+<p>在 Mac 或 iPhone 的 Playground 里按下“Run”，嵌入 Playground 的 Almide 编译器会把写好的代码变成 Wasm。然后在 Playground 里的 Wasm 运行环境上运行它。如果写的代码是带画面的应用，那个画面也会出现在 Playground 里。</p>
+<p>这里，刚才的约定起了作用。用户的应用是 Wasm，所以会调用和在浏览器里时同样的函数。Playground 只是接下这些调用，交给自己正在用的同一个 Rust 宿主。运行应用的机制，不用按平台分别去做了。</p>
+<p>运行环境选了 wasmi，它不用 JIT，而是解释执行 Wasm。因为 iPhone 的应用不允许使用在运行中生成机器码并执行的 JIT。6 个平台可以用同一个运行环境，停止按钮、1 次事件能用的计算量上限，也能用同样的机制做出来。</p>
+<aside class="note"><p><strong>什么是 JIT</strong> 一边执行程序，一边当场把它转换成机器码来加快运行的方法。在 iPhone 上，不允许应用自己生成机器码并执行。</p></aside>
+<p>从 Wasm 开始的约定，扩展到了浏览器，扩展到了原生，最后变成了在原生应用里再一次把 Wasm 请进来的形式。开头的 6 张画面，就是这一切在同一个约定上运行的样子。</p>
+<h2 id="sec-9">不用 Almide 的人，也许能带走的东西</h2>
+<p>我想，在 Web、手机和桌面上发布同一个应用的人很多。Electron、Tauri、React Native、Flutter、Capacitor，工具虽然不同，烦恼却很相似：各个平台的桥接代码一点一点地错开，发布到 Web 的文件不知不觉变胖，出现只在某 1 个平台上不能用的功能，等等。把在 Almide UI 里做的事整理成用哪种工具都能试的形式，是下面 5 个。</p>
+<h3>1. 把桥接函数写在 1 个文件里，让机器确认所有平台都实现了</h3>
+<p>在 Almide UI 里，应用和宿主之间的函数全部集中在 1 份 JSON 清单里。检查用的脚本确认清单里的函数在浏览器用的 JavaScript 和原生用的 Rust 两边都有，Rust 那边连参数和返回值的类型都会对照。只要少 1 个，CI 就会失败，所以不会留下“只有 iOS 还没有的函数”。</p>
+<p><strong>试法：</strong> Tauri 的话是 command，React Native 的话是原生模块，Flutter 的话是 MethodChannel 的方法，把这些名字全部写到 1 个 JSON 里。写一个几十行的脚本，从各个平台的实现文件里找这些名字。有找不到的名字就判为失败，放进 CI。定下规矩：添加新的桥接时，先在 JSON 里加 1 行。</p>
+<h3>2. 跨过边界的值，只用数值和“位置和长度”</h3>
+<p>把字符串或对象传到边界的另一边，每次都要做转换，换了语言或库的时候，传递方式的约定也会跟着变。Almide UI 让跨过边界的只有整数和小数。字符串和字节序列用“从内存的哪里开始、多少字节”来传，从宿主接收数据时，容器也由应用一侧准备。分配和释放内存的始终只有应用，所以不会跨着语言为“由谁来释放”而犹豫。</p>
+<p><strong>试法：</strong> 把 1. 的清单里参数和返回值的类型写出来，给不是数值的做上记号。从中选 1 个 1 秒内被调用很多次的（每次绘制、每次按键都会调用的），不再转成 JSON 来传，改写成用字节序列和长度来传的形式。测量改写前后 1 次调用花的时间。</p>
+<h3>3. 先在限制最严的平台上跑起来</h3>
+<p>Almide UI 是从只能在浏览器里运行的 UI 开始的。浏览器里的 Wasm，能和外部往来的只有数值。因为约定是按这个限制做的，所以能原样扩展到原生。反过来就行不通，因为以原生的自由为前提做出的约定，带不到浏览器里。iPhone 上不能用 JIT，也成了从一开始就在所有平台上选同一个运行环境（wasmi）的理由。</p>
+<p><strong>试法：</strong> 下一个要加的功能，先在限制最严的平台上跑起来：浏览器、iPhone、内存少的 Android 设备等。把在那里跑通的形式带到其他平台。这样就不用事后背上“别处都能用，只有这里不能用”的问题。</p>
+<h3>4. 给发布到 Web 的文件大小设上限，用 CI 守住</h3>
+<p>starter 应用的 Wasm 约 175 KB。Almide UI 把每个应用的大小上限和启动时间的上限（1.5 秒）写在文件里，每次构建都确认。超过上限的改动，即使是加了功能的，也会在 CI 被拦下。像支持印度的文字让 Wasm 增加了约 45 KB 那次一样，提高上限时，会把理由留在设计记录里。</p>
+<p><strong>试法：</strong> 每次构建都记录发布到 Web 的文件（JavaScript 的 bundle、Wasm、字体）的大小。把上限定在比现在的大小稍高一点的地方，写进 JSON，超过了就让 CI 失败。文件变小了，就把上限调低。定下规矩：只有调高的时候，要在 PR 里写理由。</p>
+<h3>5. 用自己的框架，做最难的应用</h3>
+<p>Playground 是 Almide UI 的应用。它是写代码的地方，所以代码编辑器、日语输入、内嵌的编译器、停止程序的按钮都需要。作为框架的样例，它属于最重的一类。因为是自己做出来、每天在用，框架就一直在以最重的用法接受检验。</p>
+<p><strong>试法：</strong> 用正在做的库或框架，不做 Todo 那样的样例，而是做 1 个团队每天要用的工具。最好是有文本编辑、有很长的列表、要用网络的东西。遇到麻烦的地方，不在工具那一侧绕过去，而是作为库的 Issue 记录下来。</p>
+<h2 id="sec-10">风景从约定展开</h2>
+<p>带画面的应用，对 Almide 来说曾是很远的地方。在编译器生成的 Wasm 和浏览器、手机的画面之间，有 GPU、文字、输入、读屏等许多因平台而异的东西。</p>
+<p>我认为，Almide UI 之所以能填上这中间的部分，是因为把边界做得很小、只用数值。约定小，那么增加 1 个宿主，确认全部宿主都遵守约定，就都成了够得着的工作。</p>
+<p>明天是“在 GPU 之前全部自己计算，画面就一个像素也不会偏”。</p>
+<details><summary>测量的条件（给想确认数字、想自己重新测的人）</summary>
+<p>图 1 是 Almide UI 的 CI 在各个平台上启动 Playground 截下的画面。Web、macOS、Linux、Windows、Android 是同一天 main 上的运行，iOS 是在那之前的运行的。</p>
+<p>Wasm 的大小，是在 Mac 上构建与 <code>almdui new</code> 相同的 starter 应用，并和面向 Web 的构建一样用 wasm-opt 的 <code>-Oz --converge</code> 处理后的值。gzip 是 <code>gzip -9</code>。Todo 应用用同样的步骤是 199,066 字节。</p>
+<p>大小和启动时间的上限在 <code>tests/perf/budgets.json</code>。表 1 对应的是 <code>almide_ui/src/</code> 和 <code>snaidhm/src/</code> 的 <code>.almd</code> 文件、<code>almide_ui/native/</code> 和 <code>snaidhm/native/</code> 的 Rust、<code>hosts/web/</code> 的 JavaScript、<code>apps/playground/</code> 的 <code>.almd</code> 和 Rust。约定的函数清单是 <code>abi/manifest.json</code>，确认所有宿主是否都实现了的检查是 <code>tests/abi_conformance.mjs</code>，约定的文档是 <code>docs/abi.md</code>。</p>
+<p>像素的比较，是在 Apple M4 Pro 的 Mac 上跑 Almide UI 的 <code>tests/pixel/run.mjs</code> 的结果。浏览器是无头 Chrome 的 WebGPU，原生是 wgpu，包括编辑器的 4 个场景和演示的 3 个场景。1 帧的时间（平均 4.49 毫秒）也是同一个检查的值，是让 1 万行的文件用 120 帧滚动时的。</p>
+<p>跨过边界的调用次数，是在浏览器的宿主（<code>hosts/web/host.js</code>）交给 Wasm 的函数上 1 个 1 个地插入计数的处理，在同样的无头 Chrome 里，数了有绘制的最后一帧。无论是演示应用的画面（要画的东西 129 个），还是滚动了 1 万行的编辑器画面（要画的东西 1,193 个），和 GPU 有关的调用都是 10 次。启动后的第一帧，以及把第一次出现的文字的形状发送给 GPU 的帧，会比这个多。向读屏交出画面结构的调用，没有算进这个数里。</p>
+<p>GPUI 这边，依据的是 GPUI 仓库（zed-industries/gpui）的 README 和那里按平台列出的实现清单。时期依据的是：让 GPUI 支持浏览器的 Zed 的拉取请求 #50228（2026 年 2 月 26 日）和支持 iOS 的 #63068（10 月 14 日）、创建 ceangal 仓库（almide-graphics/ceangal）的日子（5 月 13 日）、决定重做成 6 个平台的 Almide UI 的 <code>docs/adr/0004-mobile-hosts.md</code>（10 月 4 日）。选 wasmi 作为运行环境的理由和测量，在 Almide UI 的 <code>docs/adr/0003-wasm-runtime.md</code> 里。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day20/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day21">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>
