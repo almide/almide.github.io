@@ -1,0 +1,316 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>在 GPU 之前全部自己计算，画面就一个像素也不会偏 — Almide</title>
+<meta name="description" content="Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。在这个日历里，奇数日写整体的话题和故事，偶数日写之前尝试过的记录和深入解析。今天是偶数日，从编译器这一侧来写：昨天介绍的 UI 框架 Almide UI 的画面，为什么在浏览器和原生上会一样。机制会和同样把画面全部自己画的 Flutter 并排着说明。">
+<meta property="og:title" content="在 GPU 之前全部自己计算，画面就一个像素也不会偏">
+<meta property="og:description" content="Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。在这个日历里，奇数日写整体的话题和故事，偶数日写之前尝试过的记录和深入解析。今天是偶数日，从编译器这一侧来写：昨天介绍的 UI 框架 Almide UI 的画面，为什么在浏览器和原生上会一样。机制会和同样把画面全部自己画的 Flutter 并排着说明。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day22/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day22/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day22">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day22/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day22/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day22/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day22/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day22" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day22/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 22 天 · 2026 年 12 月 22 日</span></p>
+    <h1>在 GPU 之前全部自己计算，画面就一个像素也不会偏</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 22 天。</p>
+<p>Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。在这个日历里，奇数日写整体的话题和故事，偶数日写之前尝试过的记录和深入解析。今天是偶数日，从编译器这一侧来写：昨天介绍的 UI 框架 Almide UI 的画面，为什么在浏览器和原生上会一样。机制会和同样把画面全部自己画的 Flutter 并排着说明。</p>
+<aside class="note"><p><strong>什么是 Wasm（WebAssembly）</strong> 一种程序格式，可以在浏览器或服务器上运行，不用在意 OS 和 CPU 的差别。</p></aside>
+<aside class="note"><p><strong>什么是原生可执行文件</strong> 为某个 OS 和 CPU 翻译成机器码的程序。Mac 上的直接在 Mac 上运行，Linux 上的直接在 Linux 上运行。</p></aside>
+<p>Almide UI 的浏览器版和原生版，是靠不同的编译器生成的、不同的机器码在运行。</p>
+<ul><li>浏览器版：Almide 的编译器直接输出 Wasm，浏览器的 V8 一边执行一边把它转成机器码</li><li>原生版：Almide 的编译器输出 Rust 源码，rustc 和 LLVM 在构建时把它转成机器码</li></ul>
+<p>2 者共享的，只到类型检查和中间表示为止。我把这 2 者交给 GPU 的字节全部记录下来，做了比较。</p>
+<p class="tcap"><strong>表 1：浏览器版和原生版交给 GPU 的内容的比较</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>场景</th><th class="r">比较的写入</th><th class="r">只有一边有的</th><th class="r">不同的像素</th></tr></thead><tbody><tr><td>编辑器：输入</td><td class="r">92</td><td class="r">0</td><td class="r">0</td></tr><tr><td>编辑器：日语转换中</td><td class="r">91</td><td class="r">0</td><td class="r">0</td></tr><tr><td>编辑器：选择和撤销</td><td class="r">91</td><td class="r">0</td><td class="r">0</td></tr><tr><td>编辑器：滚动 1 万行</td><td class="r">89</td><td class="r">0</td><td class="r">0</td></tr><tr><td>演示：刚启动</td><td class="r">84</td><td class="r">0</td><td class="r">0</td></tr><tr><td>演示：点击后</td><td class="r">85</td><td class="r">0</td><td class="r">0</td></tr><tr><td>演示：2 倍分辨率</td><td class="r">85</td><td class="r">0</td><td class="r">0</td></tr></tbody></table></div>
+<p>7 个场景里，交给 GPU 的内容 1 个字节都没有不同。画面的像素也 1 个都没有不同。</p>
+<p>会一样，并不是理所当然的。走到这一步之前，2 条路线的答案不一致过很多次。今天写其中的 3 件，以及为了对齐答案而付出的代价 1 件，一直下到指令这一级。</p>
+<ul><li>Wasm 这边的四舍五入，把 0.49999999999999994 变成了 1</li><li>原生这边的矩阵乘法里，有一条把乘法和加法 1 次做完的指令</li><li>因为要守住加法的顺序，LLVM 的向量化会变成另一种形式</li><li>LLVM 的循环展开把减法的累计弄坏了。这个用 8 行 Rust，在读者自己的机器上也能复现</li></ul>
+<p>今天按下面的顺序写。</p>
+<ol><li>和 Flutter 是同样的方针，语言交界的位置不同</li><li>2 条路线在类型检查之后分开</li><li>规范把答案定为 1 个的运算，可以分别实现</li><li>不一致 1：用加法来做四舍五入，0.49999999999999994 就会变成 1</li><li>不一致 2：把 <code>a * b + c</code> 合并成 1 条指令，最后一位就会变</li><li>对齐的代价：守住加法的顺序，向量化的形式就会变</li><li>不一致 3：LLVM 的循环展开把减法的累计弄坏了</li><li>语言的规则够不到 GPU 里面</li><li>用来分辨 2 个实现的输入表</li><li>不用 Almide 的人，也能在自己的代码里试的 5 个步骤</li></ol>
+<h2 id="sec-1">和 Flutter 是同样的方针，语言交界的位置不同</h2>
+<p>把画面的像素全部自己画，这个方针和 Flutter 相同（第 21 天）。不同的是，用来画的计算用哪种语言写、交给哪个编译器。并排画在了图 1 里。</p>
+<figure><a href="../images/almide-advent-2026-day22-arch.zh-CN.png"><img src="../images/almide-advent-2026-day22-arch.zh-CN.png" alt="把 Flutter 和 Almide UI 的结构左右并排的图。行从上到下是：部件和布局、排列文字并涂出形状、画图形的准备、调用 GPU。左边的 Flutter，最上面的框架是 Dart，它下面有一条红色虚线“语言的交界（dart:ui）”。从那里往下是引擎，用 C++。排列文字的是 SkParagraph 和 HarfBuzz，涂出形状的是 Skia，处理字体的部件每个 OS 各不相同。图形由 Impeller 负责，路径在 CPU 上分成三角形，着色器在构建引擎时已经全部编译好。GPU 是 Metal、Vulkan、OpenGL ES，Web 上由编译成 Wasm 的 Skia 用 WebGL 来画。右边的 Almide UI，上面 3 行全部是 Almide 的代码。生成视图树并决定大小和位置，读取字体文件并一直计算到 0 到 255 的浓度，把要画的东西按每个 80 字节排好。着色器只有 1 个，在应用启动时编译。它下面有一条红色虚线“语言的交界（只用数值的约定）”，只有最下面的宿主是 Rust 和 JavaScript。宿主把收到的字节写进 GPU，发出绘制的指令" loading="lazy"></a><figcaption>图 1：Flutter 和 Almide UI 的结构。红色虚线是切换到另一种语言、另一个编译器的地方</figcaption></figure>
+<p>Flutter 分成 2 层。应用直接使用的框架，是用 Dart 写的。它组装部件，决定大小和位置，生成在哪里画什么的清单。它下面的引擎，大部分是 C++。排列文字的计算，把文字和图形变成像素的处理，都在引擎这一侧。框架通过 <code>dart:ui</code> 这个接口，把工作交给引擎。</p>
+<p>Almide UI 没有这条交界。部件、布局、排列文字的计算、涂出文字形状的计算、生成要画的东西的清单的地方，都是 Almide 的代码。着色器的源码，也作为字符串放在 Almide 的代码里。切换到别的语言，是在调用 GPU 之前的那一刻。从那里往后的宿主，原生上用 Rust 写，浏览器上用 JavaScript 写。宿主把收到的字节写进 GPU，发出绘制的指令。跨过交界的值，只有数值（第 21 天）。</p>
+<aside class="note"><p><strong>什么是框架和引擎</strong> Flutter 官方说明里的叫法。应用直接使用的 Dart 那一层是框架，在它下面负责绘制和文字处理的那一层是引擎。</p></aside>
+<aside class="note"><p><strong>什么是 Impeller、Skia</strong> Impeller 是 Flutter 现在的绘制引擎。Skia 是在那之前就在使用的绘制库，文字处理和 Web 版现在也还在用它。</p></aside>
+<aside class="note"><p><strong>什么是着色器、WGSL</strong> 着色器是在 GPU 上运行的小程序。WGSL 是在浏览器的 GPU 标准（WebGPU）里写着色器的语言。</p></aside>
+<aside class="note"><p><strong>什么是 Metal、Vulkan、OpenGL ES、WebGL、WebGPU</strong> 程序调用 GPU 用的接口。能用哪些，因 OS 和浏览器而不同。wgpu 是一个 Rust 的库，让和 WebGPU 同样形状的函数能在原生的 GPU 上使用。</p></aside>
+<p>同样的工作由哪里来做，整理在表 2 里。</p>
+<p class="tcap"><strong>表 2：同样的工作，在 Flutter 和 Almide UI 里分别由哪里来做</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>工作</th><th>Flutter</th><th>Almide UI</th></tr></thead><tbody><tr><td>部件树</td><td>框架（Dart）。持有部件（Widget）、元素（Element）、渲染对象（RenderObject）这 3 棵树，元素树跨帧保留</td><td>Almide 的代码。每个有变化的帧都重新生成视图树</td></tr><tr><td>排列文字</td><td>引擎（C++）。SkParagraph、HarfBuzz、ICU</td><td>Almide 的代码。结果和 HarfBuzz 对照来确认</td></tr><tr><td>把文字的形状变成浓度</td><td>引擎（C++）。Skia 在 CPU 上涂出来，攒在 1 张图像里。处理字体的部件每个 OS 各不相同：Apple 的 OS 是 CoreText，Android 和 Linux 是 FreeType，Windows 是 DirectWrite</td><td>Almide 的代码。在 CPU 上涂出来，攒在 1 张图像里。在哪个 OS 上都是同一份代码</td></tr><tr><td>画图形</td><td>引擎（Impeller）。路径在 CPU 上分成三角形。在桌面上，也有用到边缘的距离的公式来涂矩形和圆角矩形的路线</td><td>着色器用到边缘的距离的公式，涂出圆角矩形、边框、阴影</td></tr><tr><td>着色器</td><td>不到 50 个。用 GLSL 写，在构建引擎时，面向 Metal、Vulkan、OpenGL ES 全部编译好</td><td>1 个。用 WGSL 写，在应用启动时编译。Chrome 里由 Tint 编译，原生上由 naga 编译</td></tr><tr><td>GPU 的接口</td><td>Metal、Vulkan、OpenGL ES。Web 上由编译成 Wasm 的 Skia 用 WebGL 来画</td><td>浏览器是 WebGPU，原生是 wgpu</td></tr><tr><td>线程</td><td>UI 线程生成要画的内容的清单，光栅线程让 GPU 画出来</td><td>用 1 个线程，从计算一直做到调用 GPU</td></tr></tbody></table></div>
+<p>也有相似的地方。在 CPU 上把文字涂出来攒在 1 张图像里，让 GPU 贴上那张图像的一部分，这种做法两边都一样。不同体现在下面 3 点上。</p>
+<h3>文字的像素由谁决定</h3>
+<p>在 Flutter 里，处理字体的部件每个 OS 各不相同。Flutter 的 API 文档，关于把画面和基准图像比较的测试，是这样写的：在 Windows 上用字体生成的基准图像，很可能和在别的 OS 上生成的不一样。</p>
+<p>在 Almide UI 里，从读取字体文件的地方到算出浓度的地方，都是 Almide 的代码。没有随 OS 更换的部件。同一个文字会不会变成同样的浓度，只取决于 Almide 的编译器是否给出同样的计算结果。</p>
+<h3>绘制的部分经过哪个编译器</h3>
+<p>Flutter 的引擎，是把 1 份 C++ 源码按平台分别构建出来的东西。在 Web 上，Dart 的代码变成 JavaScript 或 Wasm，引擎则另外加载编译成 Wasm 的 Skia。应用的代码和绘制的代码，用不同的语言写，经过不同的编译器。</p>
+<p>在 Almide UI 里，绘制的部分也是 Almide 的代码，所以和应用一起，作为 1 个程序来编译。这个编译器有 2 条路线。浏览器版走的是直接输出 Wasm 的路线，原生版走的是经过 Rust 和 LLVM 的路线。涂出文字形状的计算、布局、要画的东西的清单，都要经过这 2 条。</p>
+<h3>相应地，能画的东西很窄</h3>
+<p>Flutter 的引擎是通用的 2D 绘制引擎。它有任意的路径、旋转和变形、模糊、颜色叠加方式的切换。</p>
+<p>Almide UI 让 GPU 画的，只有填充矩形、边框、文字、图像、阴影这 5 种。矩形可以把角做圆，但没有旋转。任意的图形，先在 CPU 上变成图像再贴上去。1 帧里交给 GPU 的，是每个 80 字节的“要画的东西”的序列，以及新出现的文字的图像。如果是演示刚启动的画面，序列是 129 个，文字的图像是 80 张。</p>
+<p>虽然窄，但决定画面的计算全部在 1 种语言里面。而且，这全部都要经过 2 个不同的编译器。2 条路线只要有 1 处给出不同的答案，浏览器和原生的画面就会偏。从这里开始，是编译器的话题。</p>
+<h2 id="sec-2">2 条路线在类型检查之后分开</h2>
+<p>图 2 是这 2 条路线。</p>
+<figure><a href="../images/almide-advent-2026-day22-routes.zh-CN.png"><img src="../images/almide-advent-2026-day22-routes.zh-CN.png" alt="2 条路线的图。上面的绿色框是共同的部分，从 Almide 的源码（涂出文字的形状、决定文字的位置、做布局）到语法分析、类型检查、中间表示。从那里分成左右两边。左边的蓝色框是浏览器版，顺序是：直接输出 Wasm、用 wasm-opt 缩小、V8 转成机器码。四舍五入变成由向下取整、减法、绝对值、比较、复制符号组合起来的步骤。右边的橙色框是原生版，顺序是：输出 Rust 源码、rustc 和 LLVM 转成机器码、CPU 直接执行。四舍五入变成 1 条 CPU 指令（frinta）。两边都通向下面那条带“交给 GPU 的字节”，在 7 个场景里内容 1 个字节都没有不同" loading="lazy"></a><figcaption>图 2：同一份源码，经 2 条路线变成机器码</figcaption></figure>
+<aside class="note"><p><strong>什么是 V8</strong> Chrome 里的执行引擎。一边执行 JavaScript 和 Wasm，一边把它们转换成机器码。</p></aside>
+<aside class="note"><p><strong>什么是 LLVM</strong> 很多语言的编译器在生成机器码的最后阶段使用的共通部件。Rust 的编译器（rustc）也使用 LLVM。</p></aside>
+<aside class="note"><p><strong>什么是中间表示</strong> 编译器在源码和机器码之间使用的内部形式。把通过了类型检查的程序转成这种形式之后，再生成面向各个输出目标的代码。</p></aside>
+<p>浏览器版的路线上，没有 LLVM。Almide 的编译器自己把 Wasm 的指令 1 条 1 条排出来。原生版的路线上，没有 V8。这 2 个是制作的人和制作的方法都不同的编译器。</p>
+<p>作为经过这 2 条路线的计算的例子，来看涂出文字形状的代码。它从字体文件读出文字的轮廓，计算轮廓的线把每个像素盖住了多少，变成 0 到 255 的浓度。核心是这样的计算。</p>
+<pre data-title="output" tabindex="0"><code>let dxdy = (x1 - x0) / (y1 - y0)
+let dy = float.min(fy + 1.0, y1) - float.max(fy, y0)
+let xnext = x + dxdy * dy
+let xaf = float.floor(xa)
+let xai = int.max(0, int.from_saturating(xaf))
+acc[row + xai] = acc[row + xai] + d - d * xmf</code></pre>
+<p>除法、乘法和加法、向下取整、从小数到整数的转换、取较小值的处理排在一起。全部是浮点数的计算。</p>
+<p>表 1 是把这个计算的结果在 GPU 之前取出来比较的。在浏览器里，Wasm 和 GPU 之间有 JavaScript 的宿主。在原生上，同样的角色由 Rust 的宿主承担。两边都要经过向 GPU 的缓冲区和纹理写入的函数，所以我在那里加了记录。浏览器会把同一个画面重画几次，所以写入的次数对不上。比较的是写入的内容的种类。一边写入的内容，连位置在内，另一边也一定有。</p>
+<h2 id="sec-3">规范把答案定为 1 个的运算，可以分别实现</h2>
+<p>不同的机器码能给出相同的答案，是因为这里用到的运算，大部分都由标准把答案定为了 1 个。</p>
+<p>浮点数的标准（IEEE 754）对加法、减法、乘法、除法、平方根规定：“把精确的答案舍入到最接近的值再返回”。能成为答案的值只有 1 个。向下取整、向上取整、四舍五入、到整数的转换、大小的比较，答案也都定为 1 个。Wasm 的规范也好，LLVM 也好，都遵守这个规定。没有定下来的，只有非数值（NaN）的位排列（第 19 天）。</p>
+<aside class="note"><p><strong>什么是 IEEE 754</strong> 规定浮点数的表示方法和计算的舍入方法的标准。几乎所有的 CPU 和语言都遵守它。</p></aside>
+<aside class="note"><p><strong>什么是双精度</strong> 浮点数里用 64 位表示的标准格式。十进制大约有 16〜17 位的精度。</p></aside>
+<p>我把涂出文字形状的函数，从 2 条路线的输出里反汇编出来，把同一个运算变成了哪条指令并排列出。</p>
+<aside class="note"><p><strong>什么是反汇编</strong> 把机器码或 Wasm 的字节序列，变回人能读的指令名。用来确认编译器实际输出了什么。</p></aside>
+<p class="tcap"><strong>表 3：同一个运算，在 2 条路线上变成哪条指令</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Almide 的代码</th><th>浏览器版（Wasm 的指令）</th><th>原生版（arm64 的指令）</th></tr></thead><tbody><tr><td><code>a + b</code>、<code>a - b</code></td><td><code>f64.add</code>、<code>f64.sub</code></td><td><code>fadd</code>、<code>fsub</code></td></tr><tr><td><code>a * b</code>、<code>a / b</code></td><td><code>f64.mul</code>、<code>f64.div</code></td><td><code>fmul</code>、<code>fdiv</code></td></tr><tr><td><code>float.floor(x)</code></td><td><code>f64.floor</code></td><td><code>frintm</code></td></tr><tr><td><code>float.ceil(x)</code></td><td><code>f64.ceil</code></td><td><code>frintp</code></td></tr><tr><td><code>int.from_saturating(x)</code> 的转换</td><td><code>i64.trunc_sat_f64_s</code></td><td><code>fcvtzs</code></td></tr><tr><td><code>float.min(a, b)</code></td><td>比较的组合</td><td><code>fcmp</code> 和 <code>fcsel</code></td></tr><tr><td><code>float.round(x)</code></td><td>没有指令，用步骤来做</td><td><code>frinta</code></td></tr></tbody></table></div>
+<p>上面 5 行只是名字不同，和标准里的同一个运算 1 对 1 地对应。所以，不同的编译器各自选指令，答案也相同。下面 2 行不是 1 对 1。</p>
+<p>利用这一点，运算可以分成 3 种。</p>
+<p class="tcap"><strong>表 4：运算的种类，和在 2 条路线上对齐的方法</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>运算的种类</th><th>例子</th><th>对齐的方法</th></tr></thead><tbody><tr><td>答案定为 1 个</td><td>四则运算、平方根、舍入、转换、比较</td><td>可以每条路线分别实现</td></tr><tr><td>规范留有余地</td><td>三角函数、求幂（Almide 的规则是误差在 1 ulp 以内）</td><td>所有路线共用 1 套步骤（第 19 天）</td></tr><tr><td>在语言之外</td><td>在 GPU 里运行的着色器</td><td>把想对齐的计算放在 GPU 之前（第 8 节）</td></tr></tbody></table></div>
+<aside class="note"><p><strong>什么是 ulp</strong> 在那个浮点数处能表示的最小刻度。“误差在 1 ulp 以内”，就是允许到精确答案两侧相邻的值为止。</p></aside>
+<p>第 1 种，从道理上讲什么都不做也会对齐。实际上并没有对齐。第一个例子是表 3 最下面那一行。</p>
+<h2 id="sec-4">不一致 1：用加法来做四舍五入，0.49999999999999994 就会变成 1</h2>
+<p><code>float.round</code> 舍入到最接近的整数。正好在一半的时候，向远离 0 的一方舍入（2.5 是 3，-2.5 是 -3）。</p>
+<p>arm64 的 CPU 有一条原样计算它的指令 <code>frinta</code>。原生版就是这 1 条指令。</p>
+<p>Wasm 没有同样的指令。Wasm 的 <code>f64.nearest</code> 是正好在一半时向偶数一方舍入的指令（2.5 是 2），答案不同。于是 Wasm 这边用 Almide 写的步骤来做四舍五入。最初的步骤是这样的。</p>
+<pre data-title="output" tabindex="0"><code>x 大于等于 0 时  floor(x + 0.5)
+x 为负时         ceil(x - 0.5)</code></pre>
+<p>这是常见的写法，但对 2 种输入会算错。</p>
+<p>第 1 种是 0.49999999999999994。它是紧挨在 0.5 下面的双精度值，精确地说是 0.5 − 2⁻⁵⁴。加上 0.5 得到的 1 − 2⁻⁵⁴，用双精度表示不了。能表示的两侧相邻值是 1 − 2⁻⁵³ 和 1，它正好在两者的正中间。在正中间的时候，规定向最后一位是 0 的一方舍入，所以加法的答案是 1.0。还没向下取整，加法就已经把它变成 1 了。</p>
+<p>第 2 种是 2⁵² 以上的奇数。到了这个大小，双精度能表示的值就只有整数。加上 0.5 的值又正好在两侧相邻值的正中间，被舍入到偶数的那个相邻值。输入动了 1。</p>
+<p>9 月，这个不一致被记录了下来。</p>
+<pre data-title="output" tabindex="0"><code>输入                    原生                  Wasm
+0.49999999999999994     0.0                   1.0
+-0.49999999999999994    -0.0                  -1.0
+4503599627370497.0      4503599627370497.0    4503599627370498.0</code></pre>
+<p>改过的步骤不加 0.5，而是量出小数部分。这是 Almide 标准库的源码。以 <code>prim.</code> 开头的函数，直接对应 1 条 Wasm 指令。</p>
+<pre data-title="output" tabindex="0"><code>fn __round_trunc(x: Float) -&gt; Float = {
+  let nonneg = prim.fge(x, 0.0)
+  if nonneg then prim.ffloor(x) else prim.fceil(x)
+}
+
+fn float_round(x: Float) -&gt; Float = {
+  let t = __round_trunc(x)
+  let diff = prim.fsub(x, t)
+  let frac = prim.fabs(diff)
+  let up = prim.fge(frac, 0.5)
+  let one = prim.fcopysign(1.0, x)
+  let m = if up then prim.fadd(t, one) else t
+  prim.fcopysign(m, x)
+}</code></pre>
+<p>这套步骤能说对所有输入都正确，是因为中间的计算没有一个会引起舍入。</p>
+<ul><li><code>t</code> 是把 <code>x</code> 向 0 的方向截断得到的整数。截断可以精确地计算</li><li><code>x - t</code> 可以精确地计算。因为要么 <code>x</code> 和 <code>t</code> 在同一个刻度上，要么 <code>x</code> 本来就是整数、差是 0</li><li>所以 <code>|x - t| &gt;= 0.5</code> 是用真正的小数部分在判定</li><li><code>t + 1</code>（为负则是 <code>t - 1</code>）也可以精确地计算。因为小数部分不是 0 的话，<code>x</code> 的大小比 2⁵² 小，这个范围里的整数全都能表示</li><li>最后复制 <code>x</code> 的符号。为的是让 <code>float.round(-0.4)</code> 和原生一样是 <code>-0.0</code></li></ul>
+<p>同一个函数，在 2 条路线上变成这样。这是浏览器版的 Wasm（为了好读，改了变量的名字，省掉了 1 个赋值）。</p>
+<pre data-title="output" tabindex="0"><code>(local.set $t
+ (select
+  (f64.floor (local.get $x))
+  (f64.ceil (local.get $x))
+  (f64.ge (local.get $x) (f64.const 0))))
+(f64.copysign
+ (select
+  (f64.add (local.get $t) (f64.copysign (f64.const 1) (local.get $x)))
+  (local.get $t)
+  (f64.ge
+   (f64.abs (f64.sub (local.get $x) (local.get $t)))
+   (f64.const 0.5)))
+ (local.get $x))</code></pre>
+<p>这是原生版（arm64）。</p>
+<pre data-title="output" tabindex="0"><code>frinta  d0, d0</code></pre>
+<p>x86-64 没有相当于 <code>frinta</code> 的指令。面向 x86-64，LLVM 把同一个运算变成下面的指令序列。</p>
+<pre data-title="output" tabindex="0"><code>andpd   xmm1 = x 的符号位
+orpd    xmm1 = 给 0.49999999999999994 加上 x 的符号后的值
+addsd   xmm1 = xmm1 + x
+roundsd xmm0 = 把 xmm1 向 0 的方向截断后的值</code></pre>
+<p>是先加再截断的形式，但加的不是 0.5，而是紧挨在 0.5 下面的 0.49999999999999994。让 Wasm 这边最初的步骤算错的那个值，LLVM 把它当作常数来用。不加 0.5 而加这个值，刚才那 2 种输入也会得到正确的答案。</p>
+<p>1 个运算有 3 个实现：1 条 CPU 指令、LLVM 组装的指令序列、用 Almide 写的步骤。标准把答案定为了 1 个，所以这 3 个必须对所有输入给出相同的答案。</p>
+<p>这个函数在通向画面的路线上。Almide UI 用 <code>float.round(x + g.x)</code> 把放置文字的 x 坐标变成整数的像素。</p>
+<p>算错的输入，只是双精度值里极小的一部分。喂入普通的输入来比较 2 条路线的检查，碰不到它们。要发现，就必须点名把那些输入喂进去。现在，包含上面那 3 个在内的输入清单，成了在两条路线上都运行的检查用的程序。</p>
+<p>同样的错误有先例。Java 的 <code>Math.round</code>，曾经规范本身就是 <code>floor(a + 0.5)</code>。0.49999999999999994 和很大的奇数这 2 种，分别作为 bug 被报告过。</p>
+<h2 id="sec-5">不一致 2：把 <code>a * b + c</code> 合并成 1 条指令，最后一位就会变</h2>
+<p>按照标准，<code>a * b + c</code> 要舍入 2 次。先舍入乘法的答案，再把它加上 <code>c</code> 的答案舍入一次。</p>
+<p>很多 CPU 有一条指令，只用 1 次舍入就做完这件事。这就是 FMA。</p>
+<aside class="note"><p><strong>什么是 FMA（fused multiply-add）</strong> 计算 <code>a * b + c</code> 时，不舍入乘法的答案就直接进行到加法，最后只舍入 1 次的指令。又快，也更接近数学上的答案。不过，最后一位有时会和舍入 2 次时不同。</p></aside>
+<p>编译器有时会把源码里写的乘法和加法，悄悄合并成 FMA。我在同一台 Mac 上，用 C 和 Rust 写了同一个式子，看了输出的指令。式子是刚才代码里的 <code>x + dxdy * dy</code>。</p>
+<p>这是 clang（开优化，其他保持默认）的输出。</p>
+<pre data-title="output" tabindex="0"><code>fmadd   d0, d1, d2, d0</code></pre>
+<p>这是 rustc（开优化）的输出。</p>
+<pre data-title="output" tabindex="0"><code>fmul    d1, d1, d2
+fadd    d0, d0, d1</code></pre>
+<p>clang 合并成 1 条指令，rustc 保持 2 条。也能造出答案会变的输入。令 a = 1 + 2⁻⁵²、b = 1 − 2⁻⁵³，<code>a * b</code> 的精确值是 1 + 2⁻⁵³ − 2⁻¹⁰⁵，舍入后正好是 1.0。再从中减去 1。</p>
+<p class="tcap"><strong>表 5：<code>a * b - 1.0</code> 的答案（a = 1 + 2⁻⁵²、b = 1 − 2⁻⁵³，在同一台 Mac 上运行）</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>构建</th><th>答案</th></tr></thead><tbody><tr><td>C，clang 的默认</td><td>1.1102230246251563e-16</td></tr><tr><td>C，给 clang 加上 <code>-ffp-contract=off</code></td><td>0</td></tr><tr><td>Rust</td><td>0.0</td></tr><tr><td>Almide 的原生版</td><td>0.0</td></tr><tr><td>Almide 的 Wasm 版</td><td>0.0</td></tr></tbody></table></div>
+<p>Wasm 的基本指令里没有 FMA。<code>f64.mul</code> 和 <code>f64.add</code> 分别舍入，所以浏览器版一定舍入 2 次。原生版经过 Rust 这一点，在这里起了作用。Rust 不会自己去合并源码里写的乘法和加法。Almide 面向 x86-64 的发布构建，是按照带有 FMA 指令的那一代 CPU 来构建的。指令能用，也不用。</p>
+<p>为了确认，我把编辑器应用的原生版全部反汇编，查找 FMA 的指令。找到了 3 条。3 条都在编译着色器的库（naga）里，在计算着色器语言的 <code>fma</code> 函数的地方。从 Almide 的代码生成的部分里，1 条也没有。</p>
+<p>即便如此，不一致还是发生了。那是 10 月底。地方不是编译器，而是运行时。Almide 的运行时是用 Rust 写的，里面有为了让矩阵乘法更快而直接使用 SIMD 指令的代码。那里写着把乘法和加法合并起来的指令。在带有那条指令的 x86-64 CPU 上，原生版给出 2⁻⁵³ − 2⁻¹⁰⁵，Wasm 版给出 0.0。</p>
+<p>运行时的代码改成了先乘再加的 2 条指令。现在，把和表 5 相同的 a 和 b 放进矩阵相乘的检查用的程序，在两条路线上都在运行。</p>
+<p>即使编译器不把乘法和加法合并，直接写 SIMD 指令的代码里，也能写进把它们合并的指令。“舍入是每个运算 1 次”这条规则，只靠编译器的设置是守不住的。</p>
+<h2 id="sec-6">对齐的代价：守住加法的顺序，向量化的形式就会变</h2>
+<p>浮点数的加法，换了顺序答案就会变。</p>
+<pre data-title="output" tabindex="0"><code>(1.0 + 1e16) - 1e16    →  0.0
+1.0 + (1e16 - 1e16)    →  1.0</code></pre>
+<p>Almide 按源码里写的顺序来加。这条规则会影响速度。因为求总和的循环，编译器没法重新排列了。</p>
+<aside class="note"><p><strong>什么是向量化</strong> 编译器把循环里的计算，改写成使用 CPU 的“用 1 条指令计算多个值”的功能（SIMD）的形式。</p></aside>
+<p>我把求 2 个数组的乘积之和的 Rust 循环，面向 arm64 构建了。这是 LLVM 输出的循环的内容（一部分）。</p>
+<pre data-title="output" tabindex="0"><code>fmul.2d v1, v1, v5      ; 乘法每 2 个合在一起计算
+fmul.2d v2, v2, v6
+fmul.2d v3, v3, v7
+fmul.2d v4, v4, v16
+fadd    d0, d0, d1      ; 加法 1 个 1 个地，按书写的顺序加
+fadd    d0, d0, d5
+fadd    d0, d0, d2
+fadd    d0, d0, d6</code></pre>
+<p>乘法重新排列答案也不变，所以合在了一起。加法守着顺序，1 个 1 个地加。如果允许调换顺序，加法也能合成持有几个部分和的形式，但答案的最后一位会变。LLVM 没有得到允许，所以不这样做。我把这个循环用合在一起的形式和不合在一起的形式两种都构建了，确认了答案的位相同。</p>
+<p>这种“守着顺序的向量化”，不一定会变快。在 Almide 的 1 个基准测试里，在 arm64 的面向服务器的 CPU 上，这种形式反而更慢。让 LLVM 不选这种形式之后，76.9 毫秒变成了 53.3 毫秒。在 x86-64 上，LLVM 本来就不选这种形式。同一份源码的速度，因 CPU 的种类而分开了。从 10 月起，Almide 的发布构建向 LLVM 传入不选这种形式的选项。</p>
+<p>不调换顺序。不合并乘法和加法。Almide 在所有路线上，都放弃了靠这 2 点能得到的速度。</p>
+<h2 id="sec-7">不一致 3：LLVM 的循环展开把减法的累计弄坏了</h2>
+<p>最后一个，连浮点数都不是。是整数的减法。</p>
+<p>11 月，下面这个不一致被记录了下来。这是一个从 1 开始，把 0 到 999 各自除以 2 的值依次减掉的程序。</p>
+<pre data-title="output" tabindex="0"><code>运行方式                           输出
+almide run（原生，默认）           -1
+almide build --release             -249499
+almide run --target wasm           -249499</code></pre>
+<p>正确的答案是 -249499。只有原生版的默认优化级别算错了。</p>
+<aside class="note"><p><strong>什么是优化级别</strong> 编译器花多少工夫把代码变快的档位。在 rustc 里用 <code>opt-level</code> 的 0 到 3 来指定。</p></aside>
+<aside class="note"><p><strong>什么是循环展开</strong> 把几次循环的循环体接在一起，减少重复次数的优化。</p></aside>
+<p>原因不在 Almide 的代码里。不经过 Almide，用 Rust 写同样的计算也会发生。</p>
+<pre data-title="rust" tabindex="0"><code><span class="tok-keyword">use</span> <span class="tok-variable">std</span><span class="tok-operator">::</span><span class="tok-variable">hint</span><span class="tok-operator">::</span><span class="tok-variable">black_box</span><span class="tok-operator">;</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-variable">i64</span> <span class="tok-operator">=</span> <span class="tok-function">black_box</span><span class="tok-operator">(</span><span class="tok-number">1000</span><span class="tok-operator">);</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">v</span><span class="tok-operator">:</span> <span class="tok-type">Vec</span><span class="tok-operator">&lt;</span><span class="tok-variable">i64</span><span class="tok-operator">&gt;</span> <span class="tok-operator">=</span> <span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">..</span><span class="tok-variable">n</span><span class="tok-operator">).</span><span class="tok-function">map</span><span class="tok-operator">(|</span><span class="tok-variable">x</span><span class="tok-operator">|</span> <span class="tok-variable">x</span> <span class="tok-operator">/</span> <span class="tok-number">2</span><span class="tok-operator">).</span><span class="tok-function">collect</span><span class="tok-operator">();</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">s</span> <span class="tok-operator">=</span> <span class="tok-variable">v</span><span class="tok-operator">.</span><span class="tok-function">iter</span><span class="tok-operator">().</span><span class="tok-function">fold</span><span class="tok-operator">(</span><span class="tok-number">1i64</span><span class="tok-operator">,</span> <span class="tok-operator">|</span><span class="tok-variable">acc</span><span class="tok-operator">,</span> <span class="tok-variable">x</span><span class="tok-operator">|</span> <span class="tok-variable">acc</span> <span class="tok-operator">-</span> <span class="tok-variable">x</span><span class="tok-operator">);</span>
+    <span class="tok-builtin">println!</span><span class="tok-operator">(</span><span class="tok-string">"{}"</span><span class="tok-operator">,</span> <span class="tok-variable">s</span><span class="tok-operator">);</span>
+<span class="tok-operator">}</span></code></pre>
+<p>这是在 Apple Silicon 的 Mac 上用 rustc 1.98.1 运行的结果。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ rustc -C opt-level=1 sub.rs &amp;&amp; ./sub</span>
+-1
+<span class="c">$ rustc -C opt-level=3 sub.rs &amp;&amp; ./sub</span>
+-249499
+<span class="c">$ rustc -C opt-level=1 -C llvm-args=-unroll-add-parallel-reductions=false sub.rs &amp;&amp; ./sub</span>
+-249499</code></pre>
+<p>LLVM 的循环展开里，有一个让累计变快的技巧。把 4 次循环的循环体接在一起时，把累计变量也分成 4 个。4 个可以互不等待地计算，所以 CPU 能并排执行。循环结束后，再把 4 个合起来。</p>
+<p>在重复 <code>acc - x</code> 的累计里，4 个各自持有“减掉自己负责的那部分之后的值”。最后把 4 个加起来，就是正确的答案。这个例子里的 4 个是 -62249、-62250、-62500、-62500。加起来是 -249499。</p>
+<p>LLVM 在这里是用减法来接的。把 4 个按正负号交替的方式合起来。</p>
+<pre data-title="output" tabindex="0"><code>(-62250 - (-62249)) + (-62500 - (-62500))  =  -1</code></pre>
+<p>和输出的 -1 对上了。我换了输入来确认。去掉除以 2，4 个就变成 -124499、-124750、-125000、-125250。用同样的合并方式应该是 -501，一运行，出来的就是 -501。正确的答案是 -499499。改写成加法的累计，就得到正确的答案。</p>
+<p>这个技巧是 2025 年进入 LLVM 的。生效的是面向 Apple 的 CPU 的构建。优化级别是 3 的时候，向量化会先改写这个循环，所以大多不会表现出来。级别 1 时，循环展开直接起作用。</p>
+<p>同样的缺陷在别处也被发现了。在 Electron 里，它在面向 Apple Silicon 的发布版中，表现为 <code>Buffer.byteLength()</code> 返回少 2 个字节的值的缺陷。6 月报告给了 LLVM，Electron 关掉了同一个选项。LLVM 本体在 7 月加入了把减法的累计从这个技巧的对象里排除的修复。本地的 rustc 1.98.1 使用的 LLVM 22，到今天为止仍能复现。</p>
+<p>Almide 从 11 月起，对原生的所有构建，不管哪个优化级别，都传入关掉这个选项的设置。</p>
+<p>在记录里，是根据同一个程序的发布构建和 Wasm 版都给出了正确答案，才把问题划定为只是默认构建的问题。有 2 条路线，其中一条下面的工具的错误，也会作为和另一条的差别表现出来。它会以和自己编译器的错误同样的形式被发现。</p>
+<h2 id="sec-8">语言的规则够不到 GPU 里面</h2>
+<p>到这里为止，说的是 GPU 之前的事。GPU 里面情况不同。</p>
+<p>在 GPU 里运行的程序（着色器），用叫 WGSL 的语言写。WGSL 的规范给计算留了余地。除法可以偏离精确的答案到 2.5 ulp。平方根也不必是精确舍入的值。计算的顺序，写的是“实现可以调换”。Almide 在 GPU 之前禁止的事，在这里全都被允许。</p>
+<aside class="note"><p><strong>什么是 SwiftShader</strong> 不使用 GPU，在 CPU 上计算 GPU 的工作的软件。Chrome 里带着它。</p></aside>
+<p>为了看余地体现在哪里，我把同样的字节交给了完全不同的绘制引擎：Mac 的 GPU，以及用软件来画的 SwiftShader。交出去的字节相同，这一点已经用哈希确认过。</p>
+<p>只有文字和位置对齐到像素的矩形的画面，在 2 者之间 1 个像素也没有不同。打开了 1 万行的编辑器画面就是这样。出现不同的是阴影、边框和圆角。把演示刚启动的画面用 2 倍分辨率来画，192 万个像素里有 2,566 个不同。其中阴影 1,735 个，边框 805 个，填充的角 26 个。颜色的差，按 0 到 255 的级别最大是 4。文字上是 0 个（图 3）。</p>
+<figure><a href="../images/almide-advent-2026-day22-gpu-diff.zh-CN.png"><img src="../images/almide-advent-2026-day22-gpu-diff.zh-CN.png" alt="上面是 Mac 的 GPU 画出的演示画面的一部分。Layout、テキスト（文本）、Input 这 3 张卡片并排，有 2 处带着编号的框。下面并排着把这 2 处放大到 1 个像素看起来是 1 格的图。左边的 1 号是“テキスト”这几个字的地方，带红框的格子 1 个也没有。右边的 2 号是中间那张卡片的右上角，以及它和旁边卡片之间的阴影的地方，沿着边框边缘的格子和散在阴影里的格子带着红框" loading="lazy"></a><figcaption>图 3：上面是 Mac 的 GPU 画出的画面的一部分。下面是把那 2 处放大后的样子。带红框的格子，是值和 SwiftShader 不同的像素</figcaption></figure>
+<p>阴影和圆角，是在 GPU 里用平方根和除法来计算到形状的距离和模糊的公式。这些是规范留有余地的计算。</p>
+<p>文字不一样。文字的浓度，在 GPU 之前就已经算到 0 到 255 的值为止。位置也在 GPU 之前舍入成了整数的像素。GPU 做的只是读出那个值再乘上颜色，没有留下会出现余地的计算。</p>
+<p>GPU 里的计算有余地，这一点哪个 UI 框架都一样。Flutter 仓库里关于测试的文档写道：基准图像是在 Linux、Mac、Windows、Web 上分别生成的，它们之间有细小的差别是常有的事。Almide UI 把能放在 GPU 之前的计算放在 GPU 之前，把在 GPU 里答案会有余地的地方，限制在阴影和把图形边缘变平滑的地方。</p>
+<p>标题里写的，就是这件事。一直算到 GPU 之前的东西，不会偏。只有在 GPU 里计算的东西，会在规范允许的余地之内偏。而 GPU 之前的计算能在 2 条路线上对齐，是因为有前面各节写的规则，以及把不一致 1 件 1 件改掉的记录。</p>
+<h2 id="sec-9">用来分辨 2 个实现的输入表</h2>
+<p>到这里为止的不一致，都是在把算出的值输出、在 2 条路线之间比较时发现的。比较画面是发现不了的。我试着把舍入文字位置之前的那个值，只偏移了最后 1 位。在 1 万行的编辑器画面上，动了的文字 1 个也没有。比较画面的检查，分辨不出计算的最后一位。</p>
+<p>所以 Almide 把算出的值本身变成文字，在 2 条路线之间比到 1 个字节。喂给它的输入，是按每条规则选出的“遵守的实现和不遵守的实现，答案会分开的值”。</p>
+<p class="tcap"><strong>表 6：每条规则对应的、答案会分开的输入</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>规则</th><th>输入</th><th>Almide 的答案</th><th>不遵守的实现的答案（在哪里看到的）</th></tr></thead><tbody><tr><td>四舍五入要精确</td><td><code>round(0.49999999999999994)</code></td><td>0.0</td><td>1.0（<code>floor(x + 0.5)</code>）</td></tr><tr><td>舍入是每个运算 1 次</td><td><code>(1 + 2⁻⁵²) * (1 − 2⁻⁵³) - 1</code></td><td>0.0</td><td>1.1102230246251563e-16（clang 的默认）</td></tr><tr><td>加的顺序和写的一样</td><td><code>(1.0 + 1e16) - 1e16</code></td><td>0.0</td><td>1.0（从后面加起）</td></tr><tr><td>NaN 只有 1 种形式</td><td><code>0.0 / 0.0</code> 的位</td><td>7FF8000000000000</td><td>FFF8000000000000（面向 x86-64 的 C）</td></tr><tr><td>到整数的转换停在范围内</td><td>把 <code>1e300</code> 转成整数</td><td>9223372036854775807</td><td>-9223372036854775808（面向 x86-64 的 C）</td></tr><tr><td>区分 0 的符号</td><td><code>min(-0.0, 0.0)</code></td><td>-0.0</td><td>0（x86-64 的 <code>minsd</code> 指令。调换参数就是 -0）</td></tr><tr><td>不把很小的数变成 0</td><td><code>2.2250738585072014e-308 / 2</code> 的位</td><td>2251799813685248</td><td>0（把 CPU 设成“截断为 0”的 C）</td></tr></tbody></table></div>
+<aside class="note"><p><strong>什么是 NaN</strong> Not a Number。像 0 除以 0 那样，表示无法作为数字表示的结果的特殊值。作为位排列有很多种，不同 CPU 产生的形式不同。</p></aside>
+<p>“Almide 的答案”这一列，是用 Wasm 版、原生版的默认构建、原生版的发布构建这 3 种来运行，确认了输出的哈希相同。右边那一列，全部是为了这篇文章在同一台 Mac 上运行的结果。面向 x86-64 的 C，是用在 Mac 上运行 x86-64 程序的机制（Rosetta）运行的。同一份 C 源码，面向 arm64 和面向 x86-64，会给出不同的位。</p>
+<h2 id="sec-10">不用 Almide 的人，也许能带走的东西</h2>
+<p>即使不写编译器，对于把同一个计算放在 2 个地方运行的人来说，今天的不一致也不是别人的事。服务器和浏览器、Intel 和 ARM、调试构建和发布构建，就是这 2 个地方。</p>
+<h3>1. 要比较 2 个实现，就点名喂入答案会分开的输入</h3>
+<p>Almide 的四舍五入，对普通的输入在 2 条路线上是一致的，只在紧挨 0.5 下面的那个值上不一致。</p>
+<p><strong>试法：</strong> 把表 6 的输入，用自己的语言 1 个 1 个地运行。如果出现 <code>round(0.49999999999999994)</code> 变成 1、<code>(1 + 2⁻⁵²) * (1 − 2⁻⁵³) - 1</code> 不是 0 这样的结果，那个语言或设置就没有遵守表左边的规则。如果在 2 个环境里运行同一份代码，就在两边都运行，把答案对照起来。</p>
+<h3>2. 用反汇编看 <code>a * b + c</code> 变成了哪条指令</h3>
+<p>C 的同一个式子，在这台 Mac 的 clang 的默认下变成 1 条指令，加上选项就变成 2 条指令。</p>
+<p><strong>试法：</strong> 写 1 行 <code>double f(double a, double b, double c) { return a * b + c; }</code>，用 <code>clang -O2 -S</code> 看输出。arm64 上如果有以 <code>fmadd</code> 开头的指令，x86-64 上如果有以 <code>vfmadd</code> 开头的指令，就是被合并了。想在环境之间对齐到最后一位的代码，加上 <code>-ffp-contract=off</code> 来构建。直接写 SIMD 指令的代码不会因编译器的选项而变，所以用 <code>fmadd</code> 和 <code>fma</code> 这些名字来搜索。</p>
+<h3>3. 不要用“加 0.5 再向下取整”来做舍入</h3>
+<p>加法会先舍入，所以还没向下取整，答案就变了。</p>
+<p><strong>试法：</strong> 在代码里搜索 <code>+ 0.5</code> 和 <code>floor</code>。找到了，就代入 0.49999999999999994 和 4503599627370497，和语言自带的舍入函数比较答案。不同的话，要么换成语言的函数，要么改写成这篇文章里的步骤（先截断，再把差和 0.5 比较）。</p>
+<h3>4. 在 Apple Silicon 上以 opt-level 1 使用 Rust 的话，跑一下那 8 行</h3>
+<p>减法的累计，在优化级别 1 下会得到错误的答案。</p>
+<p><strong>试法：</strong> 把第 7 节的 8 行用 <code>rustc -C opt-level=1</code> 构建并运行。出来的不是 -249499 的话，所用 rustc 的 LLVM 里就有这个缺陷。加上 <code>-C llvm-args=-unroll-add-parallel-reductions=false</code>，循环展开就不再拆分累计。</p>
+<h3>5. 想对齐的计算，放在规范留有余地的那一层之前</h3>
+<p>Almide UI 在 GPU 之前就定好了文字的浓度和位置，所以换了别的绘制引擎，文字也没有动。</p>
+<p><strong>试法：</strong> 把着色器里的除法、平方根、三角函数写出来。从中找出结果被用于像素的位置、或者用于判定显示不显示的那些。那里就是外观可能因 GPU 或驱动而变的地方。变了会有麻烦的东西，在 CPU 这一侧算到整数之后再交过去。</p>
+<h2 id="sec-11">即使规范定为 1 个，实现也有路线那么多个</h2>
+<p>四舍五入的答案，标准定为了 1 个。即便如此，Wasm 这边的步骤在紧挨 0.5 下面的地方算错了。乘法和加法的舍入，标准定为 2 次。即便如此，运行时的 SIMD 代码把它们合并成了 1 次。减法的总和是整数，所以没有犹豫的余地。即便如此，LLVM 的循环展开给出了不同的值。</p>
+<p>规范把答案定为 1 个这个事实，并不能保证实现给出的就是那个答案。Almide 手里有的，是规范、2 条路线，以及答案会分开的输入清单。它一直在用那些输入比较 2 条路线的答案。开头表 1 的“不同的像素 0”，就架在这一切的最上面。</p>
+<p>明天是“Almide 建起的软件工厂：每天 72 个提交，用阅读以外的方法来确认”。</p>
+<details><summary>测量的条件（给想确认数字、想自己重新测的人）</summary>
+<p>测量全部是 2026 年 12 月 21 日在 Apple M4 Pro 的 Mac 上进行的。Almide UI 是 main 的 88fc999，Almide 的编译器是 Almide UI 固定的版本，浏览器是无头的 Chrome 159，rustc 是 1.98.1（LLVM 22.1.8），clang 是 Apple clang 21。</p>
+<p>表 1 的场景，和 Almide UI 的 <code>tests/pixel/run.mjs</code> 一样是 7 个（编辑器应用的 4 个和演示应用的 3 个）。浏览器版，是在宿主（<code>hosts/web/host.js</code>）交给 Wasm 的函数里，给写入缓冲区和写入纹理的函数插入了记录。原生版，是给 Rust 宿主（<code>snaidhm/native/gpu.rs</code>）的同样 2 个函数加上记录，在临时副本里构建的。每次写入，把位置等参数和内容的 SHA-256 配成一组，数出只有一边有的组。原生版的写入序列，是浏览器版的序列的子序列。浏览器版的 Wasm，和面向 Web 的构建一样，是用 <code>wasm-opt -Oz --converge</code> 处理过的。像素，是把 Chrome 的 WebGPU 和 wgpu 在同一个 GPU 上画出的画面读回来比较的。</p>
+<p>图 1 和表 2 里 Flutter 这一侧，是 2026 年 12 月 21 日读官方文档和 flutter/flutter 的标签 3.50.3 的源码确认的。</p>
+<ul><li>层的划分、<code>dart:ui</code>、3 棵树：docs.flutter.dev 的 <code>resources/architectural-overview</code></li><li>UI 线程和光栅线程：docs.flutter.dev 的 <code>perf/ui-performance</code></li><li>着色器在构建时全部编译、Web 用 Skia 来画：docs.flutter.dev 的 <code>perf/impeller</code></li><li>着色器的个数，以及从 GLSL 的转换：<code>engine/src/flutter/impeller/README.md</code> 和 <code>docs/engine/impeller/docs/faq.md</code></li><li>路径在 CPU 上分成三角形：<code>impeller/tessellator/tessellator.h</code>。用距离的公式来涂的路线：<code>impeller/display_list/canvas.cc</code> 和 Flutter 3.47 的公告</li><li>排列文字的部件：<code>engine/src/flutter/txt/BUILD.gn</code> 和 <code>txt/src/skia/paragraph_builder_skia.cc</code></li><li>每个 OS 的字体部件：<code>txt/src/txt/platform_mac.mm</code>、<code>platform_android.cc</code>、<code>platform_linux.cc</code>、<code>platform_windows.cc</code> 调用的 Skia 函数</li><li>文字在 CPU 上涂出来并攒在 1 张图像里：<code>impeller/typographer/backends/skia/typographer_context_skia.cc</code></li><li>Web 的绘制是 WebGL：<code>engine/src/flutter/skwasm/BUILD.gn</code> 和 <code>tools/gn</code></li><li>基准图像的差别：api.flutter.dev 的 <code>matchesGoldenFile</code>，以及 <code>docs/contributing/testing/Writing-a-golden-file-test-for-package-flutter.md</code></li></ul>
+<p>Tint 是 WGSL 的编译器、Chrome 的 WebGPU 实现是 Dawn，依据的是 Dawn 的 README。</p>
+<p>Almide UI 这一侧，依据的是 main 的 88fc999 的文件。跨过交界的值和 GPU 的函数在 <code>docs/abi.md</code>，着色器在 <code>snaidhm/src/shader.almd</code>，要画的东西的序列在 <code>snaidhm/src/mod.almd</code>，涂出文字形状的代码在 <code>snaidhm/src/font.almd</code>，每帧的流程在 <code>almide_ui/src/mod.almd</code> 的 <code>render</code>，把任意图形变成图像的代码在 <code>snaidhm/src/vector.almd</code>。排列文字的代码和 HarfBuzz 对照这件事，写在 README 和 <code>docs/adr/0010-opentype-shaping.md</code> 里。“序列是 129 个，文字的图像是 80 张”，是从表 1 的“演示：刚启动”的记录里数出来的。</p>
+<p>表 3 里原生版的指令，是把编辑器应用的发布构建用 <code>objdump -d</code> 反汇编，从相当于 <code>snaidhm/src/font.almd</code> 的 <code>line</code> 的函数里读出来的。Wasm 的指令是用 Binaryen 的 <code>wasm-dis</code> 读的。编辑器的 Wasm 里，<code>f64.nearest</code>、<code>f64.min</code>、<code>f64.max</code> 1 个也没有。</p>
+<p>四舍五入的不一致是 almide/almide 的 Issue #2477，改过的步骤是 <code>stdlib/float_round.almd</code>，检查用的程序是 <code>spec/wasm_cross/float_round_exact.almd</code>（契约 C-358、C-140）。Wasm 的输出，是把只调用 1 次 <code>float.round</code> 的程序构建成 Wasm 来读的。x86-64 的指令序列，是用 <code>clang -arch x86_64 -O2 -S</code> 构建 C 的 <code>round</code> 的输出（说明改写得更好读了）。Rust 的 <code>f64::round</code> 也好，C 的 <code>round</code> 也好，在 LLVM 里都变成同一个 <code>llvm.round.f64</code>。Java 的报告是 JDK-6430675 和 JDK-8010430。</p>
+<p>FMA 的不一致是 Issue #4344，检查用的程序是 <code>spec/wasm_cross/float_no_contraction.almd</code> 和 <code>spec/wasm_cross/matrix_mul_no_fma.almd</code>（契约 C-303）。表 5 的 C 和 Rust，是从字符串读入 a 和 b，让它们不在编译时被算掉。clang 的优化是 <code>-O2</code>，rustc 是 <code>-O</code>。</p>
+<p>加法顺序那一节的循环是 <code>for (x, y) in a.iter().zip(b) { s += x * y; }</code>，是 <code>rustc -C opt-level=3</code> 的输出。不合在一起的形式，是加上 <code>-C llvm-args=-force-ordered-reductions=false</code> 构建的。基准测试的记录在 almide/almide 的 <code>research/benchmark/perf/spectralnorm/README.md</code>（Issue #3604，aarch64 的 Neoverse-V2，发布构建）。Almide 传给 LLVM 的选项在 <code>src/cli/native_target.rs</code>，可以用 <code>almide build --print-release-rustflags</code> 显示。</p>
+<p>循环展开的不一致是 Issue #4674。向 LLVM 的报告是 llvm/llvm-project 的 Issue #201065，修复是 Pull Request #210957，这个技巧进入 LLVM 是 Pull Request #149470，Electron 的应对是 electron/electron 的 Pull Request #51848。</p>
+<p>GPU 里面那一节，是给 Chrome 加上 <code>--use-webgpu-adapter=swiftshader --enable-unsafe-swiftshader --disable-gpu-sandbox</code> 启动来测的。演示的画面是把 800×600 用 2 倍分辨率（1600×1200）来画的。图 3 上面的画面没有放大。图里的 1 个像素，就是画出的 1 个像素。下面 2 张，是把宽 64、高 40 像素的范围，放大到 1 个像素成为 1 格。在文字的范围里值不同的像素是 0 个，在角和阴影的范围里是 170 个。边框的 805 个里，角是 261 个，直的边和内侧是 544 个。把不同的像素分配给部件时，读的是交给 GPU 的最后一份清单，数的是盖在那个像素上的最上面的部件的种类。WGSL 规范的数字和引用，依据的是规范源码（gpuweb/gpuweb 的 main，2026 年 12 月 21 日取得）里“Accuracy of Concrete Floating Point Expressions”和“Reassociation and Fusion”这两节。关于调换顺序的原文是 "An implementation may reassociate operations."。着色器是 <code>snaidhm/src/shader.almd</code>。</p>
+<p>表 6 之前写的“只偏移最后 1 位”的测量，是给 <code>almide_ui/src/text.almd</code> 的 <code>float.round(x + g.x)</code> 里面的值乘上 <code>1 - 2⁻⁵³</code> 来做的。NaN 的位和到整数的转换，是把用 <code>clang -arch x86_64</code> 构建的 C 在 Rosetta 下运行的；<code>minsd</code> 是把调用 <code>_mm_min_sd</code> 的 C 同样在 Rosetta 下运行的；截断为 0 是用把 arm64 的 FPCR 寄存器的 FZ 位置 1 的 C 运行的。浮点数的规则在 almide/almide 的 <code>docs/adr/0016-numeric-determinism-is-normative.md</code> 里。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day21/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day22">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>

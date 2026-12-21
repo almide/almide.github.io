@@ -196,7 +196,7 @@
 <p>For the number of calls crossing the boundary, counting code was inserted into each of the functions the browser host (<code>hosts/web/host.js</code>) hands to Wasm, and the last frame that drew was counted in the same headless Chrome. On the demo app's screen (129 things to draw) and on the editor's screen scrolled through 10,000 lines (1,193 things to draw) alike, there were 10 GPU-related calls. The first frame after startup, and a frame that sends the shapes of characters appearing for the first time to the GPU, take more than this. Calls that hand the structure of the screen to screen readers are not included in this count.</p>
 <p>The GPUI side follows the README of the GPUI repository (zed-industries/gpui) and the list of per-platform implementations there. The dates follow Zed pull request #50228, in which GPUI gained browser support (February 26, 2026), and #63068, in which it gained iOS support (October 14); the day the ceangal repository (almide-graphics/ceangal) was created (May 13); and Almide UI's <code>docs/adr/0004-mobile-hosts.md</code> (October 4), which decided the rebuild for six platforms. The reasons for choosing wasmi as the runtime, and the measurements, are in Almide UI's <code>docs/adr/0003-wasm-runtime.md</code>.</p>
 </details>
-<p class="postnav"><a class="btn ghost" href="../day20/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+<p class="postnav"><a class="btn ghost" href="../day20/">Previous day</a><a class="btn ghost" href="../">All 25 days</a><a class="btn ghost" href="../day22/">Next day</a></p>
 </div>
 
 </article>
