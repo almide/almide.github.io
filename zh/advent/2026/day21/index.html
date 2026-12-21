@@ -196,7 +196,7 @@
 <p>跨过边界的调用次数，是在浏览器的宿主（<code>hosts/web/host.js</code>）交给 Wasm 的函数上 1 个 1 个地插入计数的处理，在同样的无头 Chrome 里，数了有绘制的最后一帧。无论是演示应用的画面（要画的东西 129 个），还是滚动了 1 万行的编辑器画面（要画的东西 1,193 个），和 GPU 有关的调用都是 10 次。启动后的第一帧，以及把第一次出现的文字的形状发送给 GPU 的帧，会比这个多。向读屏交出画面结构的调用，没有算进这个数里。</p>
 <p>GPUI 这边，依据的是 GPUI 仓库（zed-industries/gpui）的 README 和那里按平台列出的实现清单。时期依据的是：让 GPUI 支持浏览器的 Zed 的拉取请求 #50228（2026 年 2 月 26 日）和支持 iOS 的 #63068（10 月 14 日）、创建 ceangal 仓库（almide-graphics/ceangal）的日子（5 月 13 日）、决定重做成 6 个平台的 Almide UI 的 <code>docs/adr/0004-mobile-hosts.md</code>（10 月 4 日）。选 wasmi 作为运行环境的理由和测量，在 Almide UI 的 <code>docs/adr/0003-wasm-runtime.md</code> 里。</p>
 </details>
-<p class="postnav"><a class="btn ghost" href="../day20/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+<p class="postnav"><a class="btn ghost" href="../day20/">上一天</a><a class="btn ghost" href="../">全部 25 天</a><a class="btn ghost" href="../day22/">下一天</a></p>
 </div>
 
 </article>
