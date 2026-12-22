@@ -6,7 +6,7 @@ const dist = new URL('../dist/', import.meta.url);
 const read = file => readFile(new URL(file, dist), 'utf8');
 const all = (await readdir(dist, { recursive: true })).filter(file => /(^|\/)index\.html$/.test(file));
 const html = new Map(await Promise.all(all.map(async file => [file, await read(file)])));
-const main = ['', 'story/', 'advent/2026/'].flatMap(page => ['', 'ja/', 'zh/'].map(lang => `${lang}${page}index.html`));
+const main = ['', 'about/', 'story/', 'advent/2026/'].flatMap(page => ['', 'ja/', 'zh/'].map(lang => `${lang}${page}index.html`));
 const language = file => file.startsWith('zh/') ? 'zh-Hans' : file.startsWith('ja/') ? 'ja' : 'en';
 
 for (const file of main) {

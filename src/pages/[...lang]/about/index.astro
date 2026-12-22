@@ -1,0 +1,6 @@
+---
+import AboutPage from '../../../layouts/AboutPage.astro';
+import { langPaths } from '../../../lib/lang';
+export const getStaticPaths = langPaths;
+---
+<AboutPage lang={Astro.props.lang} />

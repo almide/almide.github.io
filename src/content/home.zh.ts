@@ -2,8 +2,8 @@ import type { Home } from './home';
 import { count, facts, url } from './shared';
 
 const home: Home = {
-  title: 'Almide — 一门为 AI 编写代码的时代带来安心的语言',
-  description: '一门为 AI 编写代码的时代带来安心的语言。安全由编译器来检查。',
+  title: 'Almide — 面向 AI 编写代码的静态类型语言，编译为 WebAssembly 和原生程序',
+  description: 'Almide 是一门静态类型编程语言，面向由 AI 智能体编写和修改的代码。同一份源码可直接编译为 WebAssembly，也可经由 Rust 生成原生可执行文件。模型写错时，编译器会指出并给出修复方法。',
   nav: '主导航', language: '语言', skip: '跳到正文', theme: { light: '切换为浅色模式', dark: '切换为深色模式' },
   links: [{ href: '/zh/story/', label: '开发历程' }, { href: url.docs, label: '文档' }, { href: url.play, label: '在线试用' }],
   hero: {
@@ -84,7 +84,7 @@ const home: Home = {
   },
   footer: {
     note: '本页文字由 AI 助手协助起草，并对照仓库核查。',
-    nav: '更多', links: [{ href: url.design, label: 'Almide 为何存在' }, { href: url.trust, label: '已证明与被信任' }, { href: url.issues, label: 'issue' }],
+    nav: '更多', links: [{ href: '/zh/about/', label: 'Almide 是什么' }, { href: url.design, label: 'Almide 为何存在' }, { href: url.trust, label: '已证明与被信任' }, { href: url.issues, label: 'issue' }],
   },
 };
 export default home;

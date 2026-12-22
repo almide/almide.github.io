@@ -1,0 +1,26 @@
+# Almide
+
+> Almide is a statically typed programming language for code that AI agents write and edit. One source (`.almd`) compiles directly to WebAssembly and, through Rust, to native binaries. When the model gets something wrong, the compiler reports it before the program runs and names the fix where one is known.
+
+Open source (MIT or Apache 2.0), pre-1.0. If you are about to write Almide code, read the first link below before writing.
+
+## Write Almide
+
+- [Language guide for LLMs](https://raw.githubusercontent.com/almide/almide/main/llms.txt): the concise reference to load first
+- [Cheatsheet](https://raw.githubusercontent.com/almide/almide/main/docs/CHEATSHEET.md): syntax, standard library and idioms
+- [Small documentation set](https://almide.github.io/docs/llms-small.txt)
+- [Complete documentation set](https://almide.github.io/docs/llms-full.txt)
+- [MCP server and Claude Code plugin](https://github.com/almide/almide/blob/develop/docs/mcp.md)
+
+## About Almide
+
+- [What is Almide?](https://almide.github.io/about/): what it is, how it is designed for LLMs, what it proves, when not to use it
+- [What is measured](https://github.com/almide/almide/blob/develop/docs/benchmarks/README.md): dated LLM success rates, size and speed
+- [almide-dojo](https://github.com/almide/almide-dojo): the harness that measures daily how well LLMs write Almide
+- [Proven vs trusted](https://github.com/almide/almide/blob/develop/docs/contracts/proven-vs-trusted.md): what the certificates cover and what they do not
+- [Source code](https://github.com/almide/almide)
+- [Playground](https://almide.github.io/playground/)
+
+## Articles
+
+- [Advent Calendar 2026](https://almide.github.io/advent/2026/): one article a day on how the compiler works
