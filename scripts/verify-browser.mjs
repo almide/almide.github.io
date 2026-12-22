@@ -7,7 +7,7 @@ import { readFile, readdir, mkdir } from 'node:fs/promises';
 const site = path.resolve(new URL('../', import.meta.url).pathname);
 const root = path.join(site, 'dist');
 const out = path.join(site, 'test-results');
-const routes = ['/', '/ja/', '/zh/', '/story/', '/ja/story/', '/zh/story/', '/advent/2026/', '/ja/advent/2026/', '/zh/advent/2026/', '/advent/2026/day03/', '/zh/advent/2026/day06/'];
+const routes = ['/', '/ja/', '/zh/', '/about/', '/ja/about/', '/zh/about/', '/story/', '/ja/story/', '/zh/story/', '/advent/2026/', '/ja/advent/2026/', '/zh/advent/2026/', '/advent/2026/day03/', '/zh/advent/2026/day06/'];
 const mime = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript', '.svg': 'image/svg+xml', '.woff2': 'font/woff2', '.png': 'image/png' };
 const shared = [];
 for (const file of (await readdir(root, { recursive: true })).filter(f => f.endsWith('index.html') && !f.startsWith('workshop'))) {

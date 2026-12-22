@@ -2,8 +2,8 @@
 import '../styles/tokens.css';
 import '../styles/base.css';
 import { htmlLang, langs, type Lang } from '../lib/lang';
-interface Props { lang: Lang; title: string; description?: string; draft?: boolean; skip?: string; path?: (lang: Lang) => string; type?: 'website' | 'article'; share?: string }
-const { lang, title, description, draft = false, skip, path, type = 'website', share = title } = Astro.props;
+interface Props { lang: Lang; title: string; description?: string; draft?: boolean; skip?: string; path?: (lang: Lang) => string; type?: 'website' | 'article'; share?: string; data?: object }
+const { lang, title, description, draft = false, skip, path, type = 'website', share = title, data } = Astro.props;
 const full = (l: Lang) => new URL(path!(l), Astro.site).href;
 const locale = { en: 'en_US', ja: 'ja_JP', zh: 'zh_CN' }[lang];
 ---
@@ -31,6 +31,7 @@ const locale = { en: 'en_US', ja: 'ja_JP', zh: 'zh_CN' }[lang];
       <meta property="og:image:alt" content={share} />
       <meta name="twitter:card" content="summary_large_image" />
     </Fragment>}
+    {data && !draft && <script is:inline type="application/ld+json" set:html={JSON.stringify(data).replace(/</g, '\\u003c')} />}
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <script is:inline>try { const t = localStorage.getItem('almide-theme'); if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t; } catch {}</script>
   </head>

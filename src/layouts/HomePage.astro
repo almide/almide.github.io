@@ -15,11 +15,12 @@ import InstallCommand from '../components/molecules/InstallCommand.astro';
 import Button from '../components/atoms/Button.astro';
 import { home, install, url } from '../content/home';
 import { type Lang, pathFor } from '../lib/lang';
+import { homeData } from '../lib/structured';
 interface Props { lang: Lang }
 const { lang } = Astro.props;
 const t = home[lang];
 ---
-<Page lang={lang} title={t.title} description={t.description} skip={t.skip} path={l => pathFor(l)}>
+<Page lang={lang} title={t.title} description={t.description} skip={t.skip} path={l => pathFor(l)} share={`Almide — ${t.hero.title.replace(/[.。]$/, '')}`} data={homeData(lang, t.description)}>
   <SiteHeader lang={lang} links={t.links} nav={t.nav} language={t.language} theme={t.theme} localeHref={l => pathFor(l)} />
   <main id="main">
     <Hero {...t.hero}><EvidenceBench text={t.bench} /></Hero>

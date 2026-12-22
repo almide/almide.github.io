@@ -8,6 +8,7 @@ import ArticleNav from '../../../../../components/organisms/ArticleNav.astro';
 import { home } from '../../../../../content/home';
 import { advent } from '../../../../../content/advent';
 import { adventArticle, adventCalendar, adventPath, articlePaths, plain } from '../../../../../lib/advent';
+import { articleData } from '../../../../../lib/structured';
 import type { Lang } from '../../../../../lib/lang';
 export const getStaticPaths = articlePaths;
 const { lang, day } = Astro.props;
@@ -17,7 +18,7 @@ const a = adventArticle(lang, day);
 const { title: calendar, days } = adventCalendar(lang);
 const path = (l: Lang) => l === 'ja' ? a.original : `${adventPath(l)}day${String(day).padStart(2, '0')}/`;
 ---
-<Page lang={lang} title={a.page} description={a.description} skip={h.skip} path={path} type="article" share={a.title}>
+<Page lang={lang} title={a.page} description={a.description} skip={h.skip} path={path} type="article" share={a.title} data={articleData(lang, a.title, a.description, path(lang))}>
   <SiteHeader lang={lang} links={h.links} nav={h.nav} language={h.language} theme={h.theme} localeHref={path} />
   <main id="main">
     <ArticleHead day={day} when={a.when} title={a.title} back={{ href: adventPath(lang), label: calendar }} />

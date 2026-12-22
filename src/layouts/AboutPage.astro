@@ -1,0 +1,30 @@
+---
+import Page from './Page.astro';
+import SiteHeader from '../components/organisms/SiteHeader.astro';
+import SiteFooter from '../components/organisms/SiteFooter.astro';
+import ArticleBody from '../components/organisms/ArticleBody.astro';
+import { home } from '../content/home';
+import { about } from '../content/about';
+import { aboutData } from '../lib/structured';
+import { type Lang, pathFor } from '../lib/lang';
+interface Props { lang: Lang }
+const { lang } = Astro.props;
+const h = home[lang];
+const t = about[lang];
+const path = (l: Lang) => pathFor(l, 'about/');
+const html = t.items.map(i => `<h2 id="${i.id}">${i.q}</h2>${i.a}`).join('\n');
+---
+<Page lang={lang} title={t.title} description={t.description} skip={h.skip} path={path} share={`Almide — ${t.heading}`} data={aboutData(lang, t.description, t.items)}>
+  <SiteHeader lang={lang} links={h.links} nav={h.nav} language={h.language} theme={h.theme} localeHref={path} />
+  <main id="main">
+    <div class="top"><div class="sheet"><h1>{t.heading}</h1><p>{t.description}</p></div></div>
+    <ArticleBody html={html} sections={t.items.map(i => ({ id: i.id, title: i.q }))} contents={t.contents} />
+  </main>
+  <SiteFooter {...h.footer} />
+</Page>
+<style>
+  .top { background: var(--flood); color: var(--flood-ink); }
+  .top .sheet { padding-block: clamp(32px, 4.4cqi, 60px); }
+  h1 { font-size: clamp(34px, 5cqi, 64px); line-height: 1.14; }
+  p { max-width: 46rem; margin-top: 16px; font-size: 18px; line-height: 1.7; color: var(--flood-muted); }
+</style>

@@ -2,8 +2,8 @@ import type { Home } from './home';
 import { count, facts, url } from './shared';
 
 const home: Home = {
-  title: 'Almide — AIがコードを書く時代に、安心を届ける言語',
-  description: 'AIがコードを書く時代に、安心を届ける言語。安全は、コンパイラが確かめます。',
+  title: 'Almide — AIが書くコードのための静的型付き言語（WebAssembly・ネイティブ対応）',
+  description: 'Almide（アルマイド）は、AIエージェントが書き、直すコードのための静的型付きプログラミング言語です。同じソースから WebAssembly を直接出力し、Rust を経由してネイティブの実行ファイルも作ります。間違いは、コンパイラが直し方と一緒に知らせます。',
   nav: 'メインナビゲーション', language: '言語', skip: '本文へ移動', theme: { light: 'ライトモードに切り替え', dark: 'ダークモードに切り替え' },
   links: [{ href: '/ja/story/', label: 'これまで' }, { href: url.docs, label: 'ドキュメント' }, { href: url.play, label: '試す' }],
   hero: {
@@ -84,7 +84,7 @@ const home: Home = {
   },
   footer: {
     note: 'このページの文章は、AIアシスタントで下書きし、リポジトリと照らして確かめたものです。',
-    nav: 'そのほか', links: [{ href: url.design, label: 'Almide がある理由' }, { href: url.trust, label: '証明と信頼の境界' }, { href: url.issues, label: 'issue' }],
+    nav: 'そのほか', links: [{ href: '/ja/about/', label: 'Almide とは' }, { href: url.design, label: 'Almide がある理由' }, { href: url.trust, label: '証明と信頼の境界' }, { href: url.issues, label: 'issue' }],
   },
 };
 export default home;
