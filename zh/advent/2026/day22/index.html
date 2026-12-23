@@ -283,7 +283,7 @@ almide run --target wasm           -249499</code></pre>
 <h2 id="sec-11">即使规范定为 1 个，实现也有路线那么多个</h2>
 <p>四舍五入的答案，标准定为了 1 个。即便如此，Wasm 这边的步骤在紧挨 0.5 下面的地方算错了。乘法和加法的舍入，标准定为 2 次。即便如此，运行时的 SIMD 代码把它们合并成了 1 次。减法的总和是整数，所以没有犹豫的余地。即便如此，LLVM 的循环展开给出了不同的值。</p>
 <p>规范把答案定为 1 个这个事实，并不能保证实现给出的就是那个答案。Almide 手里有的，是规范、2 条路线，以及答案会分开的输入清单。它一直在用那些输入比较 2 条路线的答案。开头表 1 的“不同的像素 0”，就架在这一切的最上面。</p>
-<p>明天是“Almide 建起的软件工厂：每天 72 个提交，用阅读以外的方法来确认”。</p>
+<p>明天是“Almide 建起的软件工厂，用阅读以外的方法确认 AI 写的代码”。</p>
 <details><summary>测量的条件（给想确认数字、想自己重新测的人）</summary>
 <p>测量全部是 2026 年 12 月 21 日在 Apple M4 Pro 的 Mac 上进行的。Almide UI 是 main 的 88fc999，Almide 的编译器是 Almide UI 固定的版本，浏览器是无头的 Chrome 159，rustc 是 1.98.1（LLVM 22.1.8），clang 是 Apple clang 21。</p>
 <p>表 1 的场景，和 Almide UI 的 <code>tests/pixel/run.mjs</code> 一样是 7 个（编辑器应用的 4 个和演示应用的 3 个）。浏览器版，是在宿主（<code>hosts/web/host.js</code>）交给 Wasm 的函数里，给写入缓冲区和写入纹理的函数插入了记录。原生版，是给 Rust 宿主（<code>snaidhm/native/gpu.rs</code>）的同样 2 个函数加上记录，在临时副本里构建的。每次写入，把位置等参数和内容的 SHA-256 配成一组，数出只有一边有的组。原生版的写入序列，是浏览器版的序列的子序列。浏览器版的 Wasm，和面向 Web 的构建一样，是用 <code>wasm-opt -Oz --converge</code> 处理过的。像素，是把 Chrome 的 WebGPU 和 wgpu 在同一个 GPU 上画出的画面读回来比较的。</p>
@@ -299,7 +299,7 @@ almide run --target wasm           -249499</code></pre>
 <p>GPU 里面那一节，是给 Chrome 加上 <code>--use-webgpu-adapter=swiftshader --enable-unsafe-swiftshader --disable-gpu-sandbox</code> 启动来测的。演示的画面是把 800×600 用 2 倍分辨率（1600×1200）来画的。图 3 上面的画面没有放大。图里的 1 个像素，就是画出的 1 个像素。下面 2 张，是把宽 64、高 40 像素的范围，放大到 1 个像素成为 1 格。在文字的范围里值不同的像素是 0 个，在角和阴影的范围里是 170 个。边框的 805 个里，角是 261 个，直的边和内侧是 544 个。把不同的像素分配给部件时，读的是交给 GPU 的最后一份清单，数的是盖在那个像素上的最上面的部件的种类。WGSL 规范的数字和引用，依据的是规范源码（gpuweb/gpuweb 的 main，2026 年 12 月 21 日取得）里“Accuracy of Concrete Floating Point Expressions”和“Reassociation and Fusion”这两节。关于调换顺序的原文是 "An implementation may reassociate operations."。着色器是 <code>snaidhm/src/shader.almd</code>。</p>
 <p>表 6 之前写的“只偏移最后 1 位”的测量，是给 <code>almide_ui/src/text.almd</code> 的 <code>float.round(x + g.x)</code> 里面的值乘上 <code>1 - 2⁻⁵³</code> 来做的。NaN 的位和到整数的转换，是把用 <code>clang -arch x86_64</code> 构建的 C 在 Rosetta 下运行的；<code>minsd</code> 是把调用 <code>_mm_min_sd</code> 的 C 同样在 Rosetta 下运行的；截断为 0 是用把 arm64 的 FPCR 寄存器的 FZ 位置 1 的 C 运行的。浮点数的规则在 almide/almide 的 <code>docs/adr/0016-numeric-determinism-is-normative.md</code> 里。</p>
 </details>
-<p class="postnav"><a class="btn ghost" href="../day21/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+<p class="postnav"><a class="btn ghost" href="../day21/">上一天</a><a class="btn ghost" href="../">全部 25 天</a><a class="btn ghost" href="../day23/">下一天</a></p>
 </div>
 
 </article>
