@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>The software factory Almide built to check AI-written code by means other than reading — Almide</title>
+<meta name="description" content="Much of the Almide compiler is written together with AI, and I can no longer read all of it. This follows one real bug from a wrong answer to a release candidate, explains fuzzing with a small fuzzer you can run, and gives you a check to put in your own repository.">
+<meta property="og:title" content="The software factory Almide built to check AI-written code by means other than reading">
+<meta property="og:description" content="Much of the Almide compiler is written together with AI, and I can no longer read all of it. This follows one real bug from a wrong answer to a release candidate, explains fuzzing with a small fuzzer you can run, and gives you a check to put in your own repository.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day23/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day23/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day23">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day23/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day23/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day23/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day23/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day23" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day23/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 23 · December 23, 2026</span></p>
+    <h1>The software factory Almide built to check AI-written code by means other than reading</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 23 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed language built on the assumption that AI writes the code. From the same source it produces WebAssembly (Wasm below) and a native executable.</p>
+<aside class="note"><p><strong>What is Wasm (WebAssembly)?</strong> A format for programs that run in a browser or on a server, whatever the OS or CPU underneath.</p></aside>
+<aside class="note"><p><strong>What is a native executable?</strong> A program translated into machine code for one OS and CPU. A Mac build runs as is on a Mac, a Linux build on Linux.</p></aside>
+<h2 id="sec-1">A map of the whole Almide factory</h2>
+<p>Much of the Almide compiler is written together with AI. So many changes go in every day that I can no longer read all of them. Figure 1 is what I put together so that code I cannot read in full can still be shipped.</p>
+<figure><a href="../images/almide-advent-2026-day23-map.en.png"><img src="../images/almide-advent-2026-day23-map.en.png" alt="Almide&#x27;s factory drawn as a transit map. One line runs from top to bottom. The first station is a person: &quot;Set the pass line&quot;. The next is the agent: &quot;Write and fix&quot;. Then comes the machine&#x27;s section, &quot;Different questions&quot;, with six stations: types, do they fit; tests, is the answer right; compare, do both outputs match; certificate, is memory safe; weight, has it grown heavy; real code, does it still build. A red line leaves every station: if red, go back to the agent with the reason. The last station is a person: &quot;Decide whether to ship&quot;. On the right is the night section, &quot;Test the checks themselves&quot;, with fuzzing, breaking on purpose, and putting old bugs back in, pointing at the checks. What the night finds returns along a purple line to the first station and becomes a new promise" loading="lazy"></a></figure>
+<p><strong>Figure 1: Almide's software factory</strong></p>
+<p>People decide two things: at the entrance, what counts as passing, and at the exit, whether to ship. In between, agents write and machines check. When something turns red, it goes back to the writer with the reason. At night, the factory looks for things the checks themselves have missed.</p>
+<p>Lately, this way of building has come to be called a "software factory".</p>
+<aside class="note"><p><strong>What is an agent?</strong> An AI that takes instructions and carries the work forward by itself, as far as editing files and running commands.</p></aside>
+<aside class="note"><p><strong>What is a software factory?</strong> A way of developing in which you put in a specification, and agents write the code, put it through checks and finish it. The name spread after a company called StrongDM published its own way of working under it in 2026.</p></aside>
+<p>A map alone does not show that any of this works. So let's take one bug that really happened and follow it across the map to the end. In the second half there is a small fuzzer you can run yourself, and a check script you can put in your own repository.</p>
+<h2 id="sec-2">It should have been 102, and it was 0</h2>
+<p>What does this short program print?</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">g</span><span class="tok-operator">(</span><span class="tok-variable">xs</span><span class="tok-operator">:</span> <span class="tok-type">List</span><span class="tok-operator">[</span><span class="tok-type">Int</span><span class="tok-operator">])</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">ys</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">(</span><span class="tok-variable">xs</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">guard</span> <span class="tok-variable">x</span> <span class="tok-operator">&gt;</span> <span class="tok-number">1</span> <span class="tok-keyword">else</span> <span class="tok-number">0</span>
+    <span class="tok-variable">x</span>
+  <span class="tok-operator">})</span>
+  <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">sum</span><span class="tok-operator">(</span><span class="tok-variable">ys</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-number">100</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-function">g</span><span class="tok-operator">([</span><span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">])</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span></code></pre>
+<p><code>list.map</code> hands the elements of a list to a function one at a time and lines up the values that come back. <code>guard x &gt; 1 else 0</code> means "if x is not greater than 1, leave here with 0". The 1 becomes 0, and the 2 stays as it is. That adds up to 2, and with 100 more it is 102.</p>
+<p>But when the same source was run in both formats, the answers split.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide run g.almd</span>
+102
+<span class="c">$ almide run --target wasm g.almd</span>
+0</code></pre>
+<p>Both exit normally. There is no error and no warning. This is a real bug, found recently in the Almide compiler.</p>
+<p>Even if I had read all of the code, would I have noticed this?</p>
+<h3>Why it became 0</h3>
+<p>The cause was something done for speed. Calling the function passed to <code>list.map</code> every time costs time. So when producing Wasm, the compiler puts the body of that function directly inside <code>g</code>.</p>
+<figure><a href="../images/almide-advent-2026-day23-escape.en.png"><img src="../images/almide-advent-2026-day23-escape.en.png" alt="Two panels comparing where guard leaves to. Left, &quot;What the code says&quot;: native, and Wasm after the fix, behave this way. Inside function g is a box for the function given to list.map. guard x &gt; 1 else 0 leaves only this function and returns 0. The rest, the sum of 0 and 2 plus 100, runs, and the answer is 102. Right, &quot;Wasm before the fix&quot;: the body is pasted into g and is no longer a function of its own. The guard now leaves g, so g itself returns 0. list.sum(ys) + 100 is never reached. The answer is 0, with no error and a normal exit" loading="lazy"></a></figure>
+<p><strong>Figure 2: Where <code>guard</code> leaves to. Once the boundary is gone, the outer function ends with it</strong></p>
+<p>Once the body is pasted in, the boundary of the function is gone. The <code>guard</code> that said "leave here" mistook what it was leaving, and ended the outer <code>g</code> (figure 2). In the Wasm that came out, this is the place that changed the answer.</p>
+<pre data-title="wasm" tabindex="0"><code><span class="c">;; before the fix: leave g and return 0</span>
+if
+  i64.const 0
+  local.get 0
+  call 7
+  return
+end
+
+<span class="c">;; after the fix: choose a value and carry on with the loop</span>
+if (result i64)
+  local.get 6
+else
+  i64.const 0
+end</code></pre>
+<h2 id="sec-3">A green light only answers what it was asked</h2>
+<p>Which check could have stopped this bug? I put the Wasm that gives the wrong answer through the checks I had at hand, one after another (table 1).</p>
+<p class="tcap"><strong>Table 1: The program that answers 0, put through four checks</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Check</th><th>What it asks</th><th>Result</th></tr></thead><tbody><tr><td>Type check (<code>almide check</code>)</td><td>Do the types fit?</td><td>Pass</td></tr><tr><td>Memory certificate check (<code>almide verify</code>)</td><td>Is memory handled correctly?</td><td>Pass</td></tr><tr><td>A test with an expected value (<code>almide test</code>)</td><td>Is the answer 102?</td><td><strong>Fail</strong></td></tr><tr><td>Comparing native and Wasm</td><td>Are the two answers the same?</td><td><strong>Fail</strong></td></tr></tbody></table></div>
+<p>The types fit. Memory is not corrupted either. <code>almide verify</code> printed "CERTIFIED". Neither check is wrong. They were just never asked whether the answer is right.</p>
+<p>In a code review, one person looks at many questions at once. Is the answer right? Is memory safe? Has it become slower? Has a test been loosened? To hand this over to machines, you split those questions up and place each one in a check of its own. That is why checks that ask different things stand in a row in the middle of figure 1.</p>
+<h2 id="sec-4">Following one fix to the end</h2>
+<p>An agent made the fix. Figure 3 is the road it took to a release candidate. On the way, it turned red twice.</p>
+<figure><a href="../images/almide-advent-2026-day23-trace.en.png"><img src="../images/almide-advent-2026-day23-trace.en.png" alt="The record of the guard fix until it entered a release candidate, from top to bottom. 1, first fix, with a test for the promise: the agent submits both together; the size records go in a separate commit. 2, the first fix goes red in the checks: it also rewrote another kind of function, and one function could no longer be certified. 3, narrow the fix: leave alone what already worked. 4, another check goes red: the fix is right, but the new test was not on the list that keeps being compared. 5, add it to the list and every check is green. 6, take it in together with other fixes. 7, ship it as a release candidate; a person decides how long to let it rest and whether it becomes final" loading="lazy"></a></figure>
+<p><strong>Figure 3: One fix, until it enters a release candidate</strong></p>
+<h3>First, turn the promise into something that runs</h3>
+<p>The first commit (a change recorded as one unit) holds, along with the fix, a test that extends the program at the top. Besides <code>list.map</code>, it lines up <code>guard</code>s in functions given to <code>filter</code>, <code>fold</code> and others, and confirms that the code after the call still runs.</p>
+<p>In Almide, "how it must behave to pass" is written in a ledger as promises, and each promise is tied to programs that check it. The rule is that a new promise goes first into a repository separate from the compiler. That repository is the judge, the one that holds the pass line in figure 1 (day 20). This time there was already a promise that "<code>guard</code> behaves the same on native and Wasm", and the missing situation was added to it.</p>
+<h3>The first red: what cannot be confirmed does not go through</h3>
+<p>The first fix reached too far. When the function you pass can return a failure, things had been working correctly all along, yet the fix rewrote those cases too. As a result, there was one function whose handling of memory could no longer be confirmed by a certificate.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[certificate-incomplete]</span>: ... every witness was accepted,
+  but the compiler could not certify 1 function(s):
+UNCERTIFIED  fold_guarded: payload:Unwrap
+  the module was not run</code></pre>
+<p>(Shortened in the middle.)</p>
+<p>No mistake had been found. One function was left that could not be confirmed, and that is all. It still fails. Let one "probably fine" through, and from then on nobody looks there.</p>
+<p>The agent narrowed the fix and submitted it again. In fact, the second fix went in slightly before CI showed this red. The agent seems to have noticed by itself, without waiting for CI.</p>
+<aside class="note"><p><strong>What is CI?</strong> A mechanism that runs tests and other checks automatically on every change. "Green" means the checks passed, "red" means one failed.</p></aside>
+<h3>The fix and the pass line move in separate commits</h3>
+<p>A fix also changes records such as the size of the Wasm produced and the output of tests. These records are the pass line that judges the next change. If the writer can move the pass line together with the fix, any check can be made to pass.</p>
+<p>So moving the implementation and the pass line in the same commit is forbidden. This time too, the records went in as a commit separate from the fix. To see what happens, I joined those two commits into one on my machine and ran the check.</p>
+<pre data-title="output" tabindex="0"><code>::error::ratchet-separation: this commit mixes IMPLEMENTATION changes with
+  VERIFICATION-ARTIFACT changes. Split it: land the implementation first,
+  then move the baseline/expectation in its own commit whose message cites
+  the evidence (solo-run record) that the move is not a regression.</code></pre>
+<p>Not one character of the content changed, and joining them was enough to fail. The error even says how to split them. An agent is the one reading it, so when the message includes the way to fix things, work moves on without a person stepping in.</p>
+<h3>The second red: fixed is not yet finished</h3>
+<p>The fix worked, and the answers of native and Wasm now matched. Another check turned red all the same.</p>
+<pre data-title="output" tabindex="0"><code>output-parity: NEW matches not yet in baseline (run --update to ratchet):
+  + spec/wasm_cross/guard_leaves_the_callback.almd
+<span class="e">error</span>: output-parity: INCOMPLETE BASELINE — 1 matching file(s) above
+  have no row, so no later run compares them.</code></pre>
+<p>(Lightly reformatted.)</p>
+<p>The new test was not on the list of things compared every time. Taken in like this, the answer would be 102 today, but if it went back to 0 next month, nobody would notice. To pass, it is not enough that the bug is fixed. Something has to keep watching it from now on.</p>
+<p>One line was added to the list, and every check was green. The fix was taken in together with others and is now in a release candidate. How long to let it rest before it becomes final is for a person to decide.</p>
+<h2 id="sec-5">For shapes nobody thinks of, make random ones and try them</h2>
+<p>All the checks so far work after someone has thought "let's try this shape". Then how do you find the shapes nobody has thought of? The method for that is <strong>fuzzing</strong>.</p>
+<p>Fuzzing is testing in which a machine makes large numbers of random inputs, feeds them to a program and looks for strange behaviour. It began on a stormy night in the fall of 1988. Barton Miller of the University of Wisconsin was connected to the university's computer over a phone line, the rain put noise on the line, and the stray characters made UNIX commands crash one after another. Then why not send random characters on purpose? That is how the research started. It turned out that random input crashed close to one in four of the commands people used every day.</p>
+<aside class="note"><p><strong>What is a fuzzer?</strong> A tool that does fuzzing. The word "fuzz" suggests noise, or something blurred.</p></aside>
+<p>It differs from ordinary testing in how the input and the answer are prepared (table 2).</p>
+<p class="tcap"><strong>Table 2: Ordinary tests and fuzzing</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>Ordinary tests</th><th>Fuzzing</th></tr></thead><tbody><tr><td>Input</td><td>A person chooses it</td><td>A machine makes it</td></tr><tr><td>Correct answer</td><td>A person writes it down in advance</td><td>Cannot be written. Instead, you decide how to recognise something strange</td></tr><tr><td>Good at</td><td>Whether promises that were made are kept</td><td>Whether input nobody considered breaks it</td></tr></tbody></table></div>
+<h3>How to judge without knowing the answer</h3>
+<p>If the input is random, nobody has written down the correct answer. So you look for strangeness that shows even without knowing the answer. These three are used often.</p>
+<ol><li>Does it crash or hang?</li><li>Do two implementations of the same thing give different answers?</li><li>Does a relation that must always hold break, such as "compress it, decompress it, and you have what you started with"?</li></ol>
+<p>Almide produces native and Wasm from the same source, so the second one can be used as is.</p>
+<p>Here is an example that was really found (figure 4). The fuzzer picked a test that decompresses some data, and changed just one byte of that data to another value. The data is now corrupt, so the correct reaction is an error.</p>
+<pre data-title="output" tabindex="0"><code>native   err zlib.inflate: corrupt deflate stream
+Wasm     ok len=6</code></pre>
+<p>Wasm accepted the corrupt data and answered "decompressed to 6 bytes". The decompression code lacked a check that rejects a broken table. The cause was fixed the same day, and the corrupt data joined the everyday tests.</p>
+<aside class="note"><p><strong>What is an issue?</strong> A ticket that records one thing to fix or decide.</p></aside>
+<figure><a href="../images/almide-advent-2026-day23-fuzz.en.png"><img src="../images/almide-advent-2026-day23-fuzz.en.png" alt="One round of fuzzing in four steps from left to right. 1, make an input: make one at random or change part of an existing test, and remember the seed; in the example, one byte of the compressed data becomes another value. 2, run it: give the same input to both native and Wasm. 3, judge: look for strangeness that shows without knowing the answer; in the example, corrupt and ok len=6 disagree. 4, shrink and keep: make the input smaller while it stays strange, and record it in an issue with the seed; fix the cause and add the corrupt data to the everyday tests. If nothing is strange, make the next input. This repeats every night" loading="lazy"></a></figure>
+<p><strong>Figure 4: One round of fuzzing</strong></p>
+<p>Almide does this every night with thousands of programs. When a disagreement is found, a machine opens an issue.</p>
+<h3>Run it yourself: a small fuzzer</h3>
+<p>You can try the same mechanism in a small program. The subject is code that shortens runs of the same character to "character and count". <code>aaabb</code> becomes <code>a3b2</code>.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">c</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">run</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take_while</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">x</span> <span class="tok-operator">==</span> <span class="tok-variable">c</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">run</span><span class="tok-operator">)</span>
+    <span class="tok-variable">c</span> <span class="tok-operator">+</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span> <span class="tok-operator">+</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">n</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">slice</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span> <span class="tok-operator">??</span> <span class="tok-number">0</span>
+    <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"written by hand"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-string">"aaabb"</span><span class="tok-operator">),</span> <span class="tok-string">"a3b2"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-string">"a3b2"</span><span class="tok-operator">),</span> <span class="tok-string">"aaabb"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-string">""</span><span class="tok-operator">)),</span> <span class="tok-string">""</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>The test passes. It even covers the empty string, and it looks fine. Now add a fuzzer.</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-comment">// from a seed, make a random string of 20 characters, mostly a</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-variable">rng</span><span class="tok-operator">:</span> <span class="tok-type">Rng</span><span class="tok-operator">,</span> <span class="tok-variable">left</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">left</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-variable">s</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">,</span> <span class="tok-variable">next</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-module">random</span><span class="tok-operator">.</span><span class="tok-function">next_int</span><span class="tok-operator">(</span><span class="tok-variable">rng</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">9</span><span class="tok-operator">)</span>
+    <span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-variable">next</span><span class="tok-operator">,</span> <span class="tok-variable">left</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-variable">s</span> <span class="tok-operator">+</span> <span class="tok-operator">(</span><span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-string">"b"</span> <span class="tok-keyword">else</span> <span class="tok-string">"a"</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-comment">// how to recognise something strange: encode, decode, and it should be the same</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">broken</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span> <span class="tok-operator">!=</span> <span class="tok-variable">s</span>
+
+<span class="tok-comment">// make it shorter one character at a time, while it stays broken</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">shorter</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">((</span><span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">i</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">))</span>
+  <span class="tok-keyword">match</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">find</span><span class="tok-operator">(</span><span class="tok-variable">shorter</span><span class="tok-operator">,</span> <span class="tok-variable">broken</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">),</span>
+    <span class="tok-keyword">none</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">s</span><span class="tok-operator">,</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p>Try seeds from 1 upwards (the whole program, with <code>main</code>, is in the details at the end).</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide run fuzz.almd</span>
+seed 2 breaks it: aaaaaaaaaaaaaaababaa
+shrunk: aaaaaaaaaa
+decoded: a</code></pre>
+<p>It was found on the second try. At 20 characters, you cannot tell what is wrong. Shrunk, it is exactly ten <code>a</code>s. When the count has two digits, <code>decode</code> reads only the "1" of <code>a10</code>.</p>
+<p>It is a small program, but everything a fuzzer needs is in it. There is a seed, so the same input can be made again at any time. Recognising something strange takes one line. And shrinking brings the cause into view.</p>
+<aside class="note"><p><strong>What is a seed?</strong> The number a random generator starts from. The same seed always gives the same random values.</p></aside>
+<h3>Even so, it cannot find a shape it cannot make</h3>
+<p>The fuzzer runs every night, so why was the <code>guard</code> at the top never found? Reading the code as it was at the time gave the reason.</p>
+<p>The fuzzer did make programs that contain <code>guard</code>. But the condition was always one that holds. So the moment where <code>guard</code> leaves never came. Among the programs it starts from and changes, there was also none that uses a <code>guard</code> returning a value inside a function passed directly to <code>list.map</code> and the like.</p>
+<p>A fuzzer can only try the shapes it has been taught to make. What it can make matters as much as how many it tries. A bug the fuzzer missed is material for widening the shapes it can make.</p>
+<h2 id="sec-6">Where to put a check</h2>
+<p>Following one fix shows checks with different questions standing layer upon layer. If you are adding one more, where should it go?</p>
+<p>A helpful reference is the thinking of Lauren Tan, who builds a desktop app called Grok Bot at SpaceX. Known on X as poteto, Tan previously made React Compiler at Meta, and has said in a talk that one person, Tan alone, ships thousands of pull requests to production a month.</p>
+<p>poteto's principle is that each time you correct an agent, you do not add one more line to a rules document. You make it a check that follows a fixed procedure. If you can, you change the design so that the mistake cannot happen. A document can be skimmed over, while a check gives the same answer however many times it runs.</p>
+<aside class="note"><p><strong>What is a pull request?</strong> A request that says "please take in this change". It is where others read it and automatic checks run before it goes in.</p></aside>
+<p>Figure 5 lays Almide's factory over the four layers poteto describes. The higher the layer, the more it is worth your effort.</p>
+<figure><a href="../images/almide-advent-2026-day23-pyramid.en.png"><img src="../images/almide-advent-2026-day23-pyramid.en.png" alt="A figure laying the Grok Bot team and Almide&#x27;s factory over poteto&#x27;s four layers. On the left is an upside-down pyramid; from the top it lists layer 1, the code itself; layer 2, checks by a fixed procedure; layer 3, check by running, or prove; layer 4, prose; and human review at the tip. The wider the layer, the more time goes there. Layer 1: the Grok Bot team fixes, with an in-house framework, where each feature goes and how it is built, and useEffect and comments can hardly be used. Almide&#x27;s factory keeps the promises and the judging in a repository separate from the compiler (the judge), and expected values are not written by hand. Layer 2: the Grok Bot team has lint rules and analysis of references; each correction of an agent adds a rule, and the error says how to fix the root cause. Almide&#x27;s factory checks before the write and before the commit, stopping edits that delete tests and commits that move the pass line along with the implementation. Layer 3: the Grok Bot team has agents operate the app and take videos and screenshots, and also uses TLA+ and Lean. Almide&#x27;s factory compares the native and Wasm answers, and runs the proof checks, fuzzers and builds of real projects. Layer 4: the Grok Bot team has rules, skills and AGENTS.md, where only what needs judgment is written. Almide&#x27;s factory has the rules document CLAUDE.md, where many rules carry the name of the script that checks them. Human review: the Grok Bot team samples after changes are taken in. In Almide&#x27;s factory what can be read is read, and a person decides whether a release goes out" loading="lazy"></a></figure>
+<p><strong>Figure 5: The Grok Bot team and Almide's factory, laid over poteto's four layers</strong></p>
+<aside class="note"><p><strong>What is lint?</strong> A tool that reads code without running it and finds writing that breaks the rules.</p></aside>
+<aside class="note"><p><strong>What is <code>useEffect</code>?</strong> A function in React, a library for building user interfaces. Using it correctly takes fine judgment.</p></aside>
+<aside class="note"><p><strong>What are TLA+ and Lean?</strong> TLA+ lets you describe how a system behaves in mathematical language and has a machine explore the states that can occur. Lean has a machine confirm that a proof you wrote is correct.</p></aside>
+<p>What appeared in this one fix fits into these layers too. Placing the judge in a separate repository is layer 1, splitting the implementation from the pass line is layer 2, and the comparison, the certificate and fuzzing are layer 3.</p>
+<p>The difference shows in layer 3. Whether a screen is right cannot be known without running it and looking, so poteto's team has agents record videos and screenshots as evidence. A compiler has two answers. If they disagree, one of them is wrong, and nobody has to look to know it.</p>
+<p>Checks that had no part in this fix also stand before and after it on the road (table 3).</p>
+<p class="tcap"><strong>Table 3: Checks that had no part this time</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>When</th><th>What it does</th><th>What it stops</th></tr></thead><tbody><tr><td>Before writing to a file</td><td>Runs the tests before and after an edit and compares</td><td>Edits that delete a test or empty it</td></tr><tr><td>Night</td><td>Puts mistakes into the compiler on purpose. Puts bugs that once shipped back in</td><td>Checks that have come to miss mistakes</td></tr><tr><td>Before a release</td><td>Builds public Almide projects with the old and the new compiler</td><td>Releases in which a project that used to build no longer does</td></tr></tbody></table></div>
+<p>The last one was added after a bitter experience. After a release candidate had gone out, it turned out that a user's project no longer built.</p>
+<h2 id="sec-7">Doubt most the check that is always green</h2>
+<p>More checks do not by themselves mean you can relax. We once had all of the checks reviewed again as an outsider would see them. Several turned out to be checks in form only.</p>
+<p>The formatting check reported success whatever it was given. The check that was supposed to see whether extra assumptions had slipped into the proofs only printed text. The fuzzer that was supposed to run every night was failing on most nights. They still stood on the list as checks.</p>
+<p>Now each check carries a record of whether we have broken something on purpose and seen it fail.</p>
+<p>I noticed one more thing while rereading the record of this fix. Neither of the two reds that stopped it is among the required checks, the ones without which a change cannot be taken in. The fix was corrected because the agent saw the red and corrected it. Placing a check and making it required are two separate settings.</p>
+<h2 id="sec-8">Exercise: put a guard on the pass line in your own repository</h2>
+<p>From here you do some work. If you place one check first, I suggest "do not move the implementation and the pass line in the same commit". It works for any language and takes only a short script. It also closes the shortcut an AI can take when told to "make the tests pass", which is to change the expected values.</p>
+<p>Save this as <code>ci/apart.sh</code>. Change the two lines <code>impl</code> and <code>line</code> to suit your repository.</p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># usage: apart.sh &lt;base&gt; &lt;head&gt;</span>
+set -euo pipefail
+impl='^src/'                                      # implementation
+line='^(tests/expected/|ci/|perf-budget\.json$)'  # pass line
+
+n=0; bad=0
+for c in $(git rev-list --reverse --no-merges "$1..$2"); do
+  n=$((n + 1))
+  files=$(git show --name-only --no-renames --format= "$c")
+  if grep -qE "$impl" &lt;&lt;&lt; "$files" &amp;&amp; grep -qE "$line" &lt;&lt;&lt; "$files"; then
+    echo "NG $(git log -1 --format='%h %s' "$c")"
+    grep -E "$line" &lt;&lt;&lt; "$files" | sed 's/^/   pass line moved with it: /'
+    bad=1
+  fi
+done
+
+if [ "$n" -eq 0 ]; then echo "NG no commits were checked"; exit 2; fi
+if [ "$bad" -eq 1 ]; then echo "Move the pass line in its own commit, with the reason in the message"; exit 1; fi
+echo "OK $n commit(s) checked"</code></pre>
+<p>Once it is in place, first see it fail. On a trial branch, change the implementation and the expected value in one commit.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ bash ci/apart.sh main HEAD</span>
+NG d99dcc8 Fix the discount calculation
+   pass line moved with it: tests/expected/price.txt
+Move the pass line in its own commit, with the reason in the message</code></pre>
+<p>Split it into two commits, and it passes.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ bash ci/apart.sh main HEAD</span>
+OK 2 commit(s) checked</code></pre>
+<p>The script is short, but two things in it are deliberate. If zero commits were checked, it fails and does not succeed. This keeps a check that looked at nothing from turning green. The other is that <code>ci/</code> counts as part of the pass line too. The script standing guard cannot be rewritten together with the implementation.</p>
+<p>To run it on GitHub Actions, use this.</p>
+<pre data-title="yaml" tabindex="0"><code>on: pull_request
+jobs:
+  apart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git show "$BASE:ci/apart.sh" &gt; "$RUNNER_TEMP/apart.sh"
+          bash "$RUNNER_TEMP/apart.sh" "$BASE" "$HEAD"</code></pre>
+<p>What runs is the script on the branch you are merging into, and not the one in the pull request. Even if a pull request replaces the script with a bare <code>exit 0</code>, the version from before that change does the judging. Take in <code>ci/apart.sh</code> first, and finally set this check as required, and you are done.</p>
+<h2 id="sec-9">Your first check, looked up by what troubles you</h2>
+<p>If you are unsure where to start, choose by what troubles you now (table 4).</p>
+<p class="tcap"><strong>Table 4: What troubles you, and the first check to place</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>What is happening</th><th>The question that is missing</th><th>The first check to place</th></tr></thead><tbody><tr><td>Everything is green, yet the answer is wrong in production</td><td>Is the answer right?</td><td>A test with an expected value. A comparison with another implementation or the previous version</td></tr><tr><td>It crashes on input nobody imagined</td><td>Does it hold up on shapes we have not considered?</td><td>Choose one "convert and convert back gives the original" and fuzz it</td></tr><tr><td>The AI deleted a test or emptied it</td><td>Are there fewer tests?</td><td>Compare test names and the number of assertions before and after the change</td></tr><tr><td>Expected values or thresholds move together with a fix</td><td>Who moved the pass line?</td><td><code>apart.sh</code> from the exercise</td></tr><tr><td>A bug that was fixed came back</td><td>Is something still watching?</td><td>Keep a patch that undoes the fix, apply it now and then, and see whether it turns red</td></tr><tr><td>Some check is always green</td><td>Can this check fail?</td><td>Put in, on purpose, the mistake it is supposed to see</td></tr><tr><td>You gave the same comment twice in review</td><td>Does anything besides a document stop it?</td><td>Make it a lint rule, and write how to fix it in the error</td></tr></tbody></table></div>
+<h2 id="sec-10">What the factory makes is judgment</h2>
+<p>Ask an agent, and code comes out without end. What is in short supply is the power to decide whether what came out may go through.</p>
+<p>The 0 at the top passed both the type check and the memory check. Stopping it took a check that asks "is the answer 102?". Deciding what to ask is, for now, a person's job. I will keep reading what I can. But I think some of that reading time is better spent on adding one more question. Once placed, a question is asked of the next change, and of the one after that, in just the same way.</p>
+<p>Then if you were to build this factory from nothing, where should you begin?</p>
+<p>Tomorrow is "If I built a software factory from zero, I would start with the checks".</p>
+<details><summary>The whole small fuzzer (fuzz.almd)</summary>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-module">random</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">c</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">run</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take_while</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">x</span> <span class="tok-operator">==</span> <span class="tok-variable">c</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">run</span><span class="tok-operator">)</span>
+    <span class="tok-variable">c</span> <span class="tok-operator">+</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span> <span class="tok-operator">+</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">n</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">slice</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span> <span class="tok-operator">??</span> <span class="tok-number">0</span>
+    <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"written by hand"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-string">"aaabb"</span><span class="tok-operator">),</span> <span class="tok-string">"a3b2"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-string">"a3b2"</span><span class="tok-operator">),</span> <span class="tok-string">"aaabb"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-string">""</span><span class="tok-operator">)),</span> <span class="tok-string">""</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-variable">rng</span><span class="tok-operator">:</span> <span class="tok-type">Rng</span><span class="tok-operator">,</span> <span class="tok-variable">left</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">left</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-variable">s</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">,</span> <span class="tok-variable">next</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-module">random</span><span class="tok-operator">.</span><span class="tok-function">next_int</span><span class="tok-operator">(</span><span class="tok-variable">rng</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">9</span><span class="tok-operator">)</span>
+    <span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-variable">next</span><span class="tok-operator">,</span> <span class="tok-variable">left</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-variable">s</span> <span class="tok-operator">+</span> <span class="tok-operator">(</span><span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-string">"b"</span> <span class="tok-keyword">else</span> <span class="tok-string">"a"</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">broken</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span> <span class="tok-operator">!=</span> <span class="tok-variable">s</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">shorter</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">((</span><span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">i</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">))</span>
+  <span class="tok-keyword">match</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">find</span><span class="tok-operator">(</span><span class="tok-variable">shorter</span><span class="tok-operator">,</span> <span class="tok-variable">broken</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">),</span>
+    <span class="tok-keyword">none</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">s</span><span class="tok-operator">,</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">found</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">1001</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">find</span><span class="tok-operator">((</span><span class="tok-variable">seed</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">broken</span><span class="tok-operator">(</span><span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-module">random</span><span class="tok-operator">.</span><span class="tok-function">seeded</span><span class="tok-operator">(</span><span class="tok-variable">seed</span><span class="tok-operator">),</span> <span class="tok-number">20</span><span class="tok-operator">,</span> <span class="tok-string">""</span><span class="tok-operator">)))</span>
+  <span class="tok-keyword">match</span> <span class="tok-variable">found</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">none</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"1000 tries, nothing broke"</span><span class="tok-operator">),</span>
+    <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-variable">seed</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-operator">{</span>
+      <span class="tok-keyword">let</span> <span class="tok-variable">s</span> <span class="tok-operator">=</span> <span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-module">random</span><span class="tok-operator">.</span><span class="tok-function">seeded</span><span class="tok-operator">(</span><span class="tok-variable">seed</span><span class="tok-operator">),</span> <span class="tok-number">20</span><span class="tok-operator">,</span> <span class="tok-string">""</span><span class="tok-operator">)</span>
+      <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"seed </span><span class="tok-interp">${</span><span class="tok-variable">seed</span><span class="tok-interp">}</span><span class="tok-string"> breaks it: </span><span class="tok-interp">${</span><span class="tok-variable">s</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+      <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"shrunk: </span><span class="tok-interp">${</span><span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+      <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"decoded: </span><span class="tok-interp">${</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)))</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+    <span class="tok-operator">},</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+</details>
+<details><summary>What was run, and sources</summary>
+<p>The bug at the top is <a href="https://github.com/almide/almide/issues/5263">issue #5263</a>, and the fix is <a href="https://github.com/almide/almide/pull/5264">#5264</a>. The order of events, the output of the checks and the way the commits were split can be followed in that pull request.</p>
+<p>The fix is in the release candidates of v0.72.0 and not in 0.71.3, the final release at the time of writing. So with 0.71.3 you can reproduce the <code>0</code> yourself. The runs in the text were done on macOS (arm64).</p>
+<p>The compressed data example is <a href="https://github.com/almide/almide/issues/2853">issue #2853</a>. The output in the text was produced again with a compiler from before the fix.</p>
+<p>The exercise script was tried on my machine. For the GitHub Actions setup, only the commands inside it were run locally; it was not run on GitHub. Merge commits are not checked.</p>
+<p>The beginnings of fuzzing are from Barton Miller's <a href="https://pages.cs.wisc.edu/~bart/fuzz/Foreword1.html">own recollection</a> and the 1990 paper "An Empirical Study of the Reliability of UNIX Utilities".</p>
+<p>What Lauren Tan says is put together from the subtitles of the AI Engineer talk "All Code Is Slop (Except Mine)", a talk published on X, and an interview by Matt Pocock. It is not quoted word for word, and the number of pull requests is as announced by the speaker. The description of a software factory follows StrongDM's "Software Factories And The Agentic Moment" (factory.strongdm.ai).</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day22/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day23">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>

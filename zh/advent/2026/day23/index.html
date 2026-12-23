@@ -1,0 +1,373 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Almide 建起的软件工厂，用阅读以外的方法确认 AI 写的代码 — Almide</title>
+<meta name="description" content="Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:title" content="Almide 建起的软件工厂，用阅读以外的方法确认 AI 写的代码">
+<meta property="og:description" content="Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day23/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day23/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day23">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day23/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day23/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day23/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day23/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day23" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day23/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 23 天 · 2026 年 12 月 23 日</span></p>
+    <h1>Almide 建起的软件工厂，用阅读以外的方法确认 AI 写的代码</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 23 天。</p>
+<p>Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。</p>
+<aside class="note"><p><strong>什么是 Wasm（WebAssembly）</strong> 一种程序格式，可以在浏览器或服务器上运行，不用在意 OS 和 CPU 的差别。</p></aside>
+<aside class="note"><p><strong>什么是原生可执行文件</strong> 为某个 OS 和 CPU 翻译成机器码的程序。Mac 上的直接在 Mac 上运行，Linux 上的直接在 Linux 上运行。</p></aside>
+<h2 id="sec-1">Almide 工厂的全图</h2>
+<p>Almide 的编译器，很多代码是和 AI 一起写的。每天进来的变更很多，我已经没法全部读完了。读不完的代码，也要能放心发布。为此搭起来的，就是图 1 的这套机制。</p>
+<figure><a href="../images/almide-advent-2026-day23-map.zh-CN.png"><img src="../images/almide-advent-2026-day23-map.zh-CN.png" alt="画成线路图的 Almide 工厂。一条线从上到下贯穿。起点站是人的“划定合格线”。下一站是智能体的“写，然后改”。接着是机器的区间“用不同的问题来确认”，排着 6 个站：类型对不对得上，测试的答案对不对，比对时两份输出是否相同，证书上内存是否安全，有没有变重，真实代码能否照样构建。每个站都伸出一条红线，变红就带着理由回到智能体那一站。终点站是人的“决定要不要发布”。右边是夜间的区块“考验检查本身”，有模糊测试、故意弄坏、把旧 bug 再放回去这 3 项，指向检查的区间。夜里发现的事，沿着紫色的线回到起点站，成为新的承诺" loading="lazy"></a></figure>
+<p><strong>图 1：Almide 的软件工厂</strong></p>
+<p>由人决定的有两件事：入口处的“什么算合格”，和出口处的“要不要发布”。中间由智能体来写，由机器来确认。变红了，就带着理由回到写的一方。到了夜里，则去找检查本身有没有漏看。</p>
+<p>这样的做法，最近被称为“软件工厂”（Software Factory）。</p>
+<aside class="note"><p><strong>什么是智能体</strong> 接到指示后，能自己编辑文件、运行命令，把工作推进下去的 AI。</p></aside>
+<aside class="note"><p><strong>什么是软件工厂</strong> 一种开发机制：放入规格，智能体就去写代码、送去检查，一直做到完成。2026 年，一家叫 StrongDM 的公司用这个名字公开了自己的做法，由此传开。</p></aside>
+<p>光看地图，并不知道它是不是真的在起作用。所以接下来挑一个真实出现过的 bug，在这张地图上一直追到最后。后半部分还放了一个可以自己运行的小型模糊测试工具，以及可以放进自己仓库的检查脚本。</p>
+<h2 id="sec-2">本该是 102，却成了 0</h2>
+<p>这个短短的程序，答案是多少？</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">g</span><span class="tok-operator">(</span><span class="tok-variable">xs</span><span class="tok-operator">:</span> <span class="tok-type">List</span><span class="tok-operator">[</span><span class="tok-type">Int</span><span class="tok-operator">])</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">ys</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">(</span><span class="tok-variable">xs</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">guard</span> <span class="tok-variable">x</span> <span class="tok-operator">&gt;</span> <span class="tok-number">1</span> <span class="tok-keyword">else</span> <span class="tok-number">0</span>
+    <span class="tok-variable">x</span>
+  <span class="tok-operator">})</span>
+  <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">sum</span><span class="tok-operator">(</span><span class="tok-variable">ys</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-number">100</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-function">g</span><span class="tok-operator">([</span><span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">])</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span></code></pre>
+<p><code>list.map</code> 把列表的元素逐个交给函数，再把返回的值排好。<code>guard x &gt; 1 else 0</code> 的意思是“如果 x 不大于 1，就在这里返回 0 并离开”。1 变成 0，2 原样留下。加起来是 2，再加 100，就是 102。</p>
+<p>可是，把同一份源码用两种格式运行，答案却不一样。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide run g.almd</span>
+102
+<span class="c">$ almide run --target wasm g.almd</span>
+0</code></pre>
+<p>两边都是正常结束，没有错误，也没有警告。这是最近在 Almide 编译器里发现的真实 bug。</p>
+<p>就算我把代码全部读过，能注意到这个错误吗？</p>
+<h3>为什么变成了 0</h3>
+<p>起因是一处为了加快速度的做法。传给 <code>list.map</code> 的函数，每次都去调用的话要花时间。所以生成 Wasm 时，会把这个函数的内容直接嵌进 <code>g</code> 里面。</p>
+<figure><a href="../images/almide-advent-2026-day23-escape.zh-CN.png"><img src="../images/almide-advent-2026-day23-escape.zh-CN.png" alt="左右对比 guard 离开到哪里的图。左边是“代码本来的意思”，原生和修正后的 Wasm 都是这样。函数 g 里面有一个框，是传给 list.map 的函数。guard x &gt; 1 else 0 只离开这个函数，返回 0。后面把 0 和 2 相加再加 100 的部分继续运行，答案是 102。右边是“修正前的 Wasm”，函数的内容被嵌进 g，不再有函数的边界。guard 离开的变成了 g，于是整个 g 返回 0。走不到 list.sum(ys) + 100。答案是 0，没有错误，正常结束" loading="lazy"></a></figure>
+<p><strong>图 2：<code>guard</code> 离开到哪里。边界一消失，外层的函数就跟着结束了</strong></p>
+<p>嵌进去之后，函数的边界就没有了。写着“在这里离开”的 <code>guard</code> 弄错了该离开谁，把外层的 <code>g</code> 结束掉了（图 2）。读一读输出的 Wasm，改变了答案的是下面这个地方。</p>
+<pre data-title="wasm" tabindex="0"><code><span class="c">;; 修正前：离开 g，返回 0</span>
+if
+  i64.const 0
+  local.get 0
+  call 7
+  return
+end
+
+<span class="c">;; 修正后：选出一个值，循环继续</span>
+if (result i64)
+  local.get 6
+else
+  i64.const 0
+end</code></pre>
+<h2 id="sec-3">绿灯只回答了它被问到的问题</h2>
+<p>这个 bug，哪一项检查能拦住呢？我把给出错误答案的 Wasm，依次送去手边的检查（表 1）。</p>
+<p class="tcap"><strong>表 1：答案变成 0 的程序，送去 4 项检查的结果</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>检查</th><th>它在问什么</th><th>结果</th></tr></thead><tbody><tr><td>类型检查（<code>almide check</code>）</td><td>类型对得上吗</td><td>合格</td></tr><tr><td>内存证书的检查（<code>almide verify</code>）</td><td>内存处理得正确吗</td><td>合格</td></tr><tr><td>写了期望值的测试（<code>almide test</code>）</td><td>答案是 102 吗</td><td><strong>不合格</strong></td></tr><tr><td>原生与 Wasm 的比对</td><td>两个答案相同吗</td><td><strong>不合格</strong></td></tr></tbody></table></div>
+<p>类型是对的，内存也没有弄坏。<code>almide verify</code> 显示的是“CERTIFIED”。这两项检查都没有错。只是没有人问过它们，答案对不对。</p>
+<p>代码评审的时候，一个人会同时看好几种问题。答案对不对，内存安不安全，有没有变慢，有没有把测试放宽。要交给机器的话，就得把这些问题拆开，一个一个放进不同的检查里。图 1 中间排着问题各不相同的检查，就是这个原因。</p>
+<h2 id="sec-4">把一处修正追到最后</h2>
+<p>动手修的是智能体。到进入候选版本为止走过的路，就是图 3。中途变红了 2 次。</p>
+<figure><a href="../images/almide-advent-2026-day23-trace.zh-CN.png"><img src="../images/almide-advent-2026-day23-trace.zh-CN.png" alt="guard 这个 bug 的修正进入候选版本为止的记录，从上往下排列。1，第一次修正和承诺的测试，由智能体一起提交，大小等记录放在另一个提交里。2，第一次修正送去检查，变红了。它连另一类函数也改写了，有 1 个函数没法再用证书确认。3，缩小修正的范围。4，另一项检查变红。修正是对的，但新的测试没有列在持续比对的清单上。5，加进清单，所有检查变绿。6，和其他修正一起合入。7，作为候选版本发布，放多久、要不要成为正式版，由人决定" loading="lazy"></a></figure>
+<p><strong>图 3：一处修正，直到进入候选版本</strong></p>
+<h3>先把承诺变成能运行的东西</h3>
+<p>第一个提交（把变更作为一个整体记录下来的单位）里，除了修正，还有一个把开头的程序扩展开的测试。除了 <code>list.map</code>，还排上了传给 <code>filter</code>、<code>fold</code> 等的函数里的 <code>guard</code>，确认调用之后的代码能继续运行。</p>
+<p>在 Almide，“怎样运行才算合格”以承诺的形式写在台账里，每条承诺都和确认它的程序连在一起。规定是，新的承诺要先放进编译器以外的另一个仓库。这个仓库就是裁判，图 1 里的合格线由它保管（第 20 天）。这一次，本来就有“<code>guard</code> 在原生和 Wasm 上的行为相同”这条承诺，补上的是它缺少的场面。</p>
+<h3>第一次变红：没法确认的，不放行</h3>
+<p>第一次修正的范围太大了。传入的函数可能返回失败时，原本就运行得没问题，却连这些地方也改写了。结果，有 1 个函数的内存处理没法再用证书确认。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[certificate-incomplete]</span>: ... every witness was accepted,
+  but the compiler could not certify 1 function(s):
+UNCERTIFIED  fold_guarded: payload:Unwrap
+  the module was not run</code></pre>
+<p>（中间有省略。）</p>
+<p>并不是找到了错误，只是剩下 1 个没法确认的函数。即便如此，也判不合格。放过一次“大概没问题”，以后就没有人再看那里了。</p>
+<p>智能体缩小了修正的范围，重新提交。其实第二次修正进来的时间，比 CI 亮出这个红灯还早一点。看来智能体没有等 CI，自己就注意到了。</p>
+<aside class="note"><p><strong>什么是 CI</strong> 每次变更时自动运行测试等检查的机制。“绿”表示检查通过，“红”表示没有通过。</p></aside>
+<h3>修正和合格线，分在不同的提交里动</h3>
+<p>加入修正后，生成的 Wasm 的大小、测试输出的记录也会变。这些记录，就是判断下一次变更的合格线。如果写的一方能连同修正一起移动合格线，那什么检查都能通过。</p>
+<p>所以，禁止在同一个提交里同时动实现和合格线。这次的记录，也是放在和修正不同的提交里。我试着在手边把这 2 个提交合成 1 个，送去检查。</p>
+<pre data-title="output" tabindex="0"><code>::error::ratchet-separation: this commit mixes IMPLEMENTATION changes with
+  VERIFICATION-ARTIFACT changes. Split it: land the implementation first,
+  then move the baseline/expectation in its own commit whose message cites
+  the evidence (solo-run record) that the move is not a regression.</code></pre>
+<p>内容一个字也没改，只是合在一起就不合格了。错误信息里连怎么拆都写了。读它的是智能体，把改法也写上，不用人插手，工作就能往前走。</p>
+<h3>第二次变红：修好了，也还没结束</h3>
+<p>修正运行得没问题，原生和 Wasm 的答案也一致了。可是，另一项检查又变红了。</p>
+<pre data-title="output" tabindex="0"><code>output-parity: NEW matches not yet in baseline (run --update to ratchet):
+  + spec/wasm_cross/guard_leaves_the_callback.almd
+<span class="e">error</span>: output-parity: INCOMPLETE BASELINE — 1 matching file(s) above
+  have no row, so no later run compares them.</code></pre>
+<p>（稍微整理了格式。）</p>
+<p>新加的测试，不在每次都要比对的清单上。就这样合入的话，今天是 102，下个月又变回 0 时，没有人会发现。合格的条件不只是修好，还包括今后有东西一直看着它。</p>
+<p>清单里加上 1 行，检查全部变绿。它和其他修正一起合入，现在已经在候选版本里了。放多久再作为正式版，由人决定。</p>
+<h2 id="sec-5">人想不到的形状，就随机造出来试</h2>
+<p>到这里为止的检查，都是在有人想到“试试这种形状”之后才起作用。那么，谁都没想到的形状，该怎么找出来？为此而有的方法，就是<strong>模糊测试</strong>（fuzzing）。</p>
+<p>模糊测试，是让机器大量制造随机的输入，喂给程序，寻找奇怪的表现。它始于 1988 年秋天的一个暴风雨之夜。威斯康星大学的 Barton Miller 通过电话线连接大学的计算机，雨让线路里混进了噪声，混入的字符让 UNIX 的命令一个接一个崩溃。既然如此，不如故意发送随机的字符试试，研究就这样开始了。一查才知道，平时使用的命令里，接近 4 个就有 1 个会被随机的输入弄崩溃。</p>
+<aside class="note"><p><strong>什么是模糊测试工具（fuzzer）</strong> 用来做模糊测试的工具。fuzz 是个英语词，指噪声或模糊不清的东西。</p></aside>
+<p>它和普通测试的区别，在于输入和答案的准备方式（表 2）。</p>
+<p class="tcap"><strong>表 2：普通测试和模糊测试</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>普通测试</th><th>模糊测试</th></tr></thead><tbody><tr><td>输入</td><td>由人挑选</td><td>由机器制造</td></tr><tr><td>正确答案</td><td>人事先写好</td><td>写不出来。改为决定怎样识别“奇怪”</td></tr><tr><td>擅长</td><td>确认定下的承诺有没有守住</td><td>确认谁都没想过的输入会不会把它弄坏</td></tr></tbody></table></div>
+<h3>不知道答案，怎么判断</h3>
+<p>输入是随机的，自然没有人写过正确答案。于是去找不知道答案也能看出来的“奇怪”。常用的是下面 3 种。</p>
+<ol><li>会不会崩溃或卡死</li><li>做同一件事的两个实现，答案会不会不一样</li><li>“压缩再解压就和原来一样”这种必定成立的关系，会不会被打破</li></ol>
+<p>Almide 从同一份源码生成原生和 Wasm，所以第 2 种可以直接使用。</p>
+<p>来看一个真实发现的例子（图 4）。模糊测试工具挑了一个解压数据的测试，把数据中的 1 个字节改成了别的值。数据已经损坏，所以正确的反应是报错。</p>
+<pre data-title="output" tabindex="0"><code>原生   err zlib.inflate: corrupt deflate stream
+Wasm   ok len=6</code></pre>
+<p>Wasm 这边接受了损坏的数据，回答“解压出了 6 个字节”。原因是解压的处理里，漏了一处拒绝损坏对应表的确认。当天就修好了，这份损坏的数据也加进了平时的测试。</p>
+<aside class="note"><p><strong>什么是 Issue</strong> 把要修的事或要决定的事，一件一件记录下来的单子。</p></aside>
+<figure><a href="../images/almide-advent-2026-day23-fuzz.zh-CN.png"><img src="../images/almide-advent-2026-day23-fuzz.zh-CN.png" alt="把模糊测试的一轮从左到右分成 4 步的图。1，制造输入：随机制造，或改动现有测试的一部分，并记住种子。例子里把压缩数据的 1 个字节改成别的值。2，运行：把同一份输入交给原生和 Wasm。3，判断：看不知道答案也能看出来的奇怪之处。例子里 corrupt 和 ok len=6 不一致。4，缩短并留下：在保持奇怪的前提下把输入变小，和种子一起记在 Issue 里。修好原因，把损坏的数据加进平时的测试。没有奇怪之处就制造下一个输入。每天夜里都这样重复" loading="lazy"></a></figure>
+<p><strong>图 4：模糊测试的一轮</strong></p>
+<p>在 Almide，每天夜里都用几千个程序做这件事。发现不一致时，机器会开一个 Issue。</p>
+<h3>自己动手：一个小型模糊测试工具</h3>
+<p>同样的机制，可以用一个小程序来试。题材是把连续相同的字符缩短成“字符和个数”的处理。<code>aaabb</code> 会变成 <code>a3b2</code>。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">c</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">run</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take_while</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">x</span> <span class="tok-operator">==</span> <span class="tok-variable">c</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">run</span><span class="tok-operator">)</span>
+    <span class="tok-variable">c</span> <span class="tok-operator">+</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span> <span class="tok-operator">+</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">n</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">slice</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span> <span class="tok-operator">??</span> <span class="tok-number">0</span>
+    <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"手写的测试"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-string">"aaabb"</span><span class="tok-operator">),</span> <span class="tok-string">"a3b2"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-string">"a3b2"</span><span class="tok-operator">),</span> <span class="tok-string">"aaabb"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-string">""</span><span class="tok-operator">)),</span> <span class="tok-string">""</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>测试通过了。连空字符串都确认过，看上去没问题。现在给它加上模糊测试工具。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-comment">// 从种子造出 20 个字符的随机字符串，a 占多数</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-variable">rng</span><span class="tok-operator">:</span> <span class="tok-type">Rng</span><span class="tok-operator">,</span> <span class="tok-variable">left</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">left</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-variable">s</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">,</span> <span class="tok-variable">next</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-module">random</span><span class="tok-operator">.</span><span class="tok-function">next_int</span><span class="tok-operator">(</span><span class="tok-variable">rng</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">9</span><span class="tok-operator">)</span>
+    <span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-variable">next</span><span class="tok-operator">,</span> <span class="tok-variable">left</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-variable">s</span> <span class="tok-operator">+</span> <span class="tok-operator">(</span><span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-string">"b"</span> <span class="tok-keyword">else</span> <span class="tok-string">"a"</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-comment">// 识别奇怪的方法：编码再解码，应该和原来一样</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">broken</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span> <span class="tok-operator">!=</span> <span class="tok-variable">s</span>
+
+<span class="tok-comment">// 在保持出错的前提下，一个字符一个字符地缩短</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">shorter</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">((</span><span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">i</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">))</span>
+  <span class="tok-keyword">match</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">find</span><span class="tok-operator">(</span><span class="tok-variable">shorter</span><span class="tok-operator">,</span> <span class="tok-variable">broken</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">),</span>
+    <span class="tok-keyword">none</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">s</span><span class="tok-operator">,</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p>让种子从 1 开始依次变化来试（包含 <code>main</code> 的完整程序，在末尾的折叠部分里）。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide run fuzz.almd</span>
+种子 2 出错了: aaaaaaaaaaaaaaababaa
+缩短后: aaaaaaaaaa
+还原后: a</code></pre>
+<p>第 2 次就找到了。20 个字符的话，看不出哪里不对。缩短之后，正好是 10 个 <code>a</code>。个数到了两位数，<code>decode</code> 只读了 <code>a10</code> 里的“1”。</p>
+<p>程序虽小，模糊测试工具需要的东西都在里面了。有种子，所以随时能造出同样的输入。识别奇怪的方法只有 1 行。而且缩短之后，原因就看得见了。</p>
+<aside class="note"><p><strong>什么是种子（seed）</strong> 作为随机数起点的数。同一个种子，总是给出同样的随机结果。</p></aside>
+<h3>即便如此，造不出来的形状还是找不到</h3>
+<p>每天夜里都在运行模糊测试，为什么没有找到开头的 <code>guard</code> 呢？读一读当时的代码，就知道原因了。</p>
+<p>模糊测试工具也造过包含 <code>guard</code> 的程序。只是，条件总是必定成立的那种。于是，从 <code>guard</code> 离开的场面一次也没有出现。在作为改动起点的程序里，也没有哪一个在直接传给 <code>list.map</code> 等的函数中使用会返回值的 <code>guard</code>。</p>
+<p>模糊测试工具能试的，只有教过它怎么造的形状。能造出什么，和试了多少个同样重要。它漏掉的 bug，就是用来拓宽它能造的形状的材料。</p>
+<h2 id="sec-6">检查该放在哪里</h2>
+<p>追完一件事，就会看到问题各不相同的检查一层一层排着。那么，要新加一项的话，放在哪里好呢？</p>
+<p>可以参考的是 Lauren Tan 的想法。Tan 在 SpaceX 做一款叫 Grok Bot 的桌面应用，在 X 上以 poteto 这个名字为人所知，以前在 Meta 做过 React Compiler。Tan 在演讲中说过，自己一个人每个月就把几千个拉取请求发布到生产环境。</p>
+<p>poteto 的原则是，每次纠正智能体的时候，不是往规则文档里加一行，而是把它做成按固定步骤运行的检查。可以的话就改设计，让这种错误没法发生。文档有时会被跳着读，而检查不管运行多少次，都给出同样的答案。</p>
+<aside class="note"><p><strong>什么是拉取请求</strong> “请合入这个变更”的申请。合入之前，别人在这里阅读，自动检查也在这里运行。</p></aside>
+<p>图 5 把 Almide 的工厂套到了 poteto 给出的 4 层上。越靠上的层，越值得花力气。</p>
+<figure><a href="../images/almide-advent-2026-day23-pyramid.zh-CN.png"><img src="../images/almide-advent-2026-day23-pyramid.zh-CN.png" alt="把 Grok Bot 的团队和 Almide 的工厂套到 poteto 的 4 层上的图。左边是一个倒过来的金字塔，从上往下排着第 1 层代码本身、第 2 层按固定步骤运行的检查、第 3 层运行起来确认或证明、第 4 层文字，尖端是人的评审。越宽的层，越是该花时间的地方。第 1 层：Grok Bot 的团队用公司内部的框架把功能放在哪里、怎么做固定下来，useEffect 和注释几乎不能用。Almide 的工厂把承诺和判定放在与编译器分开的仓库（裁判）里，期望值不手写。第 2 层：Grok Bot 的团队是 lint 的规则和引用的分析，每纠正一次智能体就加规则，错误信息里写上从根本上怎么改。Almide 的工厂是写入之前和提交之前的检查，拦下删除测试的编辑，和连同实现一起挪动合格线的提交。第 3 层：Grok Bot 的团队让智能体操作应用、拍下视频和截图，也用 TLA+ 和 Lean。Almide 的工厂比较原生和 Wasm 的答案，做证明的检查、模糊测试器、真实项目的构建。第 4 层：Grok Bot 的团队是 rules、skills、AGENTS.md，只写需要判断的事。Almide 的工厂是规则文档 CLAUDE.md，很多规矩旁边写着确认它的脚本的名字。人的评审：Grok Bot 的团队在接收之后抽查。Almide 的工厂读得了的部分就读，发布出不出去由人来决定" loading="lazy"></a></figure>
+<p><strong>图 5：把 Grok Bot 的团队和 Almide 的工厂，套到 poteto 的 4 层上</strong></p>
+<aside class="note"><p><strong>什么是 lint</strong> 不运行代码，只靠阅读来找出违反规则的写法的工具。</p></aside>
+<aside class="note"><p><strong>什么是 <code>useEffect</code></strong> 用来做界面的库 React 里的一个函数。要用对它，需要细致的判断。</p></aside>
+<aside class="note"><p><strong>什么是 TLA+ 和 Lean</strong> TLA+ 用数学的语言写下系统的行为，让机器去查可能出现的状态。Lean 让机器确认写下的证明是否正确。</p></aside>
+<p>这一件事里出现的东西，也都能放进这几层。把裁判放在另一个仓库是第 1 层，把实现和合格线分开是第 2 层，比对、证书和模糊测试是第 3 层。</p>
+<p>区别出现在第 3 层的内容上。画面对不对，不运行起来看就不知道，所以 poteto 的团队让智能体录下视频和截图作为证据。编译器则有两个答案。只要不一致，不用人看，也知道其中一个是错的。</p>
+<p>这次修正没有用上的检查，也放在这条路的前后（表 3）。</p>
+<p class="tcap"><strong>表 3：这次没有用上的检查</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>什么时候</th><th>做什么</th><th>拦下什么</th></tr></thead><tbody><tr><td>写入文件之前</td><td>在编辑前后各运行一次测试，加以比较</td><td>删掉测试的编辑，把测试掏空的编辑</td></tr><tr><td>夜间</td><td>故意往编译器里放入错误。把以前发布出去的 bug 再放回去</td><td>变得会漏看错误的检查</td></tr><tr><td>发布之前</td><td>用新旧两个编译器分别构建公开的 Almide 项目</td><td>让以前能构建的项目构建不了的发布</td></tr></tbody></table></div>
+<p>最后一项，是吃过苦头之后加上的。某个候选版本发布之后，才发现用户的项目构建不了了。</p>
+<h2 id="sec-7">最该怀疑的，是一直都绿的检查</h2>
+<p>也不能说检查加得越多就越安心。以前，我们用外人的眼光把所有检查重新查过一遍。结果发现了好几项徒有其表的检查。</p>
+<p>格式检查，不管给它什么都返回成功。本该查看证明里有没有混进多余假设的检查，只是在打印文字。本该每天夜里运行的模糊测试，大多数夜里都失败了。即便如此，它们在清单上仍然算是检查。</p>
+<p>现在，每项检查都记着“有没有故意弄坏，亲眼看到它失败”。</p>
+<p>重读这次的记录，还注意到了一件事。拦下修正的那两次红灯，都不在“不通过就不能合入”的必需检查之列。能修好，是因为智能体看到红灯后去改了。放上一项检查，和把它设为必需，是两个不同的设置。</p>
+<h2 id="sec-8">练习：在自己的仓库里，给合格线安排一个看守</h2>
+<p>从这里开始动手。如果只先放一项，推荐“不在同一个提交里动实现和合格线”。它不挑语言，一个短脚本就够了。对 AI 说“让测试通过”时，去改期望值这条近路，也能一并堵上。</p>
+<p>保存为 <code>ci/apart.sh</code>。<code>impl</code> 和 <code>line</code> 这两行，请按自己的仓库修改。</p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># 用法: apart.sh &lt;base&gt; &lt;head&gt;</span>
+set -euo pipefail
+impl='^src/'                                      # 实现
+line='^(tests/expected/|ci/|perf-budget\.json$)'  # 合格线
+
+n=0; bad=0
+for c in $(git rev-list --reverse --no-merges "$1..$2"); do
+  n=$((n + 1))
+  files=$(git show --name-only --no-renames --format= "$c")
+  if grep -qE "$impl" &lt;&lt;&lt; "$files" &amp;&amp; grep -qE "$line" &lt;&lt;&lt; "$files"; then
+    echo "NG $(git log -1 --format='%h %s' "$c")"
+    grep -E "$line" &lt;&lt;&lt; "$files" | sed 's/^/   一起变动的合格线: /'
+    bad=1
+  fi
+done
+
+if [ "$n" -eq 0 ]; then echo "NG 检查的提交是 0 个"; exit 2; fi
+if [ "$bad" -eq 1 ]; then echo "请把合格线放到另一个写明理由的提交里再动"; exit 1; fi
+echo "OK 检查了 $n 个提交"</code></pre>
+<p>放好之后，先看它失败。在试验用的分支上，把实现和期望值放进同一个提交里改。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ bash ci/apart.sh main HEAD</span>
+NG 160ed39 修正折扣的计算
+   一起变动的合格线: tests/expected/price.txt
+请把合格线放到另一个写明理由的提交里再动</code></pre>
+<p>拆成两个提交，就通过了。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ bash ci/apart.sh main HEAD</span>
+OK 检查了 2 个提交</code></pre>
+<p>脚本虽短，有两处是特意安排的。检查的提交是 0 个时，算失败，不算成功。这是为了防止什么都没看的检查变绿。另一处是，把 <code>ci/</code> 也算作合格线。这样，看守用的脚本就没法和实现一起被改写。</p>
+<p>要在 GitHub Actions 上运行，可以这样写。</p>
+<pre data-title="yaml" tabindex="0"><code>on: pull_request
+jobs:
+  apart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git show "$BASE:ci/apart.sh" &gt; "$RUNNER_TEMP/apart.sh"
+          bash "$RUNNER_TEMP/apart.sh" "$BASE" "$HEAD"</code></pre>
+<p>运行的不是拉取请求那一侧的脚本，而是要合入的目标分支上的脚本。就算有人提交了把脚本改成只剩 <code>exit 0</code> 的拉取请求，做判断的仍是改写之前的那一份。先把 <code>ci/apart.sh</code> 合入，最后把这项检查设为必需，就完成了。</p>
+<h2 id="sec-9">从遇到的麻烦，查第一项检查</h2>
+<p>不知道从哪里开始的话，就从现在的麻烦里选（表 4）。</p>
+<p class="tcap"><strong>表 4：遇到的麻烦，和最先该放的检查</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>发生了什么</th><th>缺少的问题</th><th>最先该放的检查</th></tr></thead><tbody><tr><td>全是绿灯，生产环境里答案却不对</td><td>答案正确吗</td><td>写了期望值的测试。和另一个实现或上一个版本比对</td></tr><tr><td>遇到意想不到的输入就崩溃</td><td>没想过的形状也不会坏吗</td><td>选一个“转换再转回来就和原来一样”，做模糊测试</td></tr><tr><td>AI 删掉了测试，或把它掏空了</td><td>测试有没有变少</td><td>在变更前后，比较测试的名字和断言的数量</td></tr><tr><td>期望值或阈值和修正一起变了</td><td>是谁动了合格线</td><td>练习里的 <code>apart.sh</code></td></tr><tr><td>修好的 bug 又出现了</td><td>还有东西在看着吗</td><td>留一个撤销修正的补丁，不时打上去，看会不会变红</td></tr><tr><td>有一项检查一直都是绿的</td><td>这项检查会失败吗</td><td>故意放入它本该看到的错误</td></tr><tr><td>评审时同样的提醒说了 2 次</td><td>除了文档，还有东西能拦住吗</td><td>做成 lint 规则，在错误里写上改法</td></tr></tbody></table></div>
+<h2 id="sec-10">工厂做出来的，是判断</h2>
+<p>代码，拜托智能体的话，要多少有多少。不够的是决定做出来的东西能不能放行的能力。</p>
+<p>开头的那个 0，类型检查和内存检查都通过了。要拦住它，需要一项问“答案是 102 吗”的检查。问什么，目前还是由人来决定的工作。能读的部分，我今后也会读。只是我认为，读代码的时间里，有一部分更值得用来多加一个问题。问题一旦放好，对下一个变更，对再下一个变更，都会同样地问下去。</p>
+<p>那么，如果要从什么都没有开始建这座工厂，该从哪里下手呢？</p>
+<p>明天是“如果从零搭一座软件工厂，就从检查搭起”。</p>
+<details><summary>小型模糊测试工具的全部代码（fuzz.almd）</summary>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-module">random</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">c</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">run</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take_while</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">x</span> <span class="tok-operator">==</span> <span class="tok-variable">c</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">run</span><span class="tok-operator">)</span>
+    <span class="tok-variable">c</span> <span class="tok-operator">+</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span> <span class="tok-operator">+</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">n</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">slice</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span> <span class="tok-operator">??</span> <span class="tok-number">0</span>
+    <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"手写的测试"</span> <span class="tok-operator">{</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-string">"aaabb"</span><span class="tok-operator">),</span> <span class="tok-string">"a3b2"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-string">"a3b2"</span><span class="tok-operator">),</span> <span class="tok-string">"aaabb"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-string">""</span><span class="tok-operator">)),</span> <span class="tok-string">""</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-variable">rng</span><span class="tok-operator">:</span> <span class="tok-type">Rng</span><span class="tok-operator">,</span> <span class="tok-variable">left</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">left</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-variable">s</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">,</span> <span class="tok-variable">next</span><span class="tok-operator">)</span> <span class="tok-operator">=</span> <span class="tok-module">random</span><span class="tok-operator">.</span><span class="tok-function">next_int</span><span class="tok-operator">(</span><span class="tok-variable">rng</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-number">9</span><span class="tok-operator">)</span>
+    <span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-variable">next</span><span class="tok-operator">,</span> <span class="tok-variable">left</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-variable">s</span> <span class="tok-operator">+</span> <span class="tok-operator">(</span><span class="tok-keyword">if</span> <span class="tok-variable">n</span> <span class="tok-operator">==</span> <span class="tok-number">0</span> <span class="tok-keyword">then</span> <span class="tok-string">"b"</span> <span class="tok-keyword">else</span> <span class="tok-string">"a"</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">broken</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Bool</span> <span class="tok-operator">=</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span> <span class="tok-operator">!=</span> <span class="tok-variable">s</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">shorter</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">))</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">((</span><span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">i</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">i</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">))</span>
+  <span class="tok-keyword">match</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">find</span><span class="tok-operator">(</span><span class="tok-variable">shorter</span><span class="tok-operator">,</span> <span class="tok-variable">broken</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">t</span><span class="tok-operator">),</span>
+    <span class="tok-keyword">none</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">s</span><span class="tok-operator">,</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">found</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">range</span><span class="tok-operator">(</span><span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">1001</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">find</span><span class="tok-operator">((</span><span class="tok-variable">seed</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">broken</span><span class="tok-operator">(</span><span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-module">random</span><span class="tok-operator">.</span><span class="tok-function">seeded</span><span class="tok-operator">(</span><span class="tok-variable">seed</span><span class="tok-operator">),</span> <span class="tok-number">20</span><span class="tok-operator">,</span> <span class="tok-string">""</span><span class="tok-operator">)))</span>
+  <span class="tok-keyword">match</span> <span class="tok-variable">found</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">none</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"试了 1000 次，没有出错"</span><span class="tok-operator">),</span>
+    <span class="tok-keyword">some</span><span class="tok-operator">(</span><span class="tok-variable">seed</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-operator">{</span>
+      <span class="tok-keyword">let</span> <span class="tok-variable">s</span> <span class="tok-operator">=</span> <span class="tok-function">text</span><span class="tok-operator">(</span><span class="tok-module">random</span><span class="tok-operator">.</span><span class="tok-function">seeded</span><span class="tok-operator">(</span><span class="tok-variable">seed</span><span class="tok-operator">),</span> <span class="tok-number">20</span><span class="tok-operator">,</span> <span class="tok-string">""</span><span class="tok-operator">)</span>
+      <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"种子 </span><span class="tok-interp">${</span><span class="tok-variable">seed</span><span class="tok-interp">}</span><span class="tok-string"> 出错了: </span><span class="tok-interp">${</span><span class="tok-variable">s</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+      <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"缩短后: </span><span class="tok-interp">${</span><span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+      <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"还原后: </span><span class="tok-interp">${</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-function">shrink</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">)))</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+    <span class="tok-operator">},</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+</details>
+<details><summary>确认时的环境和出处</summary>
+<p>开头的 bug 是 <a href="https://github.com/almide/almide/issues/5263">Issue #5263</a>，修正是 <a href="https://github.com/almide/almide/pull/5264">#5264</a>。先后顺序、检查的输出、提交的拆分方式，都可以在这个拉取请求的记录里查到。</p>
+<p>修正已进入 v0.72.0 的候选版本，执笔时的正式版 0.71.3 里还没有。所以用 0.71.3 可以在手边重现开头的 <code>0</code>。正文里的运行结果是在 macOS（arm64）上得到的。</p>
+<p>压缩数据的例子是 <a href="https://github.com/almide/almide/issues/2853">Issue #2853</a>。正文里的输出，是用修正之前的编译器重新得到的。</p>
+<p>练习的脚本在手边确认过。GitHub Actions 的设置，只在手边运行了里面的命令，没有在 GitHub 上运行。合并提交不在检查范围内。</p>
+<p>模糊测试的起源，依据 Barton Miller 本人的<a href="https://pages.cs.wisc.edu/~bart/fuzz/Foreword1.html">回忆</a>和 1990 年的论文“An Empirical Study of the Reliability of UNIX Utilities”。</p>
+<p>Lauren Tan 的说法，整理自 AI Engineer 的演讲“All Code Is Slop (Except Mine)”、在 X 上公开的演讲，以及 Matt Pocock 所做采访的字幕。不是逐字引用，件数是本人公布的。软件工厂的说明，依据 StrongDM 的“Software Factories And The Agentic Moment”（factory.strongdm.ai）。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day22/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day23">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>
