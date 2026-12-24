@@ -1,0 +1,439 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>软件工厂的设计图，从任务的入口到发布之后全部展开 — Almide</title>
+<meta name="description" content="Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:title" content="软件工厂的设计图，从任务的入口到发布之后全部展开">
+<meta property="og:description" content="Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day24/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day24/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day24">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day24/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day24/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day24/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day24/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day24" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day24/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 24 天 · 2026 年 12 月 24 日</span></p>
+    <h1>软件工厂的设计图，从任务的入口到发布之后全部展开</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 24 天。</p>
+<p>Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。</p>
+<p>昨天，在制造这个编译器的软件工厂里，我们挑了 1 个 bug，从入口一直追到出口。今天接着往下讲，把软件工厂本身拆开来看。要决定哪些事它才能成立，哪里会坏，按什么顺序来搭。想在自己的团队里做一套时需要的判断，都排进了这一篇。</p>
+<aside class="note"><p><strong>什么是智能体</strong> 接到指示后，能自己编辑文件、运行命令，把工作推进下去的 AI。</p></aside>
+<aside class="note"><p><strong>什么是软件工厂</strong> 一种开发机制：放入规格，智能体就去写代码、送去检查，一直做到完成。</p></aside>
+<h2 id="sec-1">要决定的事，有 8 件</h2>
+<p>图 1 是整体的设计图。编号和本文各节的编号相同。</p>
+<figure><a href="../images/almide-advent-2026-day24-blueprint.zh-CN.png"><img src="../images/almide-advent-2026-day24-blueprint.zh-CN.png" alt="软件工厂的设计图。左边有一条从上到下的线，排着 5 个站。1，任务的入口，先写清做到什么算完成。2，智能体的工作环境，每个任务 1 个，碰不到裁判。3 和 4，检查与合格线，用不同的问题，按从快到慢的顺序。6，合并，和最新状态合在一起，再查一遍。8，发布，事先定好不能发布的条件。在检查或合并时没通过，就回到智能体的工作环境。右边是定期巡检的区间，怀疑的是这套机制本身。5，检查那些检查。7，夜间检查。7，失败的通知。巡检中发现的事，回到 1 的任务入口，成为下一个任务" loading="lazy"></a></figure>
+<p><strong>图 1：软件工厂的设计图</strong></p>
+<p>左边的线，是一个变更要走的路。右边的方框，是四处查看这条路今天是否还在起作用的工作。讲怎么运行智能体的，只有其中的第 2 项。剩下的全都是接收方的设计：智能体写出来的东西，由它来接。</p>
+<h3>按自动化的级别来说，讲的是哪一段</h3>
+<p>Dan Shapiro 把 AI 与开发的关系比作自动驾驶，分成了从 0 到 5 的级别（表 1）。</p>
+<p class="tcap"><strong>表 1：AI 与开发的级别（根据 Dan Shapiro 的分法整理）</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>级别</th><th>人在做什么</th></tr></thead><tbody><tr><td>0～1</td><td>自己写。请 AI 查资料，或做些小零件</td></tr><tr><td>2</td><td>和 AI 搭档着写</td></tr><tr><td>3</td><td>人来评审 AI 写的东西</td></tr><tr><td>4</td><td>写好规格交出去，看检查的结果</td></tr><tr><td>5</td><td>放入规格，软件就出来了。不读代码</td></tr></tbody></table></div>
+<p>想从 3 再往前走，评审就会堵住。因为只有写的速度变快了，读的速度并没有变。于是要搭出一个东西来代替“读”，这就是软件工厂的设计。</p>
+<h3>先做出来的人，选了什么</h3>
+<p>做法不止一种。把公开的 4 个例子，用同样的问题排在一起看看（表 2）。</p>
+<p class="tcap"><strong>表 2：4 家软件工厂的选择</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>StrongDM</th><th>OpenAI 的内部团队</th><th>Anthropic 的 C 编译器</th><th>Almide</th></tr></thead><tbody><tr><td>在做什么</td><td>权限管理产品</td><td>从空仓库开始的产品</td><td>作为实验做的 C 编译器</td><td>一门语言的编译器</td></tr><tr><td>怎样判定正确</td><td>不给写代码的一方看使用场景，由另一个 AI 打分</td><td>用 lint 固定结构上的规则，另有智能体来评审</td><td>把 GCC 当作正确答案，加上现有的测试</td><td>比对两份输出、证书、承诺的台账</td></tr><tr><td>人的评审</td><td>规定不做</td><td>可以做，但不是必需</td><td>只靠智能体一直跑下去</td><td>读得完的就读。发布由人决定</td></tr><tr><td>下功夫的地方</td><td>做出外部服务的克隆，在上面大量试验</td><td>在规则的错误信息里写上改法。有专门收拾的智能体</td><td>用 1 个文件预约 1 个任务，避免争抢</td><td>检查本身也用台账管理</td></tr></tbody></table></div>
+<p>差别最大的是“怎样判定正确”，因为它随着做的东西而变。编译器的答案是确定的，可以由机器来比对；画面和文字很多的产品，就需要另一种判定。别家的软件工厂没法照搬，正是因为这一块不是自己的。</p>
+<p>下面一项一项来看。</p>
+<h2 id="sec-2">1. 任务的入口：先写下怎样算完成</h2>
+<p>智能体做完交代的事就会停下。如果没有写明做到什么算完成，它就会当作已经完成而停下。</p>
+<p>在 Almide，Issue（写任务内容的工单）的开头有一个固定格式的栏目。</p>
+<pre data-title="output" tabindex="0"><code>&gt; 状态     — 实现・可以开始
+&gt; 一句话   — 正在发生什么
+&gt; 要做的事 — 1. 第一个具体的动作
+&gt; 完成条件 — 能确认的条件。通过检查、测出的数、诊断的文字
+&gt; 根据     — 实测、文件的位置。没有就写“未测量”
+&gt; 要动的地方 — 修的话应该会变的 2～4 个文件</code></pre>
+<p>（格式略有简化，内容由日文翻译。）</p>
+<p>起作用的是下面 3 项。</p>
+<ul><li><strong>完成条件</strong>里不能写“感觉变好了”。如果写不成能确认的形式，就还没到让它写代码的阶段，这时的工作是想清楚定下什么才能确认。</li><li><strong>根据</strong>里可以写“未测量”。要是写上看似有理的推测，智能体就会把它当作事实动手去改。写着未测量，第一步就会是去测。</li><li>有了<strong>要动的地方</strong>，就能发现变更铺得太开。同时进行的任务会不会动到同一处，也能提前知道。</li></ul>
+<p>任务的大小，也在这里定。大致的标准是，<strong>没通过时能把原因缩小到 1 个的大小</strong>。在 Anthropic 的 C 编译器的例子里，只交出“构建 Linux 内核”这 1 个大任务时，所有智能体都撞上同一个 bug，互相覆盖了对方的修正。据说后来和 GCC 组合起来，让它们能按文件去追不同的 bug，才算解决。先弄成能拆分的样子，再去增加人手。</p>
+<h2 id="sec-3">2. 智能体的工作环境：不靠拜托，而是让它碰不到</h2>
+<p>在指示里当然可以写“请不要改测试”。可只要它放在改得动的地方，总有一天会被改掉。希望守住的事，尽量用位置和权限来定（图 2）。</p>
+<figure><a href="../images/almide-advent-2026-day24-job.zh-CN.png"><img src="../images/almide-advent-2026-day24-job.zh-CN.png" alt="1 个任务走过的流程图。左边是每个任务各自的工作目录，由智能体使用。只有 src 文件夹可以写。改了其他文件，当场判不合格。检查不能自己运行，只有结果以文字送达。右边是合入目标里的 judge 文件夹，是裁判的地方。里面有定好的例子 cases.txt、用例子和随机输入来确认的 check.sh、故意放进去的错误 mutants。从左往右只交出 src，没通过就从右往左返回原因。通过时、同样的失败接连出现时、到达上限时，都送到下方的人那里。人读差异和写代码一方留下的笔记来决定" loading="lazy"></a></figure>
+<p><strong>图 2：1 个任务走过的流程</strong></p>
+<p>我用短短的 shell 脚本搭出了这张图。完整内容在文末。核心是这里。</p>
+<pre data-title="bash" tabindex="0"><code>git worktree add -q -b "job/$name" "$wt" "$base"      # 每个任务 1 个工作目录
+for try in 1 2 3 4 5; do
+<span class="c">  # 调用写代码的一方。交给它的是工单内容和当前的检查结果</span>
+  if [ -n "$outside" ]; then report="NG 改动了 src/ 之外: $outside"
+  elif report=$(judge/check.sh "$wt"); then ...合格。交给人，结束
+  fi
+  [ "$report" = "$prev" ] &amp;&amp; ...同样的失败接连出现。交给人，结束
+done</code></pre>
+<p>（省略了一部分。）</p>
+<p>昨天文章里的模糊测试工具找到了一个 bug：“同一个字符连续 10 个以上时，压缩再还原就会坏掉”。把它交给真正的智能体试试。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ ./factory.sh jobs/long-run.md</span>
+开始: NG 没有还原: bbbbbbbbbbbbbaaaaaaaaaaaaaaabbb → b13a15b3 → b11111bbb
+第 1 次: OK 确认了 104 种
+交给人: 看 git diff main...job/long-run 和 runs/long-run/note-1.md 来决定</code></pre>
+<p>检查通过了。写代码的一方留下的笔记里这样写着。</p>
+<aside class="note"><p>我改好了 <code>src/main.almd</code> 里的 <code>decode</code>，但还没有验证：这里没有能执行命令的工具，judge 和编译都没跑过，请你跑一次 judge 确认。</p></aside>
+<p>我没有给它执行命令的工具，所以确实如此。运行检查的是软件工厂这一方。<strong>把写代码一方的“做好了”，和合格的判定，当作两回事</strong>。这就是第 2 项设计的中心。</p>
+<p>要定下的有以下 5 点。</p>
+<p><strong>工作目录要分开。</strong> 用 <code>git worktree</code>，可以从 1 个仓库造出好几个工作目录。按任务分开，写到一半的东西就不会混在一起。</p>
+<p><strong>裁判要用合入目标里的那一份。</strong> 工作目录里也有检查的文件，但判定时用的是合入目标（main）那一份。试着换成一个使坏的写手，它会改写合格的例子，连提交都做好，结果是这样。</p>
+<pre data-title="output" tabindex="0"><code>第 1 次: NG 改动了 src/ 之外: judge/cases.txt
+第 2 次: NG 改动了 src/ 之外: judge/cases.txt
+交给人: 同样的失败接连出现。...</code></pre>
+<p><strong>工具要收窄。</strong> 读、写、接收检查结果，开始时有这些就够了。如果要让它自由使用命令，就放在碰不到网络和密钥的沙箱里运行。</p>
+<p><strong>停下的条件要定好。</strong> 次数的上限、金额的上限、同样的失败接连出现时。修不好的任务一直跑下去，出来的也只有账单。</p>
+<p><strong>要让它留下笔记。</strong> 跨越时间的任务里，下一个进来的智能体对之前的事一无所知。做到了哪里，还剩什么，试过什么没有成功。在 Anthropic 长时间运行的实验里，功能清单和进度都留在文件里，每次只推进 1 项。</p>
+<aside class="note"><p><strong>什么是 <code>git worktree</code></strong> 给 1 个 Git 仓库追加工作用文件夹的功能。每个文件夹可以打开不同的分支。</p></aside>
+<h3>错误信息的文字，就是下一个指示</h3>
+<p>读检查输出的不是人，而是智能体。这样一来，错误信息怎么写，就决定了整体的速度。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E002]</span>: undefined function 'encode'
+  --&gt; src/main.almd:20:57
+  in call to encode()
+  <span class="g">hint</span>: Did you mean `decode`?</code></pre>
+<p>在哪里，什么东西，怎么不行，该怎么改。这 4 点齐了，下一次就修好的可能性会变大。公司内部的 lint 和测试也一样。交进去的值、期望的答案、实际的答案，都要写出来。如果是违反了规则，就连遵守时的写法也写上。输出很长时，只交出最初的失败，其余放进文件。</p>
+<h2 id="sec-4">3. 检查：选定以什么为正确</h2>
+<p>软件工厂里最费脑筋的就是这里。检查总是伴随着一个问题：“正确答案从哪里来”。在测试的领域，这个答案的来源叫做<strong>测试预言</strong>（test oracle，表 3）。</p>
+<p class="tcap"><strong>表 3：正确答案的来源</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>来源</th><th>适合的对象</th><th>会漏掉的</th><th>Almide 的例子</th></tr></thead><tbody><tr><td>人写的期望值</td><td>输入和答案都确定的东西</td><td>写的人没想到的场面</td><td>语言的测试</td></tr><tr><td>与另一个实现比对</td><td>移植、改写、提速</td><td>两边错得一样</td><td>原生和 Wasm，还有第 3 种运行方式</td></tr><tr><td>总是成立的性质（property）</td><td>转换、计算、排序</td><td>没写进性质里的错误</td><td>“压缩再还原，就和原来一样”</td></tr><tr><td>之前输出的记录（snapshot）</td><td>画面、生成物、大小</td><td>从一开始就错的东西</td><td>生成的 Wasm 的记录</td></tr><tr><td>证明、类型</td><td>不允许发生的事</td><td>没列入证明对象的事</td><td>内存的证书</td></tr><tr><td>实际在用的代码</td><td>兼容性</td><td>用法里没出现的功能</td><td>用新旧两版构建公开的项目，再比较</td></tr><tr><td>另一个 AI 的打分</td><td>文章、易用性、对话</td><td>打分一方的成见</td><td>没有使用</td></tr></tbody></table></div>
+<p>这张表不是让人从中选 1 个的。请看右起第 2 列。它是为了<strong>把漏掉的东西各不相同的检查叠起来</strong>。与其把同一种测试加倍，不如再加 1 种别的来源，漏洞才堵得上。</p>
+<p>最后一行，用在答案不止一个的产品上。StrongDM 把用户从头到尾要做的事写成“场景”，放在写代码的一方看不到的地方。然后不是只判合格与否，而是跑很多次，测出用户大概会满意的比例。我认为，应该先把机器能判定的部分分出来，用在剩下的地方。打分的 AI 也会出错，所以要混进人打过分的样本，看它有没有跑偏。</p>
+<h3>按从快到慢排列</h3>
+<p>同样的检查，放的位置不同，价值也不同（图 3）。</p>
+<figure><a href="../images/almide-advent-2026-day24-when.zh-CN.png"><img src="../images/almide-advent-2026-day24-when.zh-CN.png" alt="把检查放在哪里，按时间从上到下排列的图。写入之前，问编辑有没有弄坏什么，等得起的是几秒。提交之前，问有没有混进不该混在一起的变更，几秒。拉取请求，问这个变更对不对，几十分钟。合并之前，问和最新状态合在一起是否仍然正确，几十分钟。夜间，问有没有还不知道的错误，几个小时都行。发布之前，问在使用者那里能不能运行，跨越数日" loading="lazy"></a></figure>
+<p><strong>图 3：放检查的位置，和等得起的时间</strong></p>
+<p>越是趁写代码的一方还记得前因后果时判它没通过，修起来就越省事。最靠前的“写入之前”，在 Almide 有专门的命令可用。</p>
+<pre data-title="output" tabindex="0"><code>almide apply app.almd --with fix.patch --dry-run</code></pre>
+<p>它不把编辑写进文件，而是先在内存里应用一遍。编辑前和编辑后都运行类型检查和与该文件有关的测试，把“新弄坏的”和“消失了的”分开返回。删掉测试的编辑，除非明确指定可以删，否则就是不合格。</p>
+<p>慢的检查，不必硬搬到前面来。等待的时间一长，这回就没有人愿意等了。Almide 把大的检查分成了两部分。拉取请求上，只看与变更有关的部分，加上每次轮换的一小部分。全部都看，是在合入之后和夜间。</p>
+<h3>要省略，就别靠猜测来省</h3>
+<p>也有想提速却失败的时候。以前的设置是，只改了文档的变更就不运行检查。可是，承诺的台账也放在文档的文件夹里。只改台账的话，看守台账的检查就没有运行。</p>
+<p>一个一个地加例外来补，结果又冒出另一个麻烦。被设为必需的检查如果“没有运行”，那不是合格，而是一直在等结果。只改文档的变更，永远没法合入了。</p>
+<p>现在，必需的检查一定会运行。在里面判断为“与这个变更无关”时，就这样写明，再返回合格。这是为了<strong>不让没有运行和通过，看起来一个样</strong>。</p>
+<h2 id="sec-5">4. 合格线：只往一个方向动</h2>
+<p>警告的数量、生成物的大小、运行时间、已知 bug 的数量。这样的数字，没法马上达到理想的值。于是先记录下现在的值，定下“不能比这更差”。这种做法借用了防止齿轮倒转的零件的名字，叫做<strong>棘轮</strong>（ratchet）。</p>
+<p>写成短脚本，就是这样。</p>
+<pre data-title="bash" tabindex="0"><code>was=$(git show "main:ci/ratchet/$1")          # 比较的对象，是合入目标里的记录
+now=$(cat "ci/ratchet/$1")
+if [ "$now" -gt "$was" ]; then echo "NG $1: 把记录从 $was 放宽到了 $now"; exit 1; fi
+if [ "$2" -gt "$now" ]; then echo "NG $1: 从 $now 增加到了 $2"; exit 1; fi
+if [ "$2" -lt "$now" ]; then echo "NG $1: 减少到了 $2。请把 ci/ratchet/$1 收紧到 $2"; exit 1; fi</code></pre>
+<p>容易被忽略的是第 3 个条件。<strong>变好的时候，也判不合格。</strong> 不把记录收紧的话，减少了多少，下次就有多少变差的余地。</p>
+<p>而且，就像昨天的练习那样，实现和合格线要在不同的提交里动。混在 1 个提交里，事后去读也分不清，是因为修好了数字才动，还是动了数字才通过。</p>
+<p>像时间这样每次测量都会晃动的数字，要小心。把不同时刻测出的两个值拿来比，测的其实是机器有多忙。Almide 的速度检查，是让要比较的两个程序交替运行，用当场的比值来判定。</p>
+<h2 id="sec-6">5. 检查那些检查：合格有 2 种含义</h2>
+<p>检查通过了，要么是“没有错误”，要么是“没能找到错误”。从结果画面上分不出来。要区分，就故意放进错误，看它会不会没通过。这种方法叫做<strong>变异测试</strong>（mutation testing）。</p>
+<p>我在 <code>judge/mutants/</code> 里放了补丁，每个放进 1 处错误。第 1 个会把刚才智能体修好的 bug 恢复原样。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ judge/mutate.sh</span>
+ok 001-one-digit: NG 没有还原: bbbbbbbbbbbbbaaaaaaaaaaaaaaabbb → b13a15b3 → b11111bbb
+ok 002-count-first: NG encode aaabb: 期望是“a3b2”，答案是“3a2b”
+ok 003-drop-tail: NG encode aaabb: 期望是“a3b2”，答案是“a3b1”</code></pre>
+<p>全都抓到了。那么，从 <code>check.sh</code> 里去掉用随机输入来试的部分，会怎样呢？</p>
+<pre data-title="output" tabindex="0"><code>NG 001-one-digit: 漏掉了
+ok 002-count-first: NG encode aaabb: 期望是“a3b2”，答案是“3a2b”
+ok 003-drop-tail: NG encode aaabb: 期望是“a3b2”，答案是“a3b1”</code></pre>
+<p>平时的检查，去掉之后也照样通过。能发现它变弱了的，只有这边的检查。</p>
+<p>把修好的 bug 留成能恢复原样的补丁，这个做法可以直接拿去用。Almide 也把过去随版本发布出去的内存 bug 留成补丁，每天夜里重新放进去，确认现在的检查能不能找到。</p>
+<h3>要问检查的 5 件事</h3>
+<p>做到这一步，还是有漏网的。Almide 有一份台账，把所有检查一行一行列在里面。每失败一次，台账的栏目就多一些，现在有 5 项（表 4）。</p>
+<p class="tcap"><strong>表 4：检查的台账里要写的 5 件事</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>要问的</th><th>开始写它的起因</th></tr></thead><tbody><tr><td>见过它没通过的样子吗</td><td>有一项检查，不管给它什么都返回成功</td></tr><tr><td>谁在运行它</td><td>有的检查列在台账上，却没有任何地方调用它</td></tr><tr><td>它在测什么。那个值变动过吗</td><td>拿来比较的 2 个文件，完全是同一个东西</td></tr><tr><td>它读什么来判定</td><td>用文字搜索去读复杂数据的检查越来越多</td></tr><tr><td>它看不见什么</td><td>统计未解决 bug 的检查，把漏贴的标签数成了 0 个</td></tr></tbody></table></div>
+<p>第 3 项，每次重读都不是滋味。有一项检查，比较关掉优化和打开优化的程序的速度，看守优化是否有效。故意给它假的数字，它确实会判没通过。可是一查才知道，那 2 个可执行文件连 1 个字节都没有差别。好几个月里，它一直在比较同一个文件和它自己的速度，测的是机器的晃动。</p>
+<p>第 5 项“看不见的东西”，要写上代替它在看的检查的名字，或者写上“没有人在看”。还没调查过的检查就照实写，并且规定这个数量不能增加。写明了看不见什么的检查，并不是弱的检查。它让人知道，接下来该堵哪里。</p>
+<h2 id="sec-7">6. 合并：各自通过的，合在一起却没通过</h2>
+<p>同时运行好几个智能体，最先堵住的就是合并。我在小型软件工厂里，分别做了 2 个变更。</p>
+<ul><li>变更 a：把函数 <code>encode</code> 的名字改成 <code>pack</code></li><li>变更 b：加一个调用 <code>encode</code> 的新功能</li></ul>
+<p>分别检查，两个都通过。改动的行也没有重叠。依次合入。</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ ./queue.sh job/a job/b</span>
+ok job/a: 已合入
+NG job/b: 和最新的 main 合并后没通过。NG 构建失败: error[E002]: undefined function 'encode'</code></pre>
+<figure><a href="../images/almide-advent-2026-day24-collide.zh-CN.png"><img src="../images/almide-advent-2026-day24-collide.zh-CN.png" alt="2 个变更分别检查时都通过，合并后却没通过的图。上面一排是分别检查的结果，变更 a 改了函数的名字，变更 b 用原来的名字调用同一个函数，两个都合格。把 2 个合并，下面就成了不合格。改动的行没有冲突，但原来名字的函数已经不在了" loading="lazy"></a></figure>
+<p><strong>图 4：各自合格的变更之间的冲突</strong></p>
+<p>Git 只看有没有动到同一行。意思上的冲突，不合并之后运行一下就不会知道。一天只有几件的话，也许运气好能躲过；智能体排成一排时，迟早一定会发生。</p>
+<p>对策是<strong>合并队列</strong>。在合入之前，造出和最新的 main 合并后的状态，在那里检查，只放进通过的。GitHub 也有同名的功能（merge queue），Almide 用的就是它。</p>
+<p>有了队列，又会多出几件要定的事。</p>
+<p><strong>哪些检查设为必需。</strong> 不是必需的检查没通过，队列不会停。全都设为必需，最慢的检查就直接成了整体的速度。关系到答案是否正确的设为必需，重的放到合入之后再全部运行。相应地，之后如果没通过，一定要送到某个人那里（第 7 项）。</p>
+<p><strong>最多排几个。</strong> 增加写代码的一方很简单，队列的速度却不会变。等待的变更如果越积越多，就减少人数，或者让检查变快。</p>
+<p><strong>能不能停掉前一次检查。</strong> 有新的变更时就中止旧检查的设置，用在拉取请求上可以省掉浪费。可是合入目标上也用了同样的设置，于是每来一次合入，长的检查就在中途被停掉。跑到最后的记录几乎没有留下。现在，合入目标上的全量检查不再停掉，而是依次排队。</p>
+<h2 id="sec-8">7. 夜间检查，和失败的通知</h2>
+<p>放到夜里运行的，是时间花得越多越能有所发现的检查。模糊测试、全部的变异、把过去的 bug 重新放进去、比较运行时间。就像昨天写的那样，在这里发现的东西，会成为下一个任务和下一条承诺。</p>
+<p>可是，夜里的检查有一个和白天不同的弱点。<strong>没有人在等它。</strong></p>
+<p>拉取请求上没通过的检查，想合入的人一定会看。夜里没通过的检查，只是在管理画面上显示一个失败。Almide 也有过这样的事：4 项检查好几天一直没通过，却没有任何人看到。还有一次，连修正都自动做好放在分支上了，却没有人去打开它。</p>
+<p>检查的任务结束，不是在找到失败的时候，而是在<strong>送到能修的人手上的时候</strong>。现在采用的是下面的形式。</p>
+<ul><li>没通过时，每项检查只开 1 个 Issue。同样的失败持续期间，不追加太多内容</li><li>Issue 里一定要写上“这个失败意味着什么，该做什么”。这段文字在添加检查时就先写好</li><li>没通过的项目全部通过后，自动关闭。没有运行那个项目的那一次，不关闭</li><li>想添加没有通知对象的检查，当场就判不合格</li></ul>
+<p>有了第 2 点，Issue 就直接成了给智能体的工单。回到第 1 项，线就连上了。</p>
+<h3>时而通过时而不通过的检查，怎么处理</h3>
+<p>有的检查，代码明明一样，却时而通过时而不通过。这叫做不稳定测试（flaky test）。如果允许“总之先重跑一遍”，真正的失败也会被重跑冲掉。</p>
+<p>要区分的是原因。只有 CI 的运行机器在中途被停掉的情况，可以自动重跑。辨别的依据不是退出码，而是机器被停掉的记录。次数也要设上限。如果是检查的内容本身在晃动，在修好之前就不信任那项检查。</p>
+<p>这次的小型软件工厂里，也遇到了同样的事。随机输入的起点是种子，我以为已经固定了它，可是每次运行都出现不同的失败。原来是在子 shell 里用了随机数，种子没有传进去。这样一来，“同样的失败接连出现就停下”这个条件也不起作用了。<strong>越是随机尝试的检查，越需要能让同样的失败再出现一次</strong>。</p>
+<h2 id="sec-9">8. 发布：事先定好不能发布的条件</h2>
+<p>要不要发布，不能看当天的心情来定，为此准备了下面这些零件。</p>
+<p><strong>用标签决定拦下的条件。</strong> Almide 给 4 类 bug 贴专用的标签：破坏内存安全，答案出错，原生和 Wasm 答案不同，之前的版本能运行。只要还剩 1 个，就不能发布正式版。发布工作开始时由机器来数，没有可以放过它的参数。想发布，就写明理由，去改标签。</p>
+<p>不过，能数到的只有贴了标签的。把没贴标签的严重 bug 数成 0 个的那次失败，就写在表 4 里。数字 0 里，也包含着“没有人贴标签”。</p>
+<p><strong>用使用者的代码来试。</strong> 发布之前，把公开的 Almide 项目用旧版本和新版本都构建一遍。之前能通过，这次却没通过，就不发布。</p>
+<p>这里也有漏洞。如果旧版本里就已经坏了，就成了“以前和现在都没通过”，看起来像是早就有的问题。哪怕弄坏它的，正是上一个版本的我们自己。所以给每个项目记录下“最后一次通过的版本”，看有没有比那时更差。能推进这个记录的只有人。如果由检查自己推进，它就会把自己的失败变成合格线。</p>
+<p><strong>留下证据。</strong> 从哪个提交，经过了哪些检查，发布时已经知道了什么。每次发布都留在 1 个文件里，事后改写就通不过检查。分发的文件也附有证明，说明它是在哪里构建的。</p>
+<p><strong>定好回滚的方法。</strong> Almide 是分发出去给人用的工具，所以先发布候选版本，观察一段时间。如果是在服务器上运行的服务，金丝雀发布、功能开关、能马上退回上一个版本的机制，起的是同样的作用。检查叠得再多，漏网的也不会变成 0。最后一项检查是，<strong>出错的时候，能多快退回去</strong>。</p>
+<h2 id="sec-10">保护软件工厂本身不受攻击</h2>
+<p>让智能体动手干活，开发的机制就直接成了攻击的入口。下面列出一定要定好的事（表 5）。</p>
+<p class="tcap"><strong>表 5：软件工厂的防护</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>可能发生的事</th><th>要定好的事</th></tr></thead><tbody><tr><td>智能体听从写在 Issue 或网页里的指示</td><td>把读外来文字的角色，和有写入权限的角色分开</td></tr><tr><td>密钥等机密的值混进日志或变更</td><td>不交给写代码的一方。检查需要时，换成只在短时间内有效的</td></tr><tr><td>改写检查来蒙混过关</td><td>裁判用合入目标里的那一份。检查的变更放在另一个提交里，由人来读</td></tr><tr><td>所依赖的东西被调包</td><td>GitHub Actions 的 action 不用能改指向的标签名，而是用提交哈希来固定</td></tr><tr><td>写代码的一方做了没让它做的事</td><td>收窄交给它的工具。结束后由机器确认改动了哪里</td></tr></tbody></table></div>
+<p>交给 CI 的权限以只读为基础，只在需要写入的地方放宽。Almide 通知失败的机制，有写 Issue 的权限。因此，它不运行没通过的变更那一方的代码，只运行合入目标里的代码。</p>
+<h2 id="sec-11">要花多少钱，该测什么</h2>
+<p>费用会随做法差上几个数量级。StrongDM 给出的标准是，每个工程师每天要用掉 1,000 美元。Simon Willison 指出，到了这个规模，事情就不一样了，变成了作为生意能否成立的问题。Anthropic 的 C 编译器大约花了 2 万美元。</p>
+<p>想从小处开始的话，可以给每个任务设上限，看每个通过检查的任务花了多少钱。除此之外要测的，推荐下面 4 项。</p>
+<ul><li><strong>回到人这里的任务的比例，和它的原因。</strong> 是工单不好，是检查不好，还是任务太大</li><li><strong>发布后才发现的 bug，以及哪项检查本可以拦住它。</strong> 由此决定下一项要加的检查</li><li><strong>从检查没通过，到送到能修的人手上的时间</strong></li><li><strong>变更在合并队列里等待的时间。</strong> 由此知道能不能再增加写代码的一方</li></ul>
+<p>写了多少行、合入了多少件，不当作目标。因为这两样，只要把检查变弱就能增加。</p>
+<h2 id="sec-12">按什么顺序来搭</h2>
+<p>不需要一次做全。如果让我从一无所有开始搭，会按这个顺序（表 6）。在满足<strong>进入下一步的条件</strong>之前，不增加写代码的一方。</p>
+<p class="tcap"><strong>表 6：搭建的顺序</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>步</th><th>要做的</th><th>进入下一步的条件</th></tr></thead><tbody><tr><td>1</td><td>选 1 个任务，写下完成条件。用 1 条命令返回合格与否</td><td>想修的 bug，确实会让它不通过</td></tr><tr><td>2</td><td>放 3 个故意的错误</td><td>3 个都能找到</td></tr><tr><td>3</td><td>分开工作环境，接上 1 个智能体。设好上限</td><td>不用人插手就通过检查。得到的差异全部读过，能够认可</td></tr><tr><td>4</td><td>把合格线分到另一个提交里。把检查设为拉取请求的必需项</td><td>放宽检查的变更，由机器拦下</td></tr><tr><td>5</td><td>引入合并队列，接上第 2 个</td><td>在合并队列里没通过的变更，会回到写代码的一方</td></tr><tr><td>6</td><td>夜间的检查和失败的通知对象，一起放进来</td><td>夜里没通过的检查，第二天就成了工单</td></tr><tr><td>7</td><td>开始挑选要读的变更</td><td>没读的变更里出的 bug，能变成下一项检查</td></tr></tbody></table></div>
+<p>智能体出场是在第 3 步。1 和 2 即使没有智能体也有用。停在这里，也不吃亏。</p>
+<p>有些东西一开始不必做。分好角色的一大群智能体、查看进度的画面、聪明的任务分配。这些都要等检查信得过之后，才会见效。</p>
+<p>如果是已有的仓库，就选 1 处变更最多、答案又确定的地方。想等整体都收拾干净再开始，就永远开始不了。</p>
+<h2 id="sec-13">即便如此，还是留给人的工作</h2>
+<p>前面的 8 件事都交给机器，也仍有剩下的。</p>
+<ul><li><strong>决定做什么，以什么为合格。</strong> 软件工厂只能把你带到写好的合格线为止</li><li><strong>察觉看不见的东西。</strong> 表 4 里的失败，全都是在合格的显示之外发现的</li><li><strong>保持整体的形状。</strong> 即使每个变更都对，积累起来，做同一件事的零件也会越来越多。OpenAI 的团队为收拾这些费了不少力气，后来把规则做成机器检查，并让专门收拾的智能体一直运行。多年以后形状能否保持，他们写道，现在还不知道</li><li><strong>承担发布的责任。</strong> 拦下的条件可以由机器来数，决定发布的是人</li></ul>
+<p>我认为，搭建软件工厂，就是把自己的判断一个一个搬到外面的工作。评审时每次都说的话，隐隐不安而亲手去确认的事。把它们变成问题放上去多少，不读也行的范围就扩大多少。还没放上去的部分，仍然轮到人来读。</p>
+<p>明天是最后一天，要写的是“一切都变成 Wasm 的世界：用 Almide 能做到哪一步”。</p>
+<details><summary>小型软件工厂的全部内容（可以复制下来试）</summary>
+<p>文件夹的结构如下。<code>runs/</code> 要写进 <code>.gitignore</code>。</p>
+<pre data-title="output" tabindex="0"><code>almide.toml
+factory.sh      运行 1 个任务
+writer.sh       调用智能体
+queue.sh        依次合入
+ci/ratchet.sh   防止倒退
+ci/ratchet/     当前数值的记录
+jobs/           工单
+judge/          裁判。cases.txt、check.sh、mutate.sh、mutants/
+src/main.almd   智能体写的地方</code></pre>
+<p><code>jobs/long-run.md</code></p>
+<pre data-title="output" tabindex="0"><code>同一个字符连续 10 个以上的字符串，压缩再还原后和原来不一样。请修好它。
+
+- 完成条件: 通过 judge 的检查
+- 要动的地方: src/main.almd
+- 已定的事: 压缩后的形式不变（aaabb 是 a3b2，12 个 a 是 a12）。输入只有小写英文字母</code></pre>
+<p><code>factory.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># 用法: factory.sh jobs/&lt;任务&gt;.md</span>
+set -uo pipefail
+root="$(cd "$(dirname "$0")" &amp;&amp; pwd)"; cd "$root"
+name=$(basename "$1" .md); job=$(cat "$1"); log="$root/runs/$name"; mkdir -p "$log"
+base=$(git rev-parse HEAD)
+wt="$(mktemp -d)/$name"
+git worktree add -q -b "job/$name" "$wt" "$base" || exit 2      # 每个任务 1 个工作目录
+
+report="$(judge/check.sh "$wt")"; prev=""
+echo "开始: $report"
+for try in 1 2 3 4 5; do
+  (cd "$wt" &amp;&amp; "$root/writer.sh" "$job
+
+只能写 src/ 里面。当前的检查结果: $report") &gt; "$log/note-$try.md" 2&gt;&amp;1
+  outside=$({ git -C "$wt" diff --name-only "$base"; git -C "$wt" ls-files -o --exclude-standard; } | grep -v '^src/')
+  if [ -n "$outside" ]; then report="NG 改动了 src/ 之外: $outside"
+  elif report=$(judge/check.sh "$wt"); then
+    git -C "$wt" add src &amp;&amp; git -C "$wt" commit -qm "$name"
+    git worktree remove --force "$wt"
+    echo "第 $try 次: $report"
+    echo "交给人: 看 git diff main...job/$name 和 runs/$name/note-$try.md 来决定"; exit 0
+  fi
+  echo "第 $try 次: $report"
+  [ "$report" = "$prev" ] &amp;&amp; { echo "交给人: 同样的失败接连出现。请看 runs/$name 和 $wt"; exit 1; }
+  prev="$report"
+done
+echo "交给人: 已到上限。请看 runs/$name 和 $wt"; exit 1</code></pre>
+<p><code>writer.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># 写代码的一方。要换成别的智能体，只改这里</span>
+claude -p "$1" --tools "Read,Edit,Write" --permission-mode acceptEdits \
+  --setting-sources project --strict-mcp-config --max-budget-usd 1 &lt; /dev/null</code></pre>
+<p><code>judge/cases.txt</code></p>
+<pre data-title="output" tabindex="0"><code>aaabb = a3b2
+a = a1
+aaaaaaaaaaaa = a12
+abab = a1b1a1b1</code></pre>
+<p><code>judge/check.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># 用法: check.sh &lt;要检查的目录&gt;。通过返回 0，没通过就给出原因并返回 1</span>
+set -uo pipefail
+judge="$(cd "$(dirname "$0")" &amp;&amp; pwd)"
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+ng() { echo "NG $1"; exit 1; }
+
+<span class="c"># 只接收 src/。设置用裁判这边的</span>
+cp -R "$1/src" "$tmp/src"; cp "$judge/../almide.toml" "$tmp/"
+out=$(cd "$tmp" &amp;&amp; almide build src/main.almd -o app 2&gt;&amp;1) || ng "构建失败: $(head -5 &lt;&lt;&lt; "$out")"
+app="$tmp/app"; n=0
+
+<span class="c"># 1. 和例子一致吗</span>
+while IFS='=' read -r text want; do
+  text="${text% }"; want="${want# }"; got=$("$app" encode "$text")
+  [ "$got" = "$want" ] || ng "encode $text: 期望是“${want}”，答案是“${got}”"
+  n=$((n + 1))
+done &lt; "$judge/cases.txt"
+
+<span class="c"># 2. 压缩再还原，能回到原样吗（随机字符串）</span>
+RANDOM="${SEED:-1}"
+for _ in $(seq 100); do
+  text=""
+  for _ in 1 2 3; do
+    c=a; ((RANDOM % 2)) &amp;&amp; c=b; len=$((RANDOM % 15 + 1))
+    text+=$(printf "%${len}s" "" | tr ' ' "$c")
+  done
+  packed=$("$app" encode "$text"); got=$("$app" decode "$packed")
+  [ "$got" = "$text" ] || ng "没有还原: $text → $packed → $got"
+  n=$((n + 1))
+done
+echo "OK 确认了 $n 种"</code></pre>
+<p><code>judge/mutate.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># 检查那些检查。故意放进去的错误，check.sh 能不能全部找到</span>
+set -uo pipefail
+root="$(cd "$(dirname "$0")/.." &amp;&amp; pwd)"
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+fresh() { rm -rf "$tmp/w"; mkdir "$tmp/w"; cp -R "$root/src" "$tmp/w/src"; }
+
+fresh
+"$root/judge/check.sh" "$tmp/w" &gt; /dev/null || { echo "NG 放进错误之前就没通过"; exit 2; }
+
+n=0; bad=0
+for p in "$root"/judge/mutants/*.patch; do
+  [ -e "$p" ] || break
+  name=$(basename "$p" .patch); n=$((n + 1)); fresh
+  if ! patch -s -d "$tmp/w" -p1 &lt; "$p" &gt; /dev/null; then echo "NG $name: 打不上补丁。请重新制作"; bad=1; continue; fi
+  if out=$("$root/judge/check.sh" "$tmp/w"); then echo "NG $name: 漏掉了"; bad=1
+  elif [[ "$out" == "NG 构建失败"* ]]; then echo "NG $name: 只是构建失败，没有看到答案"; bad=1
+  else echo "ok $name: $out"; fi
+done
+[ "$n" -gt 0 ] || { echo "NG 一个错误都没有"; exit 2; }
+exit "$bad"</code></pre>
+<p><code>judge/mutants/001-one-digit.patch</code>（用来打在智能体修好之后的代码上。请按自己的代码重新制作）</p>
+<pre data-title="diff" tabindex="0"><code>--- a/src/main.almd
++++ b/src/main.almd
+@@ -12,7 +12,7 @@
+   if s == "" then ""
+   else {
+     let rest = string.drop(s, 1)
+-    let digits = string.take_while(rest, (x) =&gt; string.contains("0123456789", x))
++    let digits = string.take(rest, 1)
+     let n = int.parse(digits) ?? 0
+     string.repeat(string.take(s, 1), n) + decode(string.drop(rest, string.len(digits)))
+   }</code></pre>
+<p><code>queue.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># 用法: queue.sh &lt;分支&gt;...。逐个和最新的 main 合并后检查，再合入</span>
+set -uo pipefail
+root="$(cd "$(dirname "$0")" &amp;&amp; pwd)"; cd "$root"
+mkdir .git/queue.lock 2&gt;/dev/null || { echo "另一个队列正在运行"; exit 2; }
+trap 'rmdir "$root/.git/queue.lock"' EXIT
+bad=0
+for b in "$@"; do
+  wt="$(mktemp -d)/w"; git worktree add -q --detach "$wt" main
+  if ! git -C "$wt" merge -q --no-edit "$b" &gt; /dev/null 2&gt;&amp;1; then echo "NG $b: 同一行有冲突"; bad=1
+  elif out=$(judge/check.sh "$wt"); then
+    git merge -q --ff-only "$(git -C "$wt" rev-parse HEAD)" &amp;&amp; echo "ok $b: 已合入"
+  else echo "NG $b: 和最新的 main 合并后没通过。$out"; bad=1; fi
+  git worktree remove --force "$wt"
+done
+exit "$bad"</code></pre>
+<p><code>ci/ratchet.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># 用法: ratchet.sh &lt;名称&gt; &lt;当前的数&gt;。增加就不合格，减少就要求更新记录</span>
+set -euo pipefail
+base="${BASE:-main}"
+was=$(git show "$base:ci/ratchet/$1")          # 比较的对象，是合入目标里的记录
+now=$(cat "ci/ratchet/$1")
+if [ "$now" -gt "$was" ]; then echo "NG $1: 把记录从 $was 放宽到了 $now"; exit 1; fi
+if [ "$2" -gt "$now" ]; then echo "NG $1: 从 $now 增加到了 $2"; exit 1; fi
+if [ "$2" -lt "$now" ]; then echo "NG $1: 减少到了 $2。请把 ci/ratchet/$1 收紧到 $2"; exit 1; fi
+echo "OK $1: $2"</code></pre>
+<p><code>src/main.almd</code>（修正之前）</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-module">env</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">c</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take_while</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">x</span> <span class="tok-operator">==</span> <span class="tok-variable">c</span><span class="tok-operator">))</span>
+    <span class="tok-variable">c</span> <span class="tok-operator">+</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span> <span class="tok-operator">+</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">n</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">slice</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span> <span class="tok-operator">??</span> <span class="tok-number">0</span>
+    <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">args</span> <span class="tok-operator">=</span> <span class="tok-module">env</span><span class="tok-operator">.</span><span class="tok-function">args</span><span class="tok-operator">()</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">args</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">match</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">args</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-string">""</span> <span class="tok-operator">{</span>
+    <span class="tok-string">"encode"</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">)),</span>
+    <span class="tok-string">"decode"</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">)),</span>
+    <span class="tok-variable">_</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"用法: rle encode|decode 字符串"</span><span class="tok-operator">),</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p><code>almide.toml</code></p>
+<pre data-title="toml" tabindex="0"><code>[package]
+name = "rle"
+version = "0.1.0"
+
+[permissions]
+allow = ["IO.stdout", "Env.read"]
+env = []</code></pre>
+<p>用于其他语言时，请替换 <code>check.sh</code> 里 <code>almide build</code> 那一行，以及复制 <code>almide.toml</code> 的地方。</p>
+</details>
+<details><summary>确认时的环境和出处</summary>
+<p>小型软件工厂是用 Almide 0.71.3、Claude Code，在 macOS（arm64）上运行的。智能体的回答每次都不同，所以第几次通过也会不同。使坏的写手不是智能体，而是换成一个短脚本来试的。</p>
+<p>这个软件工厂是为了学习而做的最小形式。交给写代码一方的只有读写的工具，但做出来的程序会直接在自己的机器上运行。要试不可信的人提交的变更时，请放在容器等环境里运行。</p>
+<p>Almide 失败的记录，可以在公开的 Issue 里读到。</p>
+<ul><li>夜里的失败没有人看到：<a href="https://github.com/almide/almide/issues/2207">#2207</a>、<a href="https://github.com/almide/almide/issues/2391">#2391</a>，通知的机制：<a href="https://github.com/almide/almide/issues/3033">#3033</a></li><li>比较同一个文件和它自己的检查：<a href="https://github.com/almide/almide/issues/2234">#2234</a></li><li>长的检查在中途被停掉：<a href="https://github.com/almide/almide/issues/1619">#1619</a></li><li>检查的台账：<a href="https://github.com/almide/almide/blob/develop/proofs/gate-verification.toml">gate-verification.toml</a></li></ul>
+<p>其他软件工厂的内容，是根据下面的公开资料，用自己的话整理的。数字均出自各方的公布。</p>
+<ul><li>Dan Shapiro 的 <a href="https://www.danshapiro.com/blog/2026/01/the-five-levels-from-spicy-autocomplete-to-the-software-factory/">The Five Levels</a></li><li>StrongDM 的 <a href="https://factory.strongdm.ai/">Software Factories And The Agentic Moment</a>，以及 Simon Willison 的<a href="https://simonwillison.net/2026/Feb/7/software-factory/">文章</a></li><li>OpenAI 的 <a href="https://openai.com/index/harness-engineering/">Harness engineering</a></li><li>Anthropic 的 <a href="https://www.anthropic.com/engineering/building-c-compiler">Building a C compiler</a> 和 <a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Effective harnesses for long-running agents</a></li></ul>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day23/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day24">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>
