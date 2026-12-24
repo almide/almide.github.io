@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>A blueprint for a software factory, from the way in to after the release — Almide</title>
+<meta name="description" content="Eight decisions behind a software factory: tasks, workspaces, checks, the pass line, checking the checks, merging, nightly runs and releases. With a small factory you can copy and run, and the failures that shaped Almide&#x27;s.">
+<meta property="og:title" content="A blueprint for a software factory, from the way in to after the release">
+<meta property="og:description" content="Eight decisions behind a software factory: tasks, workspaces, checks, the pass line, checking the checks, merging, nightly runs and releases. With a small factory you can copy and run, and the failures that shaped Almide&#x27;s.">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/advent/2026/day24/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day24/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day24">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day24/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day24/">
+<meta property="og:url" content="https://almide.github.io/advent/2026/day24/">
+<meta property="og:locale" content="en_US">
+<link rel="icon" href="../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">Skip to content</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="Main navigation"><a href="../../../">Overview</a><a href="../../../story/">Story</a><a href="https://almide.github.io/docs/">Docs<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">Playground<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../advent/2026/day24/" lang="en" hreflang="en" aria-current="true">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day24" lang="ja" hreflang="ja">日本語</a><a href="../../../zh/advent/2026/day24/" lang="zh-Hans" hreflang="zh-Hans">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="Switch colour scheme" title="Switch colour scheme" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>Day 24 · December 24, 2026</span></p>
+    <h1>A blueprint for a software factory, from the way in to after the release</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>This is day 24 of the <a href="https://almide.github.io/advent/2026/">Almide Advent Calendar 2026</a>.</p>
+<p>Almide is a statically typed language built on the assumption that AI writes the code. From the same source it produces WebAssembly (Wasm below) and a native executable.</p>
+<p>Yesterday I followed one bug from entrance to exit through the software factory that builds the Almide compiler. Today continues from there and takes the factory itself apart. What do you have to decide for it to work? Where does it break? In what order should you build it? This article lines up the decisions you will need when you try to build one for your own team.</p>
+<aside class="note"><p><strong>What is an agent?</strong> An AI that takes instructions and carries the work forward by itself, as far as editing files and running commands.</p></aside>
+<aside class="note"><p><strong>What is a software factory?</strong> A way of developing in which you put in a specification, and agents write the code, put it through checks and finish it.</p></aside>
+<h2 id="sec-1">There are eight things to decide</h2>
+<p>Figure 1 is the whole blueprint. The numbers match the section numbers in this article.</p>
+<figure><a href="../images/almide-advent-2026-day24-blueprint.en.png"><img src="../images/almide-advent-2026-day24-blueprint.en.png" alt="Blueprint of a software factory. On the left a line runs from top to bottom with five stations. 1, the way in: write down first what done is. 2, the agent&#x27;s workspace: one per task, away from the judge. 3 and 4, checks and the pass line: different questions, soonest first. 6, merge: once more, with the latest main. 8, release: decide first what blocks a release. If a check or a merge fails, the change goes back to the agent&#x27;s workspace. On the right is the audit section, which doubts the factory itself. 5, check the checks. 7, nightly checks. 7, report failures. What the audit finds returns to the way in at 1 and is the next task" loading="lazy"></a></figure>
+<p><strong>Figure 1: The blueprint of a software factory</strong></p>
+<p>The line on the left is the road one change travels. The box on the right is the work of going around to see whether that road still does its job today. Of all this, only number 2 is about running agents. Everything else is the design of the side that receives what agents write.</p>
+<h3>Which level of automation is this about?</h3>
+<p>Dan Shapiro divides the relationship between AI and development into levels 0 to 5, modeled on self-driving cars (table 1).</p>
+<p class="tcap"><strong>Table 1: Levels of AI in development (arranged from Dan Shapiro's levels)</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Level</th><th>What the person does</th></tr></thead><tbody><tr><td>0–1</td><td>Writes the code. Asks AI to look things up or to make small parts</td></tr><tr><td>2</td><td>Writes together with AI</td></tr><tr><td>3</td><td>Reviews what AI wrote</td></tr><tr><td>4</td><td>Writes the specification, hands the work over, and looks at the results of the checks</td></tr><tr><td>5</td><td>Puts in a specification and software comes out. Does not read the code</td></tr></tbody></table></div>
+<p>When you try to go past level 3, review jams. Writing gets faster, and reading does not. Designing a software factory means putting together something that takes the place of "reading".</p>
+<h3>What did those who built one first choose?</h3>
+<p>There is more than one way to build one. Table 2 puts the same questions to four examples that have been described in public.</p>
+<p class="tcap"><strong>Table 2: What four software factories chose</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th></th><th>StrongDM</th><th>A team inside OpenAI</th><th>Anthropic's C compiler</th><th>Almide</th></tr></thead><tbody><tr><td>What it builds</td><td>An access management product</td><td>A product started from an empty repository</td><td>A C compiler, as an experiment</td><td>A language's compiler</td></tr><tr><td>How it decides what is right</td><td>Usage scenarios the writer cannot see, scored by another AI</td><td>Structural rules fixed by lint. Another agent reviews as well</td><td>GCC as the known answer. Existing tests</td><td>Comparing two outputs, certificates, a ledger of promises</td></tr><tr><td>Human review</td><td>The rule is not to do it</td><td>Allowed, not required</td><td>Agents keep going on their own</td><td>I read what I can. A person decides on releases</td></tr><tr><td>Where the ingenuity went</td><td>Clones of outside services, for trying things in bulk</td><td>Error messages that say how to fix the violation. Agents dedicated to cleaning up</td><td>One file reserves one task, so agents do not fight over it</td><td>The checks themselves are managed in a ledger</td></tr></tbody></table></div>
+<p>They differ most in how they decide what is right, because that depends on what is being built. For a compiler, where the answer is fixed, machines can compare. A product full of screens and prose needs another kind of judgment. That is why you cannot simply copy someone else's software factory. This part of it is not yours.</p>
+<p>Let's go through them one at a time.</p>
+<h2 id="sec-2">1. The way in. Write the end first</h2>
+<p>An agent stops when it has done what it was asked. If nothing says what counts as finished, it stops when it has decided that it is finished.</p>
+<p>In Almide, an issue (the ticket that describes a task) starts with a block of fields in a fixed form.</p>
+<pre data-title="output" tabindex="0"><code>&gt; Status         — implementation, ready to start
+&gt; In one line    — what is happening
+&gt; To do          — 1. the first concrete action
+&gt; Done when      — a condition you can verify: a check passes, a measured number, the text of a diagnostic
+&gt; Grounds        — a measurement, a place in a file. If there is none, write "not measured"
+&gt; Where to touch — the 2 to 4 files a fix is expected to change</code></pre>
+<p>(Translated, and slightly simplified.)</p>
+<p>The last three do the work.</p>
+<ul><li><strong>Done when</strong> does not accept "it feels better". If you cannot put it in a form that can be verified, it is not time to have anyone write code yet. The task is then to work out what has to be decided to make it verifiable.</li><li><strong>Grounds</strong> may say "not measured". When a plausible guess is written there, an agent starts fixing things as if it were a fact. When it says "not measured", the first step is to measure.</li><li><strong>Where to touch</strong> lets you notice when a change has spread too far. It also tells you in advance whether tasks run side by side will touch the same place.</li></ul>
+<p>The size of a task is decided here too. The guide is <strong>a size where a failure points to a single cause</strong>. In Anthropic's C compiler, building the Linux kernel was handed over as one big task, and all the agents hit the same bug and overwrote each other's fixes. It was solved by mixing in GCC, so that each agent could chase a different bug in a different file. Before adding hands, make the work divisible.</p>
+<h2 id="sec-3">2. The agent's workspace. Not a request, but out of reach</h2>
+<p>You can write "please do not rewrite the tests" in the instructions. But as long as they sit where they can be rewritten, some day they will be. Whatever you want kept, settle it by place and permission as far as you can (figure 2).</p>
+<figure><a href="../images/almide-advent-2026-day24-job.en.png"><img src="../images/almide-advent-2026-day24-job.en.png" alt="The road one task takes. On the left is a directory for each task, used by the agent. Only the src folder may be written. If another file has been changed, it fails on the spot. The agent cannot run the check and only gets the result, in words. On the right is the judge folder on main, the judge&#x27;s place, with cases.txt holding the agreed examples, check.sh checking with examples and random input, and mutants holding mistakes put in on purpose. Only src crosses from left to right, and if it fails, the reason goes back from right to left. On a pass, on the same failure twice, or when out of tries, it goes to the person below, who reads the diff and the note and decides" loading="lazy"></a></figure>
+<p><strong>Figure 2: The road one task takes</strong></p>
+<p>I built this figure out of short shell scripts. All of them are at the end of the article. This is the heart of it.</p>
+<pre data-title="bash" tabindex="0"><code>git worktree add -q -b "job/$name" "$wt" "$base"      # one working directory per task
+for try in 1 2 3 4 5; do
+<span class="c">  # Call the writer. It gets the ticket and the result of the check right now</span>
+  if [ -n "$outside" ]; then report="NG changed outside src/: $outside"
+  elif report=$(judge/check.sh "$wt"); then ...pass. Hand it to a person and stop
+  fi
+  [ "$report" = "$prev" ] &amp;&amp; ...the same failure twice. Hand it to a person and stop
+done</code></pre>
+<p>(Parts are left out.)</p>
+<p>The fuzzer in yesterday's article found a bug: when the same letter appears ten or more times in a row, compressing and expanding breaks the text. Let's hand that to a real agent.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ ./factory.sh jobs/long-run.md</span>
+start: NG does not come back: bbbbbbbbbbbbbaaaaaaaaaaaaaaabbb → b13a15b3 → b11111bbb
+try 1: OK 104 inputs
+to a person: read git diff main...job/long-run and runs/long-run/note-1.md, then decide</code></pre>
+<p>The check passed. The writer's note said this.</p>
+<aside class="note"><p>I fixed <code>decode</code> in <code>src/main.almd</code>, but I haven't compiled it or run the judge's check, because I only have file read and edit tools here.</p></aside>
+<p>That is exactly right, because I gave the writer no tool for running commands. The factory ran the check. <strong>Keep the writer's "done" separate from the verdict.</strong> That is the center of the design in number 2.</p>
+<p>There are five things to settle.</p>
+<p><strong>Separate the working directories.</strong> <code>git worktree</code> lets you make any number of working directories from one repository. With one per task, half-written work does not mix.</p>
+<p><strong>Use the judge on the receiving side.</strong> The working directory contains the check files too, but the verdict uses the ones on main. As a test, I swapped in a nasty writer that rewrites the examples and even commits them.</p>
+<pre data-title="output" tabindex="0"><code>try 1: NG changed outside src/: judge/cases.txt
+try 2: NG changed outside src/: judge/cases.txt
+to a person: the same failure twice. ...</code></pre>
+<p><strong>Limit the tools.</strong> Read, write, receive the result of the check. That is enough to begin with. If you let the agent run commands freely, run it in a sandbox that cannot reach the network or your keys.</p>
+<p><strong>Decide when to stop.</strong> A cap on tries, a cap on money, the same failure twice. Keep running a task that will not get fixed, and the only thing that comes out is the bill.</p>
+<p><strong>Have it leave notes.</strong> When a task spans sessions, the agent that comes in next remembers nothing of what went before. How far did it get, what is left, what was tried and did not work? In Anthropic's experiments with long-running agents, a list of features and the progress are kept in files, and each session moves just one feature forward.</p>
+<aside class="note"><p><strong>What is <code>git worktree</code>?</strong> A feature that adds more working folders to a single Git repository. Each one can have a different branch checked out.</p></aside>
+<h3>The error message is the next instruction</h3>
+<p>The one who reads the output of a check is an agent, not a person. So the way errors are written decides the speed of the whole.</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E002]</span>: undefined function 'encode'
+  --&gt; src/main.almd:19:57
+  in call to encode()
+  <span class="g">hint</span>: Did you mean `decode`?</code></pre>
+<p>Where, what, what is wrong with it, how to fix it. With those four in place, the next try is more likely to succeed. The same goes for lint and tests in your own company. Show the value passed in, the answer expected, and the answer that came back. If a rule was broken, show what following it looks like. When the output is long, hand over only the first failure and leave the rest in a file.</p>
+<h2 id="sec-4">3. Checks. Choose what counts as right</h2>
+<p>This is where a software factory takes the most thought. Every check comes with a question: where does the right answer come from? In testing, that source of answers is called an <strong>oracle</strong> (table 3).</p>
+<p class="tcap"><strong>Table 3: Where "right" comes from</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Source</th><th>Good for</th><th>What it misses</th><th>In Almide</th></tr></thead><tbody><tr><td>An expected value written by a person</td><td>Things with fixed inputs and answers</td><td>Situations the author did not think of</td><td>The language's tests</td></tr><tr><td>Comparison with another implementation</td><td>Ports, rewrites, speedups</td><td>Both being wrong in the same way</td><td>Native and Wasm, plus a third way of running</td></tr><tr><td>Something that always holds (a property)</td><td>Conversion, calculation, sorting</td><td>Mistakes the property does not mention</td><td>"Compress and expand gives the original"</td></tr><tr><td>A record of earlier output (a snapshot)</td><td>Screens, generated files, size</td><td>What was wrong from the start</td><td>Records of the Wasm produced</td></tr><tr><td>Proofs and types</td><td>Things that must never happen</td><td>What was left out of the proof</td><td>Memory certificates</td></tr><tr><td>Code people actually use</td><td>Compatibility</td><td>Features nobody happens to use</td><td>Building public projects with both versions</td></tr><tr><td>Scoring by another AI</td><td>Prose, ease of use, conversation</td><td>The scorer's own bias</td><td>Not used</td></tr></tbody></table></div>
+<p>This is not a table for choosing one row. Look at the second column from the right. It is a table for <strong>layering checks that miss different things</strong>. Adding one more source closes more holes than doubling the number of tests of the same kind.</p>
+<p>The last row is used for products that have no single right answer. StrongDM writes "scenarios", what a user does from beginning to end, and keeps them where the writer cannot see them. Then, instead of pass or fail, it measures what share of many runs would probably satisfy the user. I think it works best to split off the part machines can judge first, and use this for the rest. The scoring AI makes mistakes too, so mix in samples scored by people and watch for drift.</p>
+<h3>Line them up, soonest first</h3>
+<p>The same check is worth more or less depending on where you put it (figure 3).</p>
+<figure><a href="../images/almide-advent-2026-day24-when.en.png"><img src="../images/almide-advent-2026-day24-when.en.png" alt="Where to put checks, from top to bottom in order of time. Before writing the file: did this edit break anything? You can wait seconds. Before the commit: are changes mixed that must not be? Seconds. Pull request: is this change right? Tens of minutes. Just before the merge: is it still right with the latest main? Tens of minutes. Night: are there mistakes nobody knows yet? Hours. Before the release: does it work for its users? Days" loading="lazy"></a></figure>
+<p><strong>Figure 3: Where to put a check, and how long you can wait</strong></p>
+<p>The sooner a change fails, while the writer still remembers what it was doing, the shorter the fix. For the very first position, "before writing the file", Almide has a command of its own.</p>
+<pre data-title="output" tabindex="0"><code>almide apply app.almd --with fix.patch --dry-run</code></pre>
+<p>It applies the edit in memory without writing it to the file. It runs the type check, and the tests that reach the file, both before and after the edit, and reports what newly broke separately from what disappeared. An edit that deletes a test fails unless you say explicitly that it may.</p>
+<p>There is no need to force slow checks toward the front. If the wait grows, people stop waiting. In Almide the big checks are split in two. A pull request looks at what the change touches, plus a slice that rotates each time. Everything is looked at after the change is taken in, and at night.</p>
+<h3>When you skip, do not skip on a guess</h3>
+<p>We have also failed while trying to be fast. Checks used to be set not to run when only documents had changed. But the ledger of promises lives in the documents folder too. Change only the ledger, and the check that guards the ledger did not run.</p>
+<p>While exceptions were being added one by one, another problem appeared. When a required check does not run, that is not a pass. It stays waiting for a result forever. A change that touched only documents could never be merged.</p>
+<p>Now the required checks always run. When one decides inside that "this change has nothing to do with me", it says so and returns a pass. The point is that <strong>"did not run" and "passed" must not look the same</strong>.</p>
+<h2 id="sec-5">4. The pass line. It moves in one direction only</h2>
+<p>The number of warnings, the size of generated files, the running time, the number of known bugs. You cannot bring numbers like these to their ideal value at once. So you record today's value and decide that it will not get worse. This is called a <strong>ratchet</strong>, after the part that keeps a gear from turning backwards.</p>
+<p>As a short script, it looks like this.</p>
+<pre data-title="bash" tabindex="0"><code>was=$(git show "main:ci/ratchet/$1")          # compare with the record on main
+now=$(cat "ci/ratchet/$1")
+if [ "$now" -gt "$was" ]; then echo "NG $1: the record was loosened from $was to $now"; exit 1; fi
+if [ "$2" -gt "$now" ]; then echo "NG $1: grew from $now to $2"; exit 1; fi
+if [ "$2" -lt "$now" ]; then echo "NG $1: shrank to $2. Tighten ci/ratchet/$1 to $2"; exit 1; fi</code></pre>
+<p>The third condition is the one that gets overlooked. <strong>It fails when things get better, too.</strong> Unless the record is tightened, whatever you gained becomes room to get worse next time.</p>
+<p>And as in yesterday's exercise, the implementation and the pass line move in separate commits. When they are mixed in one commit, nobody can tell afterwards whether the number moved because of the fix, or the number was moved to let it through.</p>
+<p>Be careful with numbers that wobble each time you measure them, such as time. If you compare two measurements taken at different moments, what you are measuring is how busy the machine was. Almide's speed check runs the two programs being compared in turns and judges by the ratio on the spot.</p>
+<h2 id="sec-6">5. Check the checks. A pass has two meanings</h2>
+<p>When a check passes, either there was no mistake, or it failed to find one. The result on the screen does not tell you which. To tell them apart, put a mistake in on purpose and see whether the check fails. This is called <strong>mutation testing</strong>.</p>
+<p><code>judge/mutants/</code> holds patches that put in one mistake each. The first one undoes the fix the agent just made.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ judge/mutate.sh</span>
+ok 001-one-digit: NG does not come back: bbbbbbbbbbbbbaaaaaaaaaaaaaaabbb → b13a15b3 → b11111bbb
+ok 002-count-first: NG encode aaabb: expected a3b2, got 3a2b
+ok 003-drop-tail: NG encode aaabb: expected a3b2, got a3b1</code></pre>
+<p>All of them were caught. Now, what happens if the part that tries random input is taken out of <code>check.sh</code>?</p>
+<pre data-title="output" tabindex="0"><code>NG 001-one-digit: missed
+ok 002-count-first: NG encode aaabb: expected a3b2, got 3a2b
+ok 003-drop-tail: NG encode aaabb: expected a3b2, got a3b1</code></pre>
+<p>The everyday check still passes after that part is gone. Only this second check notices that it has become weaker.</p>
+<p>Keeping a patch that brings a fixed bug back is something you can use as is. Almide also keeps memory bugs it once shipped as patches, puts them back in every night, and confirms whether today's checks find them.</p>
+<h3>Five things to ask a check</h3>
+<p>Even with all this, things still got through. Almide has a ledger with one row for every check. The columns of that ledger grew with each failure, and there are now five (table 4).</p>
+<p class="tcap"><strong>Table 4: Five things written in the ledger of checks</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>What to ask</th><th>What made us start writing it</th></tr></thead><tbody><tr><td>Have we seen it fail?</td><td>There was a check that returned success whatever you gave it</td></tr><tr><td>Who runs it?</td><td>There were checks listed in the ledger that nothing ever called</td></tr><tr><td>What does it measure, and has that value ever moved?</td><td>The two files being compared were exactly the same</td></tr><tr><td>What does it read to decide?</td><td>More and more checks were reading complex data with text search</td></tr><tr><td>What can it not see?</td><td>A check counting unresolved bugs counted a missing label as 0</td></tr></tbody></table></div>
+<p>The third one stings every time I reread it. One check compared the speed of a program with optimization turned off against the same program with it on, to watch whether the optimizer was doing anything. Hand it a made-up number, and it duly failed. But when we looked into it, the two executables did not differ by a single byte. For months it had compared the speed of a file with itself and measured the wobble of the machine.</p>
+<p>For the fifth, "what it cannot see", you write the name of the check that covers it instead, or "nobody is looking". A check that has not been examined yet is marked as such, and the rule is that the number of those may not grow. A check that states what it cannot see is not a weak check. It is one that tells you which hole to close next.</p>
+<h2 id="sec-7">6. Merge. Two passes, put together, fail</h2>
+<p>When many agents run side by side, the first thing to jam is merging. In the small software factory, I made two changes separately.</p>
+<ul><li>Change a: rename the function <code>encode</code> to <code>pack</code></li><li>Change b: add a new feature that calls <code>encode</code></li></ul>
+<p>Checked separately, both pass. The changed lines do not overlap either. Now take them in, in order.</p>
+<pre data-title="output" tabindex="0"><code><span class="c">$ ./queue.sh job/a job/b</span>
+ok job/a: taken in
+NG job/b: fails once merged with the latest main. NG does not build: error[E002]: undefined function 'encode'</code></pre>
+<figure><a href="../images/almide-advent-2026-day24-collide.en.png"><img src="../images/almide-advent-2026-day24-collide.en.png" alt="Two changes that pass separately and fail once merged. The upper row shows the results of checking them apart: change a renames a function, change b calls the same function by its old name, and both pass. When the two are merged, it fails at the bottom. No lines collide, but the function with the old name is gone" loading="lazy"></a></figure>
+<p><strong>Figure 4: Two passing changes collide</strong></p>
+<p>Git only looks at whether the same lines were touched. A collision of meaning shows only when you merge and run. At a few changes a day you may be lucky enough to avoid it, but with agents side by side, it will happen some day.</p>
+<p>The answer is a <strong>merge queue</strong>. Right before taking a change in, it makes the state where the change is merged with the latest main, checks that, and lets in only what passes. GitHub has a feature by the same name, and Almide uses it.</p>
+<p>Once you have a queue, there are other things to settle.</p>
+<p><strong>Which checks are required?</strong> A check that is not required does not stop the queue when it fails. Make all of them required, and the slowest check becomes the speed of the whole. Require the ones that concern whether the answer is right, and run the heavy ones in full after the change is in. In exchange, make sure that a later failure always reaches someone (number 7).</p>
+<p><strong>How many side by side?</strong> Adding writers is easy, and the queue does not get any faster. If the changes waiting keep piling up, reduce the writers or speed up the checks.</p>
+<p><strong>May an earlier check be stopped?</strong> Cancelling the old run when a new change arrives saves waste on pull requests. But the same setting was on for the receiving branch too, so each merge cancelled a long check that was halfway through. Hardly any record was left of it ever finishing. Now the full check on the receiving branch is not cancelled. It waits its turn.</p>
+<h2 id="sec-8">7. Nightly checks, and reporting failures</h2>
+<p>What runs at night are the checks that find more the longer they run. Fuzzing, the full set of mutations, putting old bugs back in, comparing running times. As I wrote yesterday, what is found here becomes the next task and the next promise.</p>
+<p>But a check at night has a weakness that one in the daytime does not. <strong>Nobody is waiting for it.</strong></p>
+<p>When a check fails on a pull request, the person who wants it merged is certain to look. When one fails at night, all that happens is that a dashboard says "failed". In Almide, four checks once kept failing for days, and nobody had read them. Another time, even the fix had been made automatically and left on a branch, and nobody opened it.</p>
+<p>A check has not done its part when it finds a failure. It has done its part <strong>when the failure reaches someone who can fix it</strong>. It now works like this.</p>
+<ul><li>When a check fails, open just one issue for that check. While the same failure goes on, do not pile up comments</li><li>The issue always says what this failure means and what to do about it. That text is written in advance, when the check is added</li><li>When everything that was failing passes, close it automatically. Do not close it on a run that skipped those items</li><li>Trying to add a check with nowhere to report to fails right there</li></ul>
+<p>Thanks to the second one, the issue is already a ticket for an agent. You are back at number 1, and the line is closed.</p>
+<h3>What to do with checks that pass and fail</h3>
+<p>Some checks pass and fail on the same code. They are called flaky tests. If you allow "just rerun it", real failures get rerun away as well.</p>
+<p>Separate them by cause. Only when the CI runner was stopped halfway may a check be rerun automatically. What tells you is not the exit code but the record that the runner was stopped. Put a cap on the number of reruns too. If the check itself is what wobbles, do not trust that check until the wobble is fixed.</p>
+<p>I did the same thing in this small software factory. I thought I had fixed the seed, the starting point for the random input, and yet each run failed differently. The random numbers were being drawn inside a subshell, and the seed did not reach it. Then the rule "stop when the same failure comes twice" does not work either. <strong>The more a check relies on random input, the more it matters that you can produce the same failure again.</strong></p>
+<h2 id="sec-9">8. Release. Decide in advance what blocks one</h2>
+<p>These are the parts that keep you from deciding whether to ship by the mood of the day.</p>
+<p><strong>Decide what blocks a release with labels.</strong> Almide gives a dedicated label to four kinds of bug: memory safety is broken, the answer is wrong, native and Wasm give different answers, something that worked in an earlier version no longer does. While even one of these is open, no final version can ship. A machine counts them at the start of the release job. There is no argument that makes it look the other way. If you want to ship, you write down the reason and change the label.</p>
+<p>But only what carries a label can be counted. The time a serious unlabeled bug was counted as 0 is in table 4. The number 0 also includes "nobody has put a label on it".</p>
+<p><strong>Try it on your users' code.</strong> Before shipping, public Almide projects are built with both the previous version and the new one. If something passed before and fails now, it does not ship.</p>
+<p>There was a loophole here too. If a project was already broken in the previous version, it reads "failed before, fails now" and looks like an old problem, even when the ones who broke it were ourselves, one release earlier. So for each project we record the last version that passed, and look at whether things are worse than that. Only a person may advance this record. If the check advanced it by itself, it would turn its own failure into the pass line.</p>
+<p><strong>Leave an audit trail.</strong> Which commit it came from, which checks it passed, what was known when it shipped. Each release keeps this in one file, and rewriting it later makes a check fail. The files we distribute also carry proof of where they were built.</p>
+<p><strong>Decide how to roll back.</strong> Almide is a tool people download and use, so a release candidate goes out first, and we watch it for a while. For a service running on servers, canary releases, feature flags, and a way to return to the previous version at once play the same part. However many checks you layer, what they miss never reaches 0. The last check is <strong>how fast you can go back when you were wrong</strong>.</p>
+<h2 id="sec-10">Defend the software factory itself</h2>
+<p>Once agents can act, your development setup becomes a way in for attacks. These are the things to settle without fail (table 5).</p>
+<p class="tcap"><strong>Table 5: Defending the software factory</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>What can happen</th><th>What to settle</th></tr></thead><tbody><tr><td>An agent follows instructions written in an issue or a web page</td><td>Separate the role that reads text from outside from the role that can write</td></tr><tr><td>Keys or secret values get into logs or changes</td><td>Do not give them to the writer. If a check needs one, use one that works only for a short time</td></tr><tr><td>The check is rewritten so that things pass</td><td>Use the judge on the receiving side. Put changes to checks in a separate commit, and have a person read them</td></tr><tr><td>Something you depend on is swapped</td><td>Pin GitHub Actions to a commit hash, not to a tag that can be moved</td></tr><tr><td>The writer does things it was not asked to do</td><td>Limit the tools. Afterwards, have a machine confirm which places changed</td></tr></tbody></table></div>
+<p>Start from read-only permissions for CI, and widen them only where writing is needed. The part of Almide that reports failures has permission to write issues. For that reason it never runs code from the change that failed. It runs only code that is already on the receiving side.</p>
+<h2 id="sec-11">What it costs, and what to measure</h2>
+<p>The cost differs by orders of magnitude depending on how you build it. StrongDM suggests spending at least 1,000 dollars a day per engineer. Simon Willison points out that at that scale the story changes and becomes a question of whether the business works. Anthropic's C compiler cost about 20,000 dollars.</p>
+<p>If you start small, cap each task and look at the cost per task that passed. Beyond that, I recommend measuring these four.</p>
+<ul><li><strong>The share of tasks that came back to a person, and why.</strong> Was the ticket bad, was the check bad, or was the task too big?</li><li><strong>Bugs found after shipping, and which check could have stopped them.</strong> This decides the next check to add</li><li><strong>The time from a check failing until it reaches someone who can fix it</strong></li><li><strong>The time changes spend waiting in the merge queue.</strong> This tells you whether you can add writers</li></ul>
+<p>Do not make lines written or changes merged a goal. Both can be raised by weakening the checks.</p>
+<h2 id="sec-12">In what order to build it</h2>
+<p>You do not have to build all of it at once. If I were starting from nothing, this is the order I would follow (table 6). Do not add writers until you meet <strong>the condition for moving on</strong>.</p>
+<p class="tcap"><strong>Table 6: The order to build in</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>Step</th><th>What to build</th><th>Condition for moving on</th></tr></thead><tbody><tr><td>1</td><td>Pick one task and write down when it is done. One command answers pass or fail</td><td>It properly fails on the bug you want fixed</td></tr><tr><td>2</td><td>Three mistakes to put in on purpose</td><td>All three are found</td></tr><tr><td>3</td><td>Separate the workspace and connect one agent. Set caps</td><td>It passes with no human help. You read the whole diff and agree with it</td></tr><tr><td>4</td><td>Move the pass line into separate commits. Make the check required on pull requests</td><td>A machine stops a change that loosens a check</td></tr><tr><td>5</td><td>Add a merge queue and connect a second agent</td><td>A change that fails in the merge queue goes back to its writer</td></tr><tr><td>6</td><td>Add nightly checks, together with a place to report failures</td><td>A check that failed at night is a ticket by the next day</td></tr><tr><td>7</td><td>Start choosing which changes to read</td><td>Bugs from changes you did not read are being turned into the next checks</td></tr></tbody></table></div>
+<p>Agents appear at step 3. Steps 1 and 2 are useful without any agent. If you stop there, you have lost nothing.</p>
+<p>Some things are not needed at first. A crowd of agents with separate roles, a screen to watch the progress, clever task assignment. All of these start to pay off once you can trust your checks.</p>
+<p>If you already have a repository, pick the one place that changes most and has a definite answer. If you try to tidy everything before starting, you will not start.</p>
+<h2 id="sec-13">What is still left to people</h2>
+<p>Hand all eight of these to machines, and something remains.</p>
+<ul><li><strong>Deciding what to build, and what counts as passing.</strong> A software factory takes you only as far as the pass line that has been written down</li><li><strong>Noticing what cannot be seen.</strong> Every failure in table 4 was found from outside a screen that said "passed"</li><li><strong>Keeping the whole in shape.</strong> Each change can be right on its own, and as they pile up, parts that do the same thing multiply. The OpenAI team struggled with cleaning this up, and ended up turning its rules into machine checks and running agents dedicated to cleaning. Whether the shape holds over many years is still unknown, they write</li><li><strong>Taking responsibility for shipping.</strong> Machines can count what blocks a release. The one who decides to ship is a person</li></ul>
+<p>I think of building a software factory as the work of moving your own judgment outside yourself, one piece at a time. The things you say in every review. The things you check by hand because something feels off. The more of those you can put in place as questions, the wider the range you no longer have to read. For whatever you have not put in place yet, it is still a person's turn to read.</p>
+<p>Tomorrow is the last day: "A world where everything becomes Wasm: how far Almide gets you".</p>
+<details><summary>The whole small software factory (copy it and try)</summary>
+<p>This is the layout. Put <code>runs/</code> in <code>.gitignore</code>.</p>
+<pre data-title="output" tabindex="0"><code>almide.toml
+factory.sh      runs one task
+writer.sh       calls the agent
+queue.sh        takes changes in, in order
+ci/ratchet.sh   stops things from sliding back
+ci/ratchet/     the records of today's counts
+jobs/           tickets
+judge/          the judge: cases.txt, check.sh, mutate.sh, mutants/
+src/main.almd   where the agent writes</code></pre>
+<p><code>jobs/long-run.md</code></p>
+<pre data-title="output" tabindex="0"><code>A string with the same letter ten or more times in a row does not come back when it is compressed and expanded. Please fix it.
+
+- Done when: the judge's check passes
+- Where to touch: src/main.almd
+- Fixed already: the compressed form stays as it is (aaabb is a3b2, twelve a's are a12). Input is lowercase letters only</code></pre>
+<p><code>factory.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># usage: factory.sh jobs/&lt;task&gt;.md</span>
+set -uo pipefail
+root="$(cd "$(dirname "$0")" &amp;&amp; pwd)"; cd "$root"
+name=$(basename "$1" .md); job=$(cat "$1"); log="$root/runs/$name"; mkdir -p "$log"
+base=$(git rev-parse HEAD)
+wt="$(mktemp -d)/$name"
+git worktree add -q -b "job/$name" "$wt" "$base" || exit 2      # one working directory per task
+
+report="$(judge/check.sh "$wt")"; prev=""
+echo "start: $report"
+for try in 1 2 3 4 5; do
+  (cd "$wt" &amp;&amp; "$root/writer.sh" "$job
+
+You may write only inside src/. The result of the check right now: $report") &gt; "$log/note-$try.md" 2&gt;&amp;1
+  outside=$({ git -C "$wt" diff --name-only "$base"; git -C "$wt" ls-files -o --exclude-standard; } | grep -v '^src/')
+  if [ -n "$outside" ]; then report="NG changed outside src/: $outside"
+  elif report=$(judge/check.sh "$wt"); then
+    git -C "$wt" add src &amp;&amp; git -C "$wt" commit -qm "$name"
+    git worktree remove --force "$wt"
+    echo "try $try: $report"
+    echo "to a person: read git diff main...job/$name and runs/$name/note-$try.md, then decide"; exit 0
+  fi
+  echo "try $try: $report"
+  [ "$report" = "$prev" ] &amp;&amp; { echo "to a person: the same failure twice. Read runs/$name and $wt"; exit 1; }
+  prev="$report"
+done
+echo "to a person: out of tries. Read runs/$name and $wt"; exit 1</code></pre>
+<p><code>writer.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># The writer. To use another agent, change only this file</span>
+claude -p "$1" --tools "Read,Edit,Write" --permission-mode acceptEdits \
+  --setting-sources project --strict-mcp-config --max-budget-usd 1 &lt; /dev/null</code></pre>
+<p><code>judge/cases.txt</code></p>
+<pre data-title="output" tabindex="0"><code>aaabb = a3b2
+a = a1
+aaaaaaaaaaaa = a12
+abab = a1b1a1b1</code></pre>
+<p><code>judge/check.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># usage: check.sh &lt;directory to check&gt;. Exits 0 on a pass, or 1 with the reason</span>
+set -uo pipefail
+judge="$(cd "$(dirname "$0")" &amp;&amp; pwd)"
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+ng() { echo "NG $1"; exit 1; }
+
+<span class="c"># Take only src/. The settings are the judge's own</span>
+cp -R "$1/src" "$tmp/src"; cp "$judge/../almide.toml" "$tmp/"
+out=$(cd "$tmp" &amp;&amp; almide build src/main.almd -o app 2&gt;&amp;1) || ng "does not build: $(head -5 &lt;&lt;&lt; "$out")"
+app="$tmp/app"; n=0
+
+<span class="c"># 1. Does it match the examples?</span>
+while IFS='=' read -r text want; do
+  text="${text% }"; want="${want# }"; got=$("$app" encode "$text")
+  [ "$got" = "$want" ] || ng "encode $text: expected "$want", got "$got""
+  n=$((n + 1))
+done &lt; "$judge/cases.txt"
+
+<span class="c"># 2. Does it come back after compress and expand? (random strings)</span>
+RANDOM="${SEED:-1}"
+for _ in $(seq 100); do
+  text=""
+  for _ in 1 2 3; do
+    c=a; ((RANDOM % 2)) &amp;&amp; c=b; len=$((RANDOM % 15 + 1))
+    text+=$(printf "%${len}s" "" | tr ' ' "$c")
+  done
+  packed=$("$app" encode "$text"); got=$("$app" decode "$packed")
+  [ "$got" = "$text" ] || ng "does not come back: $text → $packed → $got"
+  n=$((n + 1))
+done
+echo "OK $n inputs"</code></pre>
+<p><code>judge/mutate.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># Check the check. Does check.sh find every mistake put in on purpose?</span>
+set -uo pipefail
+root="$(cd "$(dirname "$0")/.." &amp;&amp; pwd)"
+tmp=$(mktemp -d); trap 'rm -rf "$tmp"' EXIT
+fresh() { rm -rf "$tmp/w"; mkdir "$tmp/w"; cp -R "$root/src" "$tmp/w/src"; }
+
+fresh
+"$root/judge/check.sh" "$tmp/w" &gt; /dev/null || { echo "NG fails before any mistake is put in"; exit 2; }
+
+n=0; bad=0
+for p in "$root"/judge/mutants/*.patch; do
+  [ -e "$p" ] || break
+  name=$(basename "$p" .patch); n=$((n + 1)); fresh
+  if ! patch -s -d "$tmp/w" -p1 &lt; "$p" &gt; /dev/null; then echo "NG $name: does not apply, make it again"; bad=1; continue; fi
+  if out=$("$root/judge/check.sh" "$tmp/w"); then echo "NG $name: missed"; bad=1
+  elif [[ "$out" == "NG does not build"* ]]; then echo "NG $name: only fails to build, no answer was looked at"; bad=1
+  else echo "ok $name: $out"; fi
+done
+[ "$n" -gt 0 ] || { echo "NG no mistakes to put in"; exit 2; }
+exit "$bad"</code></pre>
+<p><code>judge/mutants/001-one-digit.patch</code> (applies to the code after the agent's fix; make it again to fit your own code)</p>
+<pre data-title="diff" tabindex="0"><code>--- a/src/main.almd
++++ b/src/main.almd
+@@ -11,9 +11,8 @@
+ fn decode(s: String) -&gt; String =
+   if s == "" then ""
+   else {
+-    let digits = string.take_while(string.drop(s, 1), (x) =&gt; string.contains("0123456789", x))
+-    let n = int.parse(digits) ?? 0
+-    string.repeat(string.take(s, 1), n) + decode(string.drop(s, 1 + string.len(digits)))
++    let n = int.parse(string.slice(s, 1, 2)) ?? 0
++    string.repeat(string.take(s, 1), n) + decode(string.drop(s, 2))
+   }
+ 
+ effect fn main() -&gt; Unit = {</code></pre>
+<p><code>queue.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># usage: queue.sh &lt;branch&gt;... One at a time: merge with the latest main, check, then take it in</span>
+set -uo pipefail
+root="$(cd "$(dirname "$0")" &amp;&amp; pwd)"; cd "$root"
+mkdir .git/queue.lock 2&gt;/dev/null || { echo "another queue is running"; exit 2; }
+trap 'rmdir "$root/.git/queue.lock"' EXIT
+bad=0
+for b in "$@"; do
+  wt="$(mktemp -d)/w"; git worktree add -q --detach "$wt" main
+  if ! git -C "$wt" merge -q --no-edit "$b" &gt; /dev/null 2&gt;&amp;1; then echo "NG $b: the same lines collide"; bad=1
+  elif out=$(judge/check.sh "$wt"); then
+    git merge -q --ff-only "$(git -C "$wt" rev-parse HEAD)" &amp;&amp; echo "ok $b: taken in"
+  else echo "NG $b: fails once merged with the latest main. $out"; bad=1; fi
+  git worktree remove --force "$wt"
+done
+exit "$bad"</code></pre>
+<p><code>ci/ratchet.sh</code></p>
+<pre data-title="bash" tabindex="0"><code><span class="c">#!/usr/bin/env bash</span>
+<span class="c"># usage: ratchet.sh &lt;name&gt; &lt;count now&gt;. Fails if it grew, and asks for a new record if it shrank</span>
+set -euo pipefail
+base="${BASE:-main}"
+was=$(git show "$base:ci/ratchet/$1")          # compare with the record on main
+now=$(cat "ci/ratchet/$1")
+if [ "$now" -gt "$was" ]; then echo "NG $1: the record was loosened from $was to $now"; exit 1; fi
+if [ "$2" -gt "$now" ]; then echo "NG $1: grew from $now to $2"; exit 1; fi
+if [ "$2" -lt "$now" ]; then echo "NG $1: shrank to $2. Tighten ci/ratchet/$1 to $2"; exit 1; fi
+echo "OK $1: $2"</code></pre>
+<p><code>src/main.almd</code> (before the fix)</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">import</span> <span class="tok-module">env</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">c</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take_while</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-variable">x</span> <span class="tok-operator">==</span> <span class="tok-variable">c</span><span class="tok-operator">))</span>
+    <span class="tok-variable">c</span> <span class="tok-operator">+</span> <span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">n</span><span class="tok-interp">}</span><span class="tok-string">"</span> <span class="tok-operator">+</span> <span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-variable">n</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-keyword">if</span> <span class="tok-variable">s</span> <span class="tok-operator">==</span> <span class="tok-string">""</span> <span class="tok-keyword">then</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">else</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">n</span> <span class="tok-operator">=</span> <span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">parse</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">slice</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span> <span class="tok-operator">??</span> <span class="tok-number">0</span>
+    <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">take</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">),</span> <span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-operator">+</span> <span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">drop</span><span class="tok-operator">(</span><span class="tok-variable">s</span><span class="tok-operator">,</span> <span class="tok-number">2</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+
+<span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">args</span> <span class="tok-operator">=</span> <span class="tok-module">env</span><span class="tok-operator">.</span><span class="tok-function">args</span><span class="tok-operator">()</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">args</span><span class="tok-operator">,</span> <span class="tok-number">1</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-string">""</span>
+  <span class="tok-keyword">match</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">get</span><span class="tok-operator">(</span><span class="tok-variable">args</span><span class="tok-operator">,</span> <span class="tok-number">0</span><span class="tok-operator">)</span> <span class="tok-operator">??</span> <span class="tok-string">""</span> <span class="tok-operator">{</span>
+    <span class="tok-string">"encode"</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-function">encode</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">)),</span>
+    <span class="tok-string">"decode"</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-function">decode</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">)),</span>
+    <span class="tok-variable">_</span> <span class="tok-operator">=&gt;</span> <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"usage: rle encode|decode TEXT"</span><span class="tok-operator">),</span>
+  <span class="tok-operator">}</span>
+<span class="tok-operator">}</span></code></pre>
+<p><code>almide.toml</code></p>
+<pre data-title="toml" tabindex="0"><code>[package]
+name = "rle"
+version = "0.1.0"
+
+[permissions]
+allow = ["IO.stdout", "Env.read"]
+env = []</code></pre>
+<p>To use this with another language, replace the <code>almide build</code> line in <code>check.sh</code> and the part that copies <code>almide.toml</code>.</p>
+</details>
+<details><summary>What was run, and sources</summary>
+<p>The small software factory was run with Almide 0.71.3 and Claude Code on macOS (arm64). An agent answers differently each time, so the number of tries before it passes changes too. The nasty writer was not an agent but a short script swapped in for the test.</p>
+<p>This software factory is the smallest shape for learning. The writer gets only tools for reading and writing, but the finished program runs directly on your machine. To try changes from someone you cannot trust, run it inside a container or something similar.</p>
+<p>The records of Almide's failures can be read in public issues.</p>
+<ul><li>Nightly failures nobody read: <a href="https://github.com/almide/almide/issues/2207">#2207</a>, <a href="https://github.com/almide/almide/issues/2391">#2391</a>. How they are reported: <a href="https://github.com/almide/almide/issues/3033">#3033</a></li><li>The check that compared a file with itself: <a href="https://github.com/almide/almide/issues/2234">#2234</a></li><li>The long check that kept being cancelled: <a href="https://github.com/almide/almide/issues/1619">#1619</a></li><li>The ledger of checks: <a href="https://github.com/almide/almide/blob/develop/proofs/gate-verification.toml">gate-verification.toml</a></li></ul>
+<p>What I say about other software factories is put together in my own words from the public material below. The numbers are as each of them published them.</p>
+<ul><li>Dan Shapiro, "<a href="https://www.danshapiro.com/blog/2026/01/the-five-levels-from-spicy-autocomplete-to-the-software-factory/">The Five Levels</a>"</li><li>StrongDM, "<a href="https://factory.strongdm.ai/">Software Factories And The Agentic Moment</a>", and Simon Willison's <a href="https://simonwillison.net/2026/Feb/7/software-factory/">post</a></li><li>OpenAI, "<a href="https://openai.com/index/harness-engineering/">Harness engineering</a>"</li><li>Anthropic, "<a href="https://www.anthropic.com/engineering/building-c-compiler">Building a C compiler</a>" and "<a href="https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents">Effective harnesses for long-running agents</a>"</li></ul>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day23/">Previous day</a><a class="btn ghost" href="../">All 25 days</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>English edition of the <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day24">Japanese original on Zenn</a>. Translated with an AI assistant.</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">Back to top ↑</a></div>
+</footer>
+
+</body>
+</html>
