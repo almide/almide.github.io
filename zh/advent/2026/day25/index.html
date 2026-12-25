@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>一切都变成 Wasm 的世界：用 Almide 能做到哪一步 — Almide</title>
+<meta name="description" content="第 1 天，我写下了一个问题。">
+<meta property="og:title" content="一切都变成 Wasm 的世界：用 Almide 能做到哪一步">
+<meta property="og:description" content="第 1 天，我写下了一个问题。">
+<meta property="og:type" content="article">
+<link rel="canonical" href="https://almide.github.io/zh/advent/2026/day25/">
+<link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day25/">
+<link rel="alternate" hreflang="ja" href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day25">
+<link rel="alternate" hreflang="zh-Hans" href="https://almide.github.io/zh/advent/2026/day25/">
+<link rel="alternate" hreflang="x-default" href="https://almide.github.io/advent/2026/day25/">
+<meta property="og:url" content="https://almide.github.io/zh/advent/2026/day25/">
+<meta property="og:locale" content="zh_CN">
+<link rel="icon" href="../../../../favicon.svg" type="image/svg+xml">
+<link rel="preload" href="../../../../fonts/geist-mono.woff2" as="font" type="font/woff2" crossorigin>
+<script>try { const theme = localStorage.getItem("almide-theme"); if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme; } catch {}</script>
+<script src="../../../../site.js?v=20261111c" defer></script>
+<link rel="stylesheet" href="../../../../style.css?v=20261203e">
+<link rel="stylesheet" href="../../../../advent/2026/post.css">
+</head>
+<body id="top" class="advent-post">
+
+<a class="skip-link" href="#main-content">跳转到正文</a>
+<header class="top">
+  <div class="header-inner">
+    <a class="brand" href="../../../"><img src="../../../../favicon.svg" width="28" height="28" alt=""><span>Almide<span class="brand-caption">PRE-1.0</span></span></a>
+    <nav class="primary-nav" aria-label="主导航"><a href="../../../">概览</a><a href="../../../story/">开发历程</a><a href="https://almide.github.io/docs/">文档<span aria-hidden="true"> ↗</span></a><a href="https://almide.github.io/playground/">在线试用<span aria-hidden="true"> ↗</span></a><a href="https://github.com/almide/almide">GitHub<span aria-hidden="true"> ↗</span></a></nav>
+    <div class="header-tools">
+      <nav class="locale-switcher" aria-label="Language"><a href="../../../../advent/2026/day25/" lang="en" hreflang="en">EN</a><a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day25" lang="ja" hreflang="ja">日本語</a><a href="../../../../zh/advent/2026/day25/" lang="zh-Hans" hreflang="zh-Hans" aria-current="true">中文</a></nav>
+      <button class="theme-toggle" type="button" aria-label="切换配色" title="切换配色" hidden><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
+    </div>
+  </div>
+</header>
+
+<main id="main-content">
+<article>
+
+<div class="hero-bg">
+<div class="wrap">
+  <div class="hero">
+    <p class="eyebrow"><a href="../">Almide Advent Calendar 2026</a><span>第 25 天 · 2026 年 12 月 25 日</span></p>
+    <h1>一切都变成 Wasm 的世界：用 Almide 能做到哪一步</h1>
+  </div>
+</div>
+</div>
+
+<div class="wrap post">
+<p>这是 <a href="https://almide.github.io/zh/advent/2026/">Almide Advent Calendar 2026</a> 的第 25 天，也是最后一天。</p>
+<p>第 1 天，我写下了一个问题。</p>
+<p><strong>读不完的代码，要怎么信任？</strong></p>
+<p>Almide 是一门以让 AI 来写代码为前提设计的静态类型语言，从同一份源码生成 WebAssembly（下文称 Wasm）和原生可执行文件。而 Almide 的编译器本身，大部分代码也是 AI 写的。我也在读，但没法全部看完。</p>
+<p>这 25 天，我一直在找这个问题的答案。今天是最后一天，我们把 AI 写的一个小程序从头追到尾。然后看看 Wasm 的世界现在走到了哪里，Almide 又跟到了哪一步，最后回到第 1 天的问题。</p>
+<aside class="note"><p><strong>什么是 Wasm（WebAssembly）</strong> 一种程序格式，可以在浏览器或服务器上运行，不用在意 OS 和 CPU 的差别。</p></aside>
+<aside class="note"><p><strong>什么是原生可执行文件</strong> 为某个 OS 和 CPU 翻译成机器码的程序。Mac 上的直接在 Mac 上运行，Linux 上的直接在 Linux 上运行。</p></aside>
+<h2 id="sec-1">让 AI 画一棵树，它写错了</h2>
+<p>正好是圣诞节，我就请 AI 写一个画圣诞树的程序。交给它的只有一句“用 Almide 写”，和对树的形状的说明。Almide 的语法和文档都没有给。</p>
+<p>这是它交回来的程序。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">rows</span> <span class="tok-operator">=</span> <span class="tok-number">5</span>
+  <span class="tok-keyword">for</span> <span class="tok-variable">i</span> <span class="tok-keyword">in</span> <span class="tok-number">0</span><span class="tok-operator">..</span><span class="tok-variable">rows</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">pad</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-string">" "</span><span class="tok-operator">,</span> <span class="tok-variable">rows</span> <span class="tok-operator">-</span> <span class="tok-number">1</span> <span class="tok-operator">-</span> <span class="tok-variable">i</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">leaves</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-string">"*"</span><span class="tok-operator">,</span> <span class="tok-number">2</span> <span class="tok-operator">*</span> <span class="tok-variable">i</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+    <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">pad</span><span class="tok-interp">}${</span><span class="tok-variable">leaves</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">trunk_pad</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-string">" "</span><span class="tok-operator">,</span> <span class="tok-variable">rows</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">trunk_pad</span><span class="tok-interp">}</span><span class="tok-string">|"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>写得很好，但是有错。编译器这样回答。</p>
+<pre data-title="output" tabindex="0"><code><span class="e">error[E031]</span>: '..' was retired: end-exclusive ranges are written '..&lt;'
+  --&gt; tree.almd:3:13
+  in range expression
+  here: for i in 0..rows {
+  <span class="g">hint</span>: run `almide fix` on this file to migrate every range mechanically
+  <span class="g">try</span>: (machine-applicable — `almide fix` applies it)
+      ..&lt;</code></pre>
+<p><code>0..rows</code> 是 Rust 的写法。以前的 Almide 也能这样写，现在要写成 <code>0..&lt;rows</code>。编译器把写错的位置和正确的写法都送了回来。</p>
+<p>我把这段输出原样交给 AI。AI 把第 3 行改成 <code>0..&lt;rows</code>，这次通过了。</p>
+<pre data-title="output" tabindex="0"><code>    *
+   ***
+  *****
+ *******
+*********
+    |</code></pre>
+<p>同样的事，我分别请它做了 4 次。4 次都错在同一个地方，4 次都在下一次就改好了。学习数据里几乎没有 Almide 的代码，写错是理所当然的。只要当场就能知道错了，改法也会送回来，那就够了。</p>
+<h2 id="sec-2">做好的文件，在哪里都给出同样的答案</h2>
+<p>我把这棵树做成了原生可执行文件和 1 个 Wasm 文件。Wasm 文件放在由不同组织开发的 3 个引擎上运行：Bytecode Alliance 的 wasmtime、Google 的 V8、Apple 的 JavaScriptCore。</p>
+<p>出来的 4 棵树，1 个字节都不差。到这里为止的路，画在图 1 里。</p>
+<figure><a href="../images/almide-advent-2026-day25-tree.zh-CN.png"><img src="../images/almide-advent-2026-day25-tree.zh-CN.png" alt="画树的程序走过的路。从上到下依次是：AI 来写（没有给它 Almide 的说明，它写了 0..rows）、编译器拦下（送回写错的位置和正确的写法）、AI 来改（照抄送回来的写法，变成了 0..&lt;rows）、做出 1 个 Wasm 文件（不针对任何 OS 和 CPU）。线从那里分成 3 条，通向 wasmtime、V8（Chrome、Node.js）和 JavaScriptCore（Safari），在哪里出来的都是同一棵树" loading="lazy"></a></figure>
+<p><strong>图 1：AI 写的树，在 3 个引擎上运行起来为止</strong></p>
+<aside class="note"><p><strong>什么是引擎</strong> 读入 Wasm 文件并当场运行它的程序。每个浏览器里都装着 1 个。wasmtime 是用来在浏览器之外运行 Wasm 的。</p></aside>
+<p>只是一棵树的话，结果一致也许看起来理所当然。所以我把第 22 天做的“答案会分开的输入”的清单，也用同样的方式运行了一遍。四舍五入、舍入的次数、0 的符号、不是数的值（NaN）的位排列。全是答案会随 CPU 或语言而分开的计算。这一次，4 个也都输出了同样的字节。</p>
+<p>关于这个文件，还有一件事可以确认：它向外部请求了什么。这棵树的 Wasm 请求的只有 2 件事，写出文字和结束运行。它既不能打开文件，也不能通信。AI 写的内容 1 行都不读，也能知道这一点。</p>
+<h2 id="sec-3">Almide 的 Wasm 运行过的地方</h2>
+<p>在这 25 天里，我把从 Almide 源码做出的 Wasm 放在各种地方运行过。整理在图 2 里。</p>
+<figure><a href="../images/almide-advent-2026-day25-everywhere.zh-CN.png"><img src="../images/almide-advent-2026-day25-everywhere.zh-CN.png" alt="Almide 的 Wasm 运行过的地方。从把 Almide 源码做成 Wasm 的站出发，1 条线向下延伸。从上到下的站是：本地的终端（Hello World 是 325 字节，第 3 天）、浏览器的画面（用 GPU 画的 UI，第 21 天）、浏览器里的编译器（编译器本身也变成 Wasm，今天）、云函数（同一个文件，在 4 家的运行时上，第 17 天）、HTTP 服务器（不用 JavaScript 就返回回答，第 17、18 天）" loading="lazy"></a></figure>
+<p><strong>图 2：Almide 的 Wasm 运行过的地方</strong></p>
+<ul><li>在本地的终端里，3 行的 Hello World 变成了 325 字节的 Wasm（第 3 天）</li><li>在浏览器的画面上，用 GPU 画的 UI 应用，压缩后是 70 KB（第 21 天）</li><li>在浏览器里面，编译器本身也在运行。做成 Wasm 的 Almide 编译器就放在 <a href="https://almide.github.io/playground/">Playground</a> 里。它和本地的编译器生成同样的字节，这一点由 CI 确认</li><li>作为云函数，把完全相同的 1 个文件放在 4 家的运行时上运行过。其中 2 家是在实际的云上（第 17 天）</li><li>作为 HTTP 服务器，中间不夹 1 行 JavaScript 的 Wasm 接收请求，返回了回答（第 17、18 天）</li></ul>
+<aside class="note"><p><strong>什么是 CI</strong> 每次有改动时，自动运行测试等检查的机制。</p></aside>
+<h2 id="sec-4">Wasm 的世界，现在走到了哪里</h2>
+<p>把目光转向外面的世界。标准定到了哪一步，又用在了哪些产品里，整理在表 1 里。</p>
+<p class="tcap"><strong>表 1：Wasm 世界的现在</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>在哪里</th><th>正在发生什么</th><th>出处</th></tr></thead><tbody><tr><td>标准</td><td>Wasm 3.0 完成了。加入了垃圾回收、异常、尾调用、64 位地址</td><td><a href="https://webassembly.org/news/2025-09-17-wasm-3.0/">WebAssembly 的公告</a></td></tr><tr><td>标准</td><td>WASI 0.3 获得批准。异步处理进入了底层的机制</td><td><a href="https://bytecodealliance.org/articles/WASI-0.3">Bytecode Alliance 的公告</a></td></tr><tr><td>浏览器</td><td>在 Chrome 加载的页面中，大约每 15 个就有 1 个在运行 Wasm。这个比例连续 2 年上升</td><td><a href="https://chromestatus.com/metrics/feature/timeline/popularity/2237">Chrome 的使用统计</a></td></tr><tr><td>网店</td><td>在 Shopify，各家店的折扣和规则可以作为 Wasm 程序插进去。在年底的大型促销中也大量运行</td><td><a href="https://shopify.engineering/bfcm-war-room">技术博客</a>、<a href="https://shopify.dev/docs/apps/build/functions">面向开发者的文档</a></td></tr><tr><td>设计工具</td><td>Figma 换成 Wasm 后，加载速度变成了原来的 3 倍以上</td><td><a href="https://www.figma.com/blog/webassembly-cut-figmas-load-time-by-3x/">Figma 的博客</a></td></tr><tr><td>电子表格</td><td>Google 表格的计算部分，改成 Wasm 后速度约为 JavaScript 的 2 倍</td><td><a href="https://web.dev/case-studies/google-sheets-wasmgc">web.dev 的案例</a></td></tr><tr><td>视频播放</td><td>Prime Video 要把应用送到电视、游戏机等种类繁多的设备上，其中一部分做成了 Wasm</td><td><a href="https://www.amazon.science/blog/how-prime-video-updates-its-app-for-more-than-8-000-device-types">Amazon Science 的博客</a></td></tr></tbody></table></div>
+<aside class="note"><p><strong>什么是 WASI</strong> Wasm 程序使用文件、通信这类外部功能时的共同约定。有了它，同一个 Wasm 就能在各种运行时上运行。</p></aside>
+<p>谈 Wasm 的时候，有一句话常被引用。是创造了 Docker 的 Solomon Hykes 在 2019 年写的。</p>
+<aside class="note"><p>"If WASM+WASI existed in 2008, we wouldn't have needed to created Docker." （如果 2008 年就有 WASM 和 WASI，就没有必要创造 Docker 了）</p></aside>
+<p>这句话还有后续。在第二天的帖子里，被问到 Wasm 是否会取代 Docker，他回答说不会。他请大家设想一个 Linux 容器、Windows 容器、Wasm 容器并排运行的未来。</p>
+<p>标题里的“一切都变成 Wasm 的世界”，也请用同样的方式来读。这不是在预言别的技术会消失。说的是：写出的程序全都可以做成 Wasm，而能运行它的地方每年都在增加。</p>
+<h2 id="sec-5">Wasm 的技术和 Almide 的支持情况</h2>
+<p>那么，Almide 支持到了其中的哪一步呢？我把 Wasm 的技术分成 3 类，逐个写下了状态（图 3）。</p>
+<figure><a href="../images/almide-advent-2026-day25-coverage.zh-CN.png"><img src="../images/almide-advent-2026-day25-coverage.zh-CN.png" alt="Wasm 的技术和 Almide 的支持情况。3 个框纵向排列。指令的功能：基本指令、尾调用、内存的批量复制、饱和整数转换是“支持”，SIMD 是“部分”，垃圾回收、异常、线程是“不用”，64 位内存是“尚未”。与外部的连接方式：WASI 0.1、WASI 0.2、WASI 0.3、从 JavaScript 调用、JSPI、GPU 全部是“支持”。制作用的工具：证书和检查器、与原生的对照、调试信息、wasm-opt、在浏览器里运行的编译器全部是“支持”" loading="lazy"></a></figure>
+<p><strong>图 3：Wasm 的各项技术，Almide 的支持情况</strong></p>
+<h3>“不用”，是选择的结果</h3>
+<p>写着“不用”的 3 项，不是支持得晚了，而是选了别的方法。</p>
+<ul><li><strong>垃圾回收</strong>：内存什么时候释放，由编译器决定。把这份记录做成证书，由另一个程序来检查（第 12 天）</li><li><strong>异常</strong>：失败用值来返回。可能失败的调用，在源码上带有 <code>!</code> 或 <code>??</code> 这样的记号（第 11 天）</li><li><strong>线程</strong>：并行的计算，由运行时把同一个 Wasm 并排运行多个（第 9 天）。在 Wasm 里面，不会发生同时改写同一块内存的竞争</li></ul>
+<p>每一项都是同一种选择：不让人去写，从而减少会写错的地方。</p>
+<h3>在新标准之上运行</h3>
+<p>WASI 0.3 是今年刚获得批准的新标准。Almide 的 HTTP 服务器以这种形式输出，在没有改动过的 wasmtime 上运行。</p>
+<p>剩下的“尚未”是 64 位内存。现在 Almide 的 Wasm 还不能处理超过 4 GB 的内存。</p>
+<details><summary>各项技术的支持情况表（想查到具体怎么用的人请看这里）</summary>
+<p class="tcap"><strong>表 2：指令的功能</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>功能</th><th>Almide</th><th>怎么用</th></tr></thead><tbody><tr><td>基本指令</td><td>支持</td><td>输出的基础。Hello World 是 325 字节（第 3 天）</td></tr><tr><td>尾调用</td><td>支持</td><td>函数的最后是调用时，用不增加栈的指令。调用自己的形式，改成循环</td></tr><tr><td>内存的批量复制</td><td>支持</td><td>用 1 条指令复制字符串和字节序列</td></tr><tr><td>饱和整数转换</td><td>支持</td><td>把小数变成整数时，超出范围也不停下，而是取边界值（第 22 天）</td></tr><tr><td>SIMD</td><td>部分</td><td>只在按固定长度复制字节序列时使用</td></tr><tr><td>垃圾回收</td><td>不用</td><td>内存由自己管理。数引用的个数，能一起丢弃的地方就把存放区整个释放（第 5 天、第 12 天）</td></tr><tr><td>异常</td><td>不用</td><td>失败不用异常，而是用值来返回（第 11 天）</td></tr><tr><td>线程</td><td>不用</td><td>并行的计算，由 Almide 的运行时把同一个 Wasm 并排运行多个（第 9 天）</td></tr><tr><td>64 位内存</td><td>尚未</td><td>不能处理超过 4 GB 的内存</td></tr></tbody></table></div>
+<p class="tcap"><strong>表 3：与外部的连接方式</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>连接方式</th><th>Almide</th><th>怎么用</th></tr></thead><tbody><tr><td>WASI 0.1</td><td>支持</td><td>普通地构建，就是这种形式的文件。开头的实验也是这个</td></tr><tr><td>WASI 0.2</td><td>支持</td><td>加上选项，就以叫作组件的部件形式输出</td></tr><tr><td>WASI 0.3</td><td>支持</td><td>HTTP 服务器形式的程序，会自动变成这种形式（第 17、18 天）</td></tr><tr><td>从 JavaScript 调用</td><td>支持</td><td>加上选项，连调用用的 JavaScript 和类型定义也一起输出</td></tr><tr><td>JSPI</td><td>支持</td><td>JavaScript 异步处理（Promise）的结果，可以在 Wasm 一侧等</td></tr><tr><td>GPU</td><td>支持</td><td>通过一层薄薄的 JavaScript，用浏览器的 WebGPU 绘制画面（第 21 天）</td></tr></tbody></table></div>
+<p class="tcap"><strong>表 4：制作用的工具</strong></p>
+<div class="tbl" tabindex="0"><table><thead><tr><th>工具</th><th>Almide</th><th>做什么</th></tr></thead><tbody><tr><td>证书和检查器</td><td>支持</td><td>内存处理的记录，由编译器之外的另一个程序来判定（第 3 天、第 12 天）</td></tr><tr><td>与原生的对照</td><td>支持</td><td>和同一份源码的原生版，把输出比到 1 个字节（第 19 天、第 22 天）</td></tr><tr><td>调试信息</td><td>支持</td><td>加上选项，就附上能从 Wasm 里的位置查到原来源码的行的信息</td></tr><tr><td>wasm-opt</td><td>支持</td><td>只在要求时，用外部的工具再缩小（第 4 天）</td></tr><tr><td>在浏览器里运行的编译器</td><td>支持</td><td>把编译器本身做成 Wasm，在 Playground 里运行</td></tr></tbody></table></div>
+<p><strong>组件</strong>：在 Wasm 文件上附加了“向外提供哪些函数、从外部接收什么”的类型信息的东西。让用不同语言做的 Wasm 之间更容易连接。</p>
+<p><strong>JSPI</strong>：JavaScript Promise Integration。一种机制，让 Wasm 一侧可以像普通的函数调用那样，等待 JavaScript 的“结果稍后才到的处理”。</p>
+</details>
+<h2 id="sec-6">在自己的机器上确认</h2>
+<p>这是在自己的机器上运行开头那棵树的步骤。有 Almide 和 Node.js 就能运行。</p>
+<p>Almide 用下面这 1 行就能装上。如果想什么都不装就试，有在浏览器里运行的 <a href="https://almide.github.io/playground/">Playground</a>。</p>
+<pre data-title="bash" tabindex="0"><code>curl --proto '=https' --tlsv1.2 -fsSL https://raw.githubusercontent.com/almide/almide/main/tools/install.sh | sh</code></pre>
+<p>这是 AI 改好之后的 <code>tree.almd</code>。</p>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">effect</span> <span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">rows</span> <span class="tok-operator">=</span> <span class="tok-number">5</span>
+  <span class="tok-keyword">for</span> <span class="tok-variable">i</span> <span class="tok-keyword">in</span> <span class="tok-number">0</span><span class="tok-operator">..&lt;</span><span class="tok-variable">rows</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">pad</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-string">" "</span><span class="tok-operator">,</span> <span class="tok-variable">rows</span> <span class="tok-operator">-</span> <span class="tok-number">1</span> <span class="tok-operator">-</span> <span class="tok-variable">i</span><span class="tok-operator">)</span>
+    <span class="tok-keyword">let</span> <span class="tok-variable">leaves</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-string">"*"</span><span class="tok-operator">,</span> <span class="tok-number">2</span> <span class="tok-operator">*</span> <span class="tok-variable">i</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+    <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">pad</span><span class="tok-interp">}${</span><span class="tok-variable">leaves</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">trunk_pad</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-string">" "</span><span class="tok-operator">,</span> <span class="tok-variable">rows</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-variable">trunk_pad</span><span class="tok-interp">}</span><span class="tok-string">|"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span></code></pre>
+<p>这是运行 Wasm 这一侧的 <code>host.js</code>。它只是把 Wasm 向外部请求的 2 个函数交过去。在 Node.js 上，在 Safari 的引擎上，都能原样运行。</p>
+<pre data-title="js" tabindex="0"><code><span class="tok-keyword">var</span> <span class="tok-variable">isNode</span> <span class="tok-operator">=</span> <span class="tok-variable">typeof</span> <span class="tok-variable">process</span> <span class="tok-operator">!==</span> <span class="tok-string">"undefined"</span><span class="tok-operator">;</span>
+<span class="tok-keyword">var</span> <span class="tok-variable">path</span> <span class="tok-operator">=</span> <span class="tok-variable">isNode</span> <span class="tok-operator">?</span> <span class="tok-variable">process</span><span class="tok-operator">.</span><span class="tok-variable">argv</span><span class="tok-operator">[</span><span class="tok-number">2</span><span class="tok-operator">]</span> <span class="tok-operator">:</span> <span class="tok-variable">arguments</span><span class="tok-operator">[</span><span class="tok-number">0</span><span class="tok-operator">];</span>
+<span class="tok-keyword">var</span> <span class="tok-variable">bytes</span> <span class="tok-operator">=</span> <span class="tok-variable">isNode</span> <span class="tok-operator">?</span> <span class="tok-function">require</span><span class="tok-operator">(</span><span class="tok-string">"fs"</span><span class="tok-operator">).</span><span class="tok-function">readFileSync</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">)</span> <span class="tok-operator">:</span> <span class="tok-function">readFile</span><span class="tok-operator">(</span><span class="tok-variable">path</span><span class="tok-operator">,</span> <span class="tok-string">"binary"</span><span class="tok-operator">);</span>
+<span class="tok-keyword">var</span> <span class="tok-variable">out</span> <span class="tok-operator">=</span> <span class="tok-operator">[];</span>
+<span class="tok-keyword">var</span> <span class="tok-variable">memory</span><span class="tok-operator">;</span>
+<span class="tok-keyword">var</span> <span class="tok-variable">wasi</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-variable">fd_write</span><span class="tok-operator">:</span> <span class="tok-keyword">function</span> <span class="tok-operator">(</span><span class="tok-variable">fd</span><span class="tok-operator">,</span> <span class="tok-variable">iovs</span><span class="tok-operator">,</span> <span class="tok-variable">iovsLen</span><span class="tok-operator">,</span> <span class="tok-variable">nwritten</span><span class="tok-operator">)</span> <span class="tok-operator">{</span>
+    <span class="tok-keyword">var</span> <span class="tok-variable">view</span> <span class="tok-operator">=</span> <span class="tok-keyword">new</span> <span class="tok-type">DataView</span><span class="tok-operator">(</span><span class="tok-variable">memory</span><span class="tok-operator">.</span><span class="tok-variable">buffer</span><span class="tok-operator">),</span> <span class="tok-variable">total</span> <span class="tok-operator">=</span> <span class="tok-number">0</span><span class="tok-operator">;</span>
+    <span class="tok-keyword">for</span> <span class="tok-operator">(</span><span class="tok-keyword">var</span> <span class="tok-variable">i</span> <span class="tok-operator">=</span> <span class="tok-number">0</span><span class="tok-operator">;</span> <span class="tok-variable">i</span> <span class="tok-operator">&lt;</span> <span class="tok-variable">iovsLen</span><span class="tok-operator">;</span> <span class="tok-variable">i</span><span class="tok-operator">++)</span> <span class="tok-operator">{</span>
+      <span class="tok-keyword">var</span> <span class="tok-variable">ptr</span> <span class="tok-operator">=</span> <span class="tok-variable">view</span><span class="tok-operator">.</span><span class="tok-function">getUint32</span><span class="tok-operator">(</span><span class="tok-variable">iovs</span> <span class="tok-operator">+</span> <span class="tok-variable">i</span> <span class="tok-operator">*</span> <span class="tok-number">8</span><span class="tok-operator">,</span> <span class="tok-number">true</span><span class="tok-operator">),</span> <span class="tok-variable">len</span> <span class="tok-operator">=</span> <span class="tok-variable">view</span><span class="tok-operator">.</span><span class="tok-function">getUint32</span><span class="tok-operator">(</span><span class="tok-variable">iovs</span> <span class="tok-operator">+</span> <span class="tok-variable">i</span> <span class="tok-operator">*</span> <span class="tok-number">8</span> <span class="tok-operator">+</span> <span class="tok-number">4</span><span class="tok-operator">,</span> <span class="tok-number">true</span><span class="tok-operator">);</span>
+      <span class="tok-keyword">var</span> <span class="tok-variable">chunk</span> <span class="tok-operator">=</span> <span class="tok-keyword">new</span> <span class="tok-type">Uint8Array</span><span class="tok-operator">(</span><span class="tok-variable">memory</span><span class="tok-operator">.</span><span class="tok-variable">buffer</span><span class="tok-operator">,</span> <span class="tok-variable">ptr</span><span class="tok-operator">,</span> <span class="tok-variable">len</span><span class="tok-operator">);</span>
+      <span class="tok-keyword">for</span> <span class="tok-operator">(</span><span class="tok-keyword">var</span> <span class="tok-variable">k</span> <span class="tok-operator">=</span> <span class="tok-number">0</span><span class="tok-operator">;</span> <span class="tok-variable">k</span> <span class="tok-operator">&lt;</span> <span class="tok-variable">len</span><span class="tok-operator">;</span> <span class="tok-variable">k</span><span class="tok-operator">++)</span> <span class="tok-variable">out</span><span class="tok-operator">.</span><span class="tok-function">push</span><span class="tok-operator">(</span><span class="tok-variable">chunk</span><span class="tok-operator">[</span><span class="tok-variable">k</span><span class="tok-operator">]);</span>
+      <span class="tok-variable">total</span> <span class="tok-operator">+=</span> <span class="tok-variable">len</span><span class="tok-operator">;</span>
+    <span class="tok-operator">}</span>
+    <span class="tok-variable">view</span><span class="tok-operator">.</span><span class="tok-function">setUint32</span><span class="tok-operator">(</span><span class="tok-variable">nwritten</span><span class="tok-operator">,</span> <span class="tok-variable">total</span><span class="tok-operator">,</span> <span class="tok-number">true</span><span class="tok-operator">);</span>
+    <span class="tok-keyword">return</span> <span class="tok-number">0</span><span class="tok-operator">;</span>
+  <span class="tok-operator">},</span>
+  <span class="tok-variable">proc_exit</span><span class="tok-operator">:</span> <span class="tok-keyword">function</span> <span class="tok-operator">(</span><span class="tok-variable">code</span><span class="tok-operator">)</span> <span class="tok-operator">{</span> <span class="tok-keyword">throw</span> <span class="tok-keyword">new</span> <span class="tok-type">Error</span><span class="tok-operator">(</span><span class="tok-string">"exit "</span> <span class="tok-operator">+</span> <span class="tok-variable">code</span><span class="tok-operator">);</span> <span class="tok-operator">},</span>
+<span class="tok-operator">};</span>
+<span class="tok-keyword">var</span> <span class="tok-variable">instance</span> <span class="tok-operator">=</span> <span class="tok-keyword">new</span> <span class="tok-type">WebAssembly</span><span class="tok-operator">.</span><span class="tok-type">Instance</span><span class="tok-operator">(</span><span class="tok-keyword">new</span> <span class="tok-type">WebAssembly</span><span class="tok-operator">.</span><span class="tok-type">Module</span><span class="tok-operator">(</span><span class="tok-variable">bytes</span><span class="tok-operator">),</span> <span class="tok-operator">{</span> <span class="tok-variable">wasi_snapshot_preview1</span><span class="tok-operator">:</span> <span class="tok-variable">wasi</span> <span class="tok-operator">});</span>
+<span class="tok-variable">memory</span> <span class="tok-operator">=</span> <span class="tok-variable">instance</span><span class="tok-operator">.</span><span class="tok-variable">exports</span><span class="tok-operator">.</span><span class="tok-variable">memory</span><span class="tok-operator">;</span>
+<span class="tok-variable">instance</span><span class="tok-operator">.</span><span class="tok-variable">exports</span><span class="tok-operator">.</span><span class="tok-function">_start</span><span class="tok-operator">();</span>
+<span class="tok-keyword">var</span> <span class="tok-variable">text</span> <span class="tok-operator">=</span> <span class="tok-string">""</span><span class="tok-operator">;</span>
+<span class="tok-keyword">for</span> <span class="tok-operator">(</span><span class="tok-keyword">var</span> <span class="tok-variable">j</span> <span class="tok-operator">=</span> <span class="tok-number">0</span><span class="tok-operator">;</span> <span class="tok-variable">j</span> <span class="tok-operator">&lt;</span> <span class="tok-variable">out</span><span class="tok-operator">.</span><span class="tok-variable">length</span><span class="tok-operator">;</span> <span class="tok-variable">j</span><span class="tok-operator">++)</span> <span class="tok-variable">text</span> <span class="tok-operator">+=</span> <span class="tok-type">String</span><span class="tok-operator">.</span><span class="tok-function">fromCharCode</span><span class="tok-operator">(</span><span class="tok-variable">out</span><span class="tok-operator">[</span><span class="tok-variable">j</span><span class="tok-operator">]);</span>
+<span class="tok-keyword">if</span> <span class="tok-operator">(</span><span class="tok-variable">isNode</span><span class="tok-operator">)</span> <span class="tok-variable">process</span><span class="tok-operator">.</span><span class="tok-variable">stdout</span><span class="tok-operator">.</span><span class="tok-function">write</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">);</span> <span class="tok-keyword">else</span> <span class="tok-function">print</span><span class="tok-operator">(</span><span class="tok-variable">text</span><span class="tok-operator">.</span><span class="tok-function">replace</span><span class="tok-operator">(/\</span><span class="tok-variable">n</span><span class="tok-operator">$/,</span> <span class="tok-string">""</span><span class="tok-operator">));</span></code></pre>
+<p>构建，然后用 4 种方式运行。输出是否相同，用哈希来比较。</p>
+<aside class="note"><p><strong>什么是哈希</strong> 从数据计算出来的一个很短的值。数据哪怕只差 1 个字节，值也会完全不同。</p></aside>
+<pre data-title="output" tabindex="0"><code><span class="c">$ almide build tree.almd --target wasm -o tree.wasm</span>
+<span class="c">$ almide run tree.almd | shasum -a 256</span>
+3170c548c4792a3f…
+<span class="c">$ almide run tree.almd --target wasm | shasum -a 256</span>
+3170c548c4792a3f…
+<span class="c">$ node host.js tree.wasm | shasum -a 256</span>
+3170c548c4792a3f…
+<span class="c">$ jsc host.js -- tree.wasm | shasum -a 256</span>
+3170c548c4792a3f…</code></pre>
+<p>去掉 <code>shasum</code>，就能看到树。最后的 <code>jsc</code> 是 Mac 自带的 Safari 引擎，位置是 <code>/System/Library/Frameworks/JavaScriptCore.framework/Versions/A/Helpers/jsc</code>。不是 Mac 的话，请跳过这一行。</p>
+<p>向外部请求了什么，用下面这 1 行就能列出来。</p>
+<pre data-title="bash" tabindex="0"><code>node -e 'console.log(WebAssembly.Module.imports(new WebAssembly.Module(require("fs").readFileSync("tree.wasm"))))'</code></pre>
+<p>出来的是 <code>fd_write</code>（写出）和 <code>proc_exit</code>（结束）这 2 个。用 Rust 或 Go 做的 Wasm，也能用同样的这 1 行。</p>
+<h2 id="sec-7">读不完的代码，要怎么信任？</h2>
+<p>回到第 1 天的问题。我把 25 天的文章画成了 1 张路线图（图 4）。</p>
+<figure><a href="../images/almide-advent-2026-day25-days.zh-CN.png"><img src="../images/almide-advent-2026-day25-days.zh-CN.png" alt="25 天文章的路线图。最上面是第 1 天的问题“读不完的代码，要怎么信任”。从那里分成 5 条线。把错误送回去的线是第 2、11、12、13、14 天。又小又快的线是第 3、4、5、6、9 天。比较着确认的线是第 10、15、16、19、20、22 天。限制能做的事的线是第 7、8 天。拓宽运行场所的线是第 17、18、21 天。5 条线在第 23、24 天的软件工厂汇合，到达今天的“以能确认的形式接收”" loading="lazy"></a></figure>
+<p><strong>图 4：25 天文章的路线图</strong></p>
+<p>3 月的周末开始做 Almide 时，我的目标是“AI 能写得又快又准的语言”。测过之后才知道，写得并不快；至于准确，性能高的 AI 用哪种语言都接近满分。靠语言的设计让 AI 写对，这个目标，就像第 2 天写的那样，我放下了。</p>
+<p>AI 以后也还会出错。那就做到出错时能够知道。我这样想着，把用来确认的机制一个一个加了上去。回头看，其中大多数都建立在 Wasm 的 3 个性质之上。</p>
+<h3>只要够小，就能全部说明</h3>
+<p>3 行的 Hello World，变成了 325 字节。这个大小，可以把里面的字节全部登在文章里加以说明（<a href="https://almide.github.io/zh/advent/2026/day03/">第 3 天</a>）。</p>
+<p>编译器太大，读不完。但是编译器输出的东西，只要够小就能读。没有放进去的东西，就不用确认。</p>
+<h3>只要答案是 1 个，就能比较</h3>
+<p>对几乎所有的指令，Wasm 的规范都把结果定为 1 个。计算中交给引擎决定的，大概只有不是数的值（NaN）的位排列，而这一点由 Almide 的编译器统一成 1 种形式。</p>
+<p>答案是 1 个的话，只要在 2 个地方运行再比较，就能发现其中一方的错误。第 17 位数字的差别（<a href="https://almide.github.io/zh/advent/2026/day19/">第 19 天</a>），还有 LLVM 的缺陷（<a href="https://almide.github.io/zh/advent/2026/day22/">第 22 天</a>），都不是读代码发现的。是比较之后，发现不一样。</p>
+<h3>只要不交给它，它就做不了</h3>
+<p>Wasm 程序只能调用从外部交给它的函数。交给开头那棵树的只有 2 个：写出文字的函数和结束运行的函数。不管里面是谁写的，这个文件能做的，只有输出文字。</p>
+<p>Almide 把这一点也带到了语言这一侧。可以做什么，写在配置文件的 1 行里。超出这个范围的代码，在运行之前就会停下（<a href="https://almide.github.io/zh/advent/2026/day07/">第 7 天</a>）。几千行代码读不完，这 1 行总能读。</p>
+<h2 id="sec-8">连“合格”也怀疑过</h2>
+<p>加上了确认的机制，并不等于可以放心。在这个日历里，我好几次写到检查明明合格了、问题却还在的事。</p>
+<ul><li>让程序变快的优化，不知什么时候已经不起作用了。变慢了答案也不会变，所以检查全部通过了（<a href="https://almide.github.io/zh/advent/2026/day06/">第 6 天</a>）</li><li>求最大公约数的函数，不管输入什么都返回 0。原生和 Wasm 同样都是 0，所以比较两者的检查通过了（<a href="https://almide.github.io/zh/advent/2026/day20/">第 20 天</a>）</li><li>有一个程序，在原生上答案正确，在 Wasm 上却变成了 0。类型检查和内存检查都合格了。能发现它的，只有看答案本身的检查（<a href="https://almide.github.io/zh/advent/2026/day23/">第 23 天</a>）</li></ul>
+<p>“合格”只是在回答被问到的事。没有问的事，它不会告诉你。所以每发现一个错误，我就加上 1 项检查，让它从下次起也问这件事。昨天写的软件工厂，就是把这些问题收集起来、每天不停地问下去的地方。</p>
+<p>即便如此，还有不能断言的事。“发布的 Wasm 的字节序列本身不会破坏内存”，这个证明还没有达到。检查能告诉我们的，主要是程序“不做什么”。“做什么”对不对，现在仍然只能用测试来确认。</p>
+<p>所以，对第 1 天的问题，我现在的答案是这样。</p>
+<p><strong>不是去信任代码，而是以能确认的形式接收它。没能确认的事，就成为下一个问题。</strong></p>
+<h2 id="sec-9">在一切都变成 Wasm 的世界里</h2>
+<p>从今往后，没有任何人读过的程序会越来越多。你用的应用里会有，你在工作中收到的部件里也会有。</p>
+<p>那时候送到手里的，会是读不了的一大块东西吗？还是一个小小的文件，在哪里运行都给出同样的答案，向外部请求了什么也数得清？不管写它的是 AI 还是人，接收的一方能做的事，完全不同。</p>
+<p>所以“一切都变成 Wasm 的世界”，说的不只是快和方便。那是一个即使不知道程序是谁写的，也能亲手确认之后再用的世界。</p>
+<p>写开头那棵树的 AI，没有人教过它 Almide 的写法。它写错了 1 处，收到 1 次回答，然后改好了。做好的文件，在哪里都画出同一棵树，不碰文件，也不碰通信。</p>
+<p>3 月的目标，是“AI 能写得又快又准的语言”。</p>
+<p>9 个月过去，留在手里的，是“AI 写错了也没关系的语言”。</p>
+<p>开头那棵树上的 <code>*</code>，数一数正好是 25 个。最后，我给它们一个一个标上日期，再让雪落下来。最顶上的，就是今天。</p>
+<pre data-title="output" tabindex="0"><code>*               \ || /      +      .
+    .    +    --  25  --     *
+              + / || \             *
+  +           /22 23 24\    *
+ +         /17 18 19 20 21\
+     *  /10 11 12 13 14 15 16\
+     /01 02 03 04 05 06 07 08 09\   .
+    `'`'`'`'`'`'`'`'`'`'`'`'`'`'`'
+               * |  | +          .
+   ~~~~~~~~~~~~~~|__|~~~~~~~~~~~~~~
+
+     M e r r y   C h r i s t m a s</code></pre>
+<p>这棵树也是用 Almide 画的。日期和雪都是算出来的，所以不管是原生，还是 3 个引擎，同样的雪都落在同样的地方。</p>
+<details><summary>画这棵树的 Almide 程序</summary>
+<pre data-title="almide" tabindex="0"><code><span class="tok-keyword">let</span> <span class="tok-variable">width</span> <span class="tok-operator">=</span> <span class="tok-number">38</span>
+
+<span class="tok-comment">// 雪只由位置决定，所以什么时候运行都是同样的景色</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">sky</span><span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">y</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-keyword">match</span> <span class="tok-operator">(</span><span class="tok-variable">x</span> <span class="tok-operator">*</span> <span class="tok-number">15</span> <span class="tok-operator">+</span> <span class="tok-variable">y</span> <span class="tok-operator">*</span> <span class="tok-number">17</span> <span class="tok-operator">+</span> <span class="tok-variable">x</span> <span class="tok-operator">*</span> <span class="tok-variable">y</span><span class="tok-operator">)</span> <span class="tok-operator">%</span> <span class="tok-number">37</span> <span class="tok-operator">{</span>
+  <span class="tok-number">0</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"*"</span><span class="tok-operator">,</span>
+  <span class="tok-number">7</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"."</span><span class="tok-operator">,</span>
+  <span class="tok-number">13</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"+"</span><span class="tok-operator">,</span>
+  <span class="tok-variable">_</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">" "</span><span class="tok-operator">,</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">snow</span><span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">to</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">y</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span>
+  <span class="tok-operator">(</span><span class="tok-variable">from</span><span class="tok-operator">..&lt;</span><span class="tok-variable">to</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">((</span><span class="tok-variable">x</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-function">sky</span><span class="tok-operator">(</span><span class="tok-variable">x</span><span class="tok-operator">,</span> <span class="tok-variable">y</span><span class="tok-operator">))</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">join</span><span class="tok-operator">(</span><span class="tok-string">""</span><span class="tok-operator">)</span>
+
+<span class="tok-comment">// 在树的左右各空 1 格，让雪落下来</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">scene</span><span class="tok-operator">(</span><span class="tok-variable">line</span><span class="tok-operator">:</span> <span class="tok-type">String</span><span class="tok-operator">,</span> <span class="tok-variable">y</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">left</span> <span class="tok-operator">=</span> <span class="tok-operator">(</span><span class="tok-variable">width</span> <span class="tok-operator">-</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">line</span><span class="tok-operator">))</span> <span class="tok-operator">/</span> <span class="tok-number">2</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">right</span> <span class="tok-operator">=</span> <span class="tok-variable">left</span> <span class="tok-operator">+</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">len</span><span class="tok-operator">(</span><span class="tok-variable">line</span><span class="tok-operator">)</span>
+  <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">trim_end</span><span class="tok-operator">(</span><span class="tok-string">"</span><span class="tok-interp">${</span><span class="tok-function">snow</span><span class="tok-operator">(</span><span class="tok-number">0</span><span class="tok-operator">,</span> <span class="tok-variable">left</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-variable">y</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string"> </span><span class="tok-interp">${</span><span class="tok-variable">line</span><span class="tok-interp">}</span><span class="tok-string"> </span><span class="tok-interp">${</span><span class="tok-function">snow</span><span class="tok-operator">(</span><span class="tok-variable">right</span> <span class="tok-operator">+</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-variable">width</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">,</span> <span class="tok-variable">y</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-comment">// 从上往下第 n 层排着 2n - 1 个日期。最上面是 25 日</span>
+<span class="tok-keyword">fn</span> <span class="tok-function">days</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">String</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">first</span> <span class="tok-operator">=</span> <span class="tok-number">26</span> <span class="tok-operator">-</span> <span class="tok-variable">n</span> <span class="tok-operator">*</span> <span class="tok-function">n</span>
+  <span class="tok-operator">(</span><span class="tok-variable">first</span><span class="tok-operator">..&lt;</span><span class="tok-variable">first</span> <span class="tok-operator">+</span> <span class="tok-number">2</span> <span class="tok-operator">*</span> <span class="tok-variable">n</span> <span class="tok-operator">-</span> <span class="tok-number">1</span><span class="tok-operator">)</span>
+    <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">((</span><span class="tok-variable">day</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">pad_start</span><span class="tok-operator">(</span><span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">day</span><span class="tok-operator">),</span> <span class="tok-number">2</span><span class="tok-operator">,</span> <span class="tok-string">"0"</span><span class="tok-operator">))</span>
+    <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">join</span><span class="tok-operator">(</span><span class="tok-string">" "</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">tree</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">List</span><span class="tok-operator">[</span><span class="tok-type">String</span><span class="tok-operator">]</span> <span class="tok-operator">=</span>
+  <span class="tok-operator">[</span><span class="tok-string">"\\ || /"</span><span class="tok-operator">,</span> <span class="tok-string">"--  </span><span class="tok-interp">${</span><span class="tok-function">days</span><span class="tok-operator">(</span><span class="tok-number">1</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">  --"</span><span class="tok-operator">,</span> <span class="tok-string">"/ || \\"</span><span class="tok-operator">]</span>
+    <span class="tok-operator">+</span> <span class="tok-operator">((</span><span class="tok-number">2</span><span class="tok-operator">...</span><span class="tok-number">5</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">((</span><span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-string">"/</span><span class="tok-interp">${</span><span class="tok-function">days</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">)</span><span class="tok-interp">}</span><span class="tok-string">\\"</span><span class="tok-operator">))</span>
+    <span class="tok-operator">+</span> <span class="tok-operator">[</span><span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-string">"`'"</span><span class="tok-operator">,</span> <span class="tok-number">15</span><span class="tok-operator">),</span> <span class="tok-string">"|  |"</span><span class="tok-operator">]</span>
+
+<span class="tok-keyword">fn</span> <span class="tok-function">main</span><span class="tok-operator">()</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Unit</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">for</span> <span class="tok-operator">(</span><span class="tok-variable">y</span><span class="tok-operator">,</span> <span class="tok-variable">line</span><span class="tok-operator">)</span> <span class="tok-keyword">in</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">enumerate</span><span class="tok-operator">(</span><span class="tok-function">tree</span><span class="tok-operator">())</span> <span class="tok-operator">{</span>
+    <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-function">scene</span><span class="tok-operator">(</span><span class="tok-variable">line</span><span class="tok-operator">,</span> <span class="tok-variable">y</span><span class="tok-operator">))</span>
+  <span class="tok-operator">}</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">ground</span> <span class="tok-operator">=</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">repeat</span><span class="tok-operator">(</span><span class="tok-string">"~"</span><span class="tok-operator">,</span> <span class="tok-number">14</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"   </span><span class="tok-interp">${</span><span class="tok-variable">ground</span><span class="tok-interp">}</span><span class="tok-string">|__|</span><span class="tok-interp">${</span><span class="tok-variable">ground</span><span class="tok-interp">}</span><span class="tok-string">"</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">""</span><span class="tok-operator">)</span>
+  <span class="tok-builtin">println</span><span class="tok-operator">(</span><span class="tok-string">"     M e r r y   C h r i s t m a s"</span><span class="tok-operator">)</span>
+<span class="tok-operator">}</span>
+
+<span class="tok-keyword">test</span> <span class="tok-string">"从 1 日到 25 日，每天各有 1 个"</span> <span class="tok-operator">{</span>
+  <span class="tok-keyword">let</span> <span class="tok-variable">all</span> <span class="tok-operator">=</span> <span class="tok-operator">(</span><span class="tok-number">1</span><span class="tok-operator">...</span><span class="tok-number">5</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">flat_map</span><span class="tok-operator">((</span><span class="tok-variable">n</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">split</span><span class="tok-operator">(</span><span class="tok-function">days</span><span class="tok-operator">(</span><span class="tok-variable">n</span><span class="tok-operator">),</span> <span class="tok-string">" "</span><span class="tok-operator">))</span>
+  <span class="tok-builtin">assert_eq</span><span class="tok-operator">(</span><span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">sort</span><span class="tok-operator">(</span><span class="tok-variable">all</span><span class="tok-operator">),</span> <span class="tok-operator">(</span><span class="tok-number">1</span><span class="tok-operator">...</span><span class="tok-number">25</span><span class="tok-operator">)</span> <span class="tok-operator">|&gt;</span> <span class="tok-module">list</span><span class="tok-operator">.</span><span class="tok-function">map</span><span class="tok-operator">((</span><span class="tok-variable">d</span><span class="tok-operator">)</span> <span class="tok-operator">=&gt;</span> <span class="tok-module">string</span><span class="tok-operator">.</span><span class="tok-function">pad_start</span><span class="tok-operator">(</span><span class="tok-module">int</span><span class="tok-operator">.</span><span class="tok-function">to_string</span><span class="tok-operator">(</span><span class="tok-variable">d</span><span class="tok-operator">),</span> <span class="tok-number">2</span><span class="tok-operator">,</span> <span class="tok-string">"0"</span><span class="tok-operator">)))</span>
+<span class="tok-operator">}</span></code></pre>
+<p>用 <code>almide run xmas.almd</code> 就能画出来。<code>almide test xmas.almd</code> 确认从 1 日到 25 日每天都正好有 1 个。改动 <code>sky</code> 里的数，雪的下法就会变。</p>
+</details>
+<p>谢谢你读了这 25 天。圣诞快乐。</p>
+<p>---</p>
+<p>Almide 可以在浏览器的 <a href="https://almide.github.io/playground/">Playground</a> 里马上试用。仓库是 <a href="https://github.com/almide/almide">https://github.com/almide/almide</a>。请一定让 AI 写点什么试试。它肯定会写错。从那里开始，就是 Almide 的工作。</p>
+<details><summary>测量的条件（想自己重新确认的人请看这里）</summary>
+<p>开头的树是请 Claude 写的。没有给它工具和文档，第 2 次也只加上了它上一次的回答和编译器的输出。错误输出里，省略了指向同一行的最后几行。AI 的回答每次都不同，所以不一定会犯同样的错。</p>
+<p>实验是在 Apple Silicon 的 Mac 上做的。“答案会分开的输入”，是把第 22 天表里的输入合成 1 个程序。wasmtime 用的是 <code>almide run --target wasm</code> 内置的，V8 用的是 Node.js 的，JavaScriptCore 用的是 macOS 自带的。</p>
+<p>图 2 的云函数里，Cloudflare Workers 和 Cloud Run functions 是在云上运行的，AWS Lambda 和 Azure Functions 是在本地运行各公司发布的运行时来确认的。</p>
+<p>表 2 到表 4，是用 <a href="https://github.com/almide/almide">almide/almide</a> 的编译器源码和文档确认的。在 Wasm 规范里的名称，以及使用的选项如下。</p>
+<ul><li>尾调用是 <code>return_call</code>，内存的批量复制是 <code>memory.copy</code>，饱和整数转换是 <code>i64.trunc_sat_f64_s</code></li><li>WASI 0.2 的组件用 <code>--component</code> 输出，从 JavaScript 调用的形式用 <code>--host js</code> 输出</li><li>调试信息（DWARF）是 <code>--debug</code>，wasm-opt 是 <code>--wasm-opt</code></li></ul>
+<p>表 1 里 Chrome 的比例，是把使用统计每天的值按 12 月取平均后比较的。Solomon Hykes 的帖子是 2019 年 3 月的，<code>to created</code> 保留了原文的写法。</p>
+</details>
+<p class="postnav"><a class="btn ghost" href="../day24/">上一天</a><a class="btn ghost" href="../">全部 25 天</a></p>
+</div>
+
+</article>
+</main>
+
+<footer>
+  <div class="wide">
+    <p>本文是 <a href="https://zenn.dev/o6lvl4/articles/almide-advent-2026-day25">Zenn 上日文原文</a>的简体中文版，由 AI 助手翻译。</p>
+  </div>
+  <div class="wide footer-end"><a href="../../../">Almide</a><a href="#top">返回顶部 ↑</a></div>
+</footer>
+
+</body>
+</html>
