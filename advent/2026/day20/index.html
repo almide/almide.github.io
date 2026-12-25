@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Unanimous agreement doesn&#x27;t prove correctness: the third judge — Almide</title>
-<meta name="description" content="A gcd compiled by Almide returned 0 for every input, natively and as Wasm, and 394 cross-target checks passed. Why agreement could not see it, the separate specification repository als built to judge the compiler, and seven steps you can try in your own checks.">
+<meta name="description" content="A gcd compiled by Almide returned 0 for almost every input, natively and as Wasm, and 394 cross-target checks passed. Why agreement could not see it, the separate specification repository als built to judge the compiler, and seven steps you can try in your own checks.">
 <meta property="og:title" content="Unanimous agreement doesn&#x27;t prove correctness: the third judge">
-<meta property="og:description" content="A gcd compiled by Almide returned 0 for every input, natively and as Wasm, and 394 cross-target checks passed. Why agreement could not see it, the separate specification repository als built to judge the compiler, and seven steps you can try in your own checks.">
+<meta property="og:description" content="A gcd compiled by Almide returned 0 for almost every input, natively and as Wasm, and 394 cross-target checks passed. Why agreement could not see it, the separate specification repository als built to judge the compiler, and seven steps you can try in your own checks.">
 <meta property="og:type" content="article">
 <link rel="canonical" href="https://almide.github.io/advent/2026/day20/">
 <link rel="alternate" hreflang="en" href="https://almide.github.io/advent/2026/day20/">
@@ -54,12 +54,12 @@
 <aside class="note"><p><strong>What is Wasm (WebAssembly)?</strong> A format for programs that run on top of a browser or a server without caring which OS or CPU is underneath.</p></aside>
 <aside class="note"><p><strong>What is a native executable?</strong> A program translated into machine code for one OS and CPU. A Mac build runs as is on a Mac, a Linux build on Linux.</p></aside>
 <aside class="note"><p><strong>What is a judge (oracle)?</strong> Something that decides whether a program's output is correct. A file of expected values, another implementation, or an answer worked out by hand all count.</p></aside>
-<p>Not long ago, a greatest-common-divisor function compiled by Almide returned 0 for every input.</p>
+<p>Not long ago, a greatest-common-divisor function compiled by Almide returned 0 for almost every input.</p>
 <p>The native executable said 0, and Wasm said 0. The check that the two outputs agree covered 394 programs at the time. Even so, all of them passed. The two were wrong in the same way, so comparing them showed no difference.</p>
 <p>When two implementations agree, all you learn is that "there is no difference after the two split apart." A mistake in the part they share stays invisible however many checks you add. To see it, you need a judge that does not go through the shared part.</p>
 <p>Today goes in this order.</p>
 <ol><li>The function that returned 0, and why the checks did not notice</li><li>Two tools we added (programs built backwards from their answer, and an interpreter that runs just before the split)</li><li>Keeping the specification in a repository separate from the compiler, als: the setup and the reasons, and the aviation software standard it takes as its model</li><li>The third tool inside als, an evaluator written from the text of the specification, and what checks it</li><li>Seven steps you can try in your own checks even if you do not use Almide</li></ol>
-<h2 id="sec-1">A gcd that returns 0 for any input</h2>
+<h2 id="sec-1">A gcd that gives 0 instead of 6</h2>
 <p>Here is the bug cut down to its smallest program. It computes the greatest common divisor (gcd) with Euclid's algorithm, using a temporary variable <code>t</code> to swap values.</p>
 <aside class="note"><p><strong>What is Euclid's algorithm?</strong> An old way to find the greatest common divisor of two numbers. Replace the larger with the remainder of dividing it by the smaller, and repeat until the remainder is 0.</p></aside>
 <pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">gcd</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
@@ -76,7 +76,7 @@
 <p>The cause was how <code>let t = y</code> was handled. The compiler did not copy the value into <code>t</code>; it used <code>y</code>'s storage directly as <code>t</code>. A <code>let</code> is a variable that cannot be reassigned, so the reasoning was that a copy makes no difference. But the one being reassigned was <code>y</code>. When <code>y</code> changes on the next line, <code>t</code> changes too.</p>
 <p>Following <code>gcd(12, 18)</code>, it goes like this.</p>
 <div class="tbl" tabindex="0"><table><thead><tr><th></th><th>Correct behaviour</th><th>Behaviour at the time</th></tr></thead><tbody><tr><td>1st pass</td><td><code>t</code> holds on to 18, <code>y</code> becomes 12, <code>x</code> becomes 18</td><td>when <code>y</code> becomes 12, <code>t</code> becomes 12 too, and so does <code>x</code></td></tr><tr><td>2nd pass</td><td><code>y</code> becomes 6, <code>x</code> becomes 12</td><td>when <code>y</code> becomes 0, <code>t</code> becomes 0 too, and so does <code>x</code></td></tr><tr><td>Result</td><td><code>y</code> becomes 0 on the 3rd pass, and it returns 6</td><td>leaves the loop and returns 0</td></tr></tbody></table></div>
-<p>The loop always ends when <code>y</code> has become 0, so for any input <code>x</code> was 0. This bug was released and reached users' hands.</p>
+<p>The loop always ends when <code>y</code> has become 0, so once the loop was entered, <code>x</code> was always 0. This bug was released and reached users' hands.</p>
 <h2 id="sec-2">The 394 passed because the mistake came before the split</h2>
 <p>If the native and Wasm outputs differ by even one byte, that is a bug. So there is a check that runs the same program both ways and compares standard output, standard error and the exit code. The 394 was the number of programs in that check at the time.</p>
 <aside class="note"><p><strong>What is an exit code?</strong> The number a program hands back to the OS when it ends. 0 usually means success and anything else means failure.</p></aside>
