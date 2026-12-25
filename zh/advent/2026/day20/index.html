@@ -54,12 +54,12 @@
 <aside class="note"><p><strong>什么是 Wasm（WebAssembly）</strong> 一种程序格式，可以在浏览器或服务器上运行，不用在意 OS 和 CPU 的差别。</p></aside>
 <aside class="note"><p><strong>什么是原生可执行文件</strong> 为某个 OS 和 CPU 翻译成机器码的程序。Mac 上的直接在 Mac 上运行，Linux 上的直接在 Linux 上运行。</p></aside>
 <aside class="note"><p><strong>什么是裁判（判定器）</strong> 判定程序的输出是否正确的东西。期望值文件、另一个实现、手算出来的答案，都属于这一类。</p></aside>
-<p>以前，用 Almide 编译的求最大公约数的函数，对任何输入都返回 0。</p>
+<p>以前，用 Almide 编译的求最大公约数的函数，对几乎所有输入都返回 0。</p>
 <p>原生可执行文件是 0，Wasm 也是 0。确认 2 个输出一致的检查，当时覆盖了 394 个程序。即便如此，全部都通过了。2 者错得一模一样，所以比较也看不出差别。</p>
 <p>2 个实现一致的时候，能知道的只是"2 者分开之后没有差别"。共享部分的错误，不管把检查加到多少个都看不见。要看见它，需要一个不经过共享部分的裁判。</p>
 <p>今天按下面的顺序写。</p>
 <ol><li>返回 0 的函数，以及检查没有发现的原因</li><li>加上的 2 个工具（从答案倒推生成的程序、在分开之前执行的解释器）</li><li>把规范放在与编译器分开的仓库 als 里的结构及其理由，以及作为范本的航空软件标准</li><li>als 里的第 3 个工具：根据规范文本写成的评估器，以及用什么来确认它</li><li>不用 Almide 的人，也能在自己的检查里试的 7 个步骤</li></ol>
-<h2 id="sec-1">对任何输入都返回 0 的 gcd</h2>
+<h2 id="sec-1">本该是 6，却变成 0 的 gcd</h2>
 <p>这是把缺陷缩到最小的程序。用欧几里得算法求最大公约数（gcd），交换值时用了临时变量 <code>t</code>。</p>
 <aside class="note"><p><strong>什么是欧几里得算法</strong> 求 2 个数最大公约数的古老方法。用较大的数除以较小的数，把较大的数换成余数，重复这个操作直到余数为 0。</p></aside>
 <pre data-title="almide" tabindex="0"><code><span class="tok-keyword">fn</span> <span class="tok-function">gcd</span><span class="tok-operator">(</span><span class="tok-variable">a</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">,</span> <span class="tok-variable">b</span><span class="tok-operator">:</span> <span class="tok-type">Int</span><span class="tok-operator">)</span> <span class="tok-operator">-&gt;</span> <span class="tok-type">Int</span> <span class="tok-operator">=</span> <span class="tok-operator">{</span>
@@ -76,7 +76,7 @@
 <p>原因在于 <code>let t = y</code> 的处理。编译器没有把值复制到 <code>t</code>，而是直接把 <code>y</code> 的存放位置当作 <code>t</code> 来用。<code>let</code> 是不能重新赋值的变量，所以判断不复制也一样。可是，被重新赋值的是 <code>y</code>。下一行 <code>y</code> 一变，<code>t</code> 也跟着变。</p>
 <p>用 <code>gcd(12, 18)</code> 追踪一下，是这样的。</p>
 <div class="tbl" tabindex="0"><table><thead><tr><th></th><th>正确的行为</th><th>当时的行为</th></tr></thead><tbody><tr><td>第 1 轮</td><td>在 <code>t</code> 里留住 18，<code>y</code> 变成 12，<code>x</code> 变成 18</td><td><code>y</code> 变成 12 时 <code>t</code> 也变成 12，<code>x</code> 也变成 12</td></tr><tr><td>第 2 轮</td><td><code>y</code> 变成 6，<code>x</code> 变成 12</td><td><code>y</code> 变成 0 时 <code>t</code> 也变成 0，<code>x</code> 也变成 0</td></tr><tr><td>结果</td><td>第 3 轮 <code>y</code> 变成 0，返回 6</td><td>跳出循环，返回 0</td></tr></tbody></table></div>
-<p>循环总是在 <code>y</code> 变成 0 时结束，所以对任何输入，<code>x</code> 都是 0。这个缺陷随着发布到了用户手里。</p>
+<p>循环总是在 <code>y</code> 变成 0 时结束，所以只要进入过一次循环，<code>x</code> 就一定是 0。这个缺陷随着发布到了用户手里。</p>
 <h2 id="sec-2">394 个通过，是因为错在分开之前</h2>
 <p>原生和 Wasm 的输出哪怕差 1 个字节就是缺陷。所以有一个检查，把同一个程序在两边运行，比较标准输出、标准错误、退出码。394 是当时放进这个检查的程序数量。</p>
 <aside class="note"><p><strong>什么是退出码</strong> 程序结束时交还给 OS 的编号。通常 0 表示成功，其他表示失败。</p></aside>
